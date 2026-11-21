@@ -1,0 +1,12 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "**4. Manuscript vertical slice** — Implement outline/editor/inspector, chapters/scenes, rich text, reorder, word counts, save states/recovery, focus mode and project switching. Add authored Library entry and read-preview routing from the same data. Validate type -> save -> return Academy -> reopen -> restart. Covers W01–W03/W08/L10. Depends: 2–3.": [
+      {
+        "executionId": "c06dc15f-7e5b-466d-a335-61d6da9b48f3",
+        "chatSessionId": "sess_12e28687-396b-4b15-94cf-4737327af193",
+        "timestamp": 1795294111223
+      }
+    ]
+  }
+}

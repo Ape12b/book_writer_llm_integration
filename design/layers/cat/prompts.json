@@ -1,0 +1,23 @@
+{
+  "tool": "built-in image_gen",
+  "assets": [
+    {
+      "name": "cat-forms",
+      "refs": [
+        "design/layers/06-animals.png",
+        "design/mockups/cat-ref-1-1.png",
+        "design/mockups/cat-ref-2-1.png",
+        "design/mockups/cat-ref-3-1.png"
+      ],
+      "prompt": "Create an ORIGINAL game character sprite sheet: THREE CAT FORMS in academy's angular flat cartoon style from image 1. Other three images reference only form concepts: witch cat, ninja cat, wide-eyed spooky cat. Do not reproduce exact stock art. Genuine transparent background. EXACT regular 3-column by 2-row grid, six equal square cells, 3:2 canvas. Each sprite centered in its own cell with same feet baseline at 85% cell height, same head and body size, full silhouette including tail and hat fitting within margins. Top row left to right: black/indigo witch cat with crooked purple hat and golden crescent collar; amber ninja cat with indigo headband and trailing ribbons, no pedestal, no weapons; black/indigo Halloween cat with big surprised pale eyes, curled tail. Bottom row same order same forms same exact scale and positions, but witch blinking, ninja slight alert crouch, Halloween cat blinking with ears tilted. All seated on the same invisible baseline, front three-quarter view, premium angular 2D faceted shapes with purple shading, golden accents, simple expressive faces readable small. No surrounding props, no ground, no shadows outside silhouettes, no backgrounds, no text, no watermark, no cell lines. Actual alpha transparency everywhere outside the six cats."
+    },
+    {
+      "name": "transformation-burst",
+      "refs": [
+        "design/mockups/explosion-reference.png"
+      ],
+      "prompt": "Create an ORIGINAL magical transformation explosion SPRITE SHEET matching the supplied pink cartoon smoke reference. True transparent background. Exact regular 4-column by 2-row grid, eight equal square cells, total canvas 2:1. One pink/violet cartoon smoke effect centered in each cell, same center and scale with safe margins. Chronological left to right top row then bottom row: 1 tiny rose-pink star-shaped ignition puff; 2 expanding pink rounded smoke cluster; 3 large opaque bubble-shaped pink cloud; 4 peak widest OPAQUE dense magenta/pink smoke cloud, centered solid fill fully obscuring an animal behind, no hole; 5 still large opaque pink cloud starting to separate; 6 smoke opens at center with curved smaller puffs drifting outward; 7 sparse small pink/purple curling wisps; 8 a few tiny fading pink motes. Keep all effects within cells. Flat hand drawn cartoon shapes with 2-3 tone shading, pink light highlights and violet shadows; playful magical poof, no realistic fire. No text, no labels, no black/white/gray background, no grid or ground baseline, no watermarks. Real alpha transparency outside effects; central smoke in cells 3 4 5 must be opaque."
+    }
+  ],
+  "colorCorrection": "Edit supplied sprite sheet. Keep all six poses, exact grid, framing, costumes, expressions and angular art style. CHANGE ONLY the coat color of BOTH ninja cats in the MIDDLE COLUMN from amber/orange to the SAME black-and-indigo fur as the cats in left and right columns. Ninja face, ears, torso, legs and tail must all have black/indigo fur with purple shading. Keep gold eyes, gold headband plate, indigo headband and ribbons. Remove amber glow around ninja. All three forms must unmistakably have the SAME black-and-indigo coat color. Preserve genuine transparent background; remove any surrounding background glow so all space outside cat silhouettes is alpha transparent. Do not alter the witch or Halloween character silhouettes, do not add anything. Keep exact 3-column 2-row sprite grid and matching frame positions."
+}

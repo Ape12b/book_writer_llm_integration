@@ -1,0 +1,5 @@
+{
+  "_comment": "Example only. Not read by the app yet (planned for Task 2). Never put API keys here; credentials go through OS-protected storage.",
+  "dataDirectory": "%APPDATA%/Nocturne/NocturneData",
+  "reducedMotion": "system"
+}

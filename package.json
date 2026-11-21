@@ -1,0 +1,23 @@
+{
+  "name": "nocturne-workspace",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "description": "Nocturne: enchanted reading and writing academy (Windows desktop).",
+  "engines": { "node": ">=24.0.0" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev -w @nocturne/desktop",
+    "build": "npm run build -w @nocturne/desktop",
+    "smoke": "npm run smoke -w @nocturne/desktop",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "check:repo": "node scripts/check-repo.mjs",
+    "check": "npm run check:repo && npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.9.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1"
+  }
+}

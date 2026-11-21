@@ -1,0 +1,1 @@
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "composite": true, "noEmit": false, "emitDeclarationOnly": true, "outDir": "../../node_modules/.tsbuild/domain" }, "include": ["src"] }

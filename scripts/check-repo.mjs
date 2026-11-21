@@ -1,0 +1,54 @@
+// Repository hygiene checks (Task 1). Run: npm run check:repo
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, extname } from 'node:path';
+
+const failures = [];
+const fail = (m) => failures.push(m);
+
+// 1. .kiro must be trackable (not git-ignored).
+for (const p of ['.kiro/steering/product.md', '.kiro/specs/nocturne/tasks.md']) {
+  try {
+    execFileSync('git', ['check-ignore', '-q', p]);
+    fail(`${p} is git-ignored; .kiro must stay trackable`);
+  } catch (e) {
+    if (e.status !== 1) fail(`git check-ignore failed for ${p}: ${e.message}`);
+  }
+}
+
+// 2. Lockfile and license present.
+for (const f of ['package-lock.json', 'LICENSE']) if (!existsSync(f)) fail(`missing ${f}`);
+
+// 3. Production code must not depend on forbidden locations or absolute author paths.
+const forbidden = [/Downloads/i, /\.codex/i, /\.preview-tools/i, /C:\\Users\\/i, /C:\/Users\//i, /\bcat_model\b/, /\bfrog_(2d|scene)\b/];
+const secretPatterns = [/sk-[A-Za-z0-9]{20,}/, /AKIA[0-9A-Z]{16}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
+const textExt = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs', '.json', '.html', '.css', '.md']);
+function walk(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    if (['node_modules', 'out', '.git'].includes(name)) continue;
+    const p = join(dir, name);
+    statSync(p).isDirectory() ? walk(p, out) : out.push(p);
+  }
+  return out;
+}
+for (const root of ['apps', 'packages', 'tests', 'scripts']) {
+  if (!existsSync(root)) continue;
+  for (const f of walk(root)) {
+    if (!textExt.has(extname(f)) || f.endsWith('check-repo.mjs')) continue;
+    const text = readFileSync(f, 'utf8');
+    for (const re of forbidden) if (re.test(text)) fail(`${f}: forbidden reference ${re}`);
+    for (const re of secretPatterns) if (re.test(text)) fail(`${f}: possible secret ${re}`);
+  }
+}
+
+// 4. No databases or env files tracked.
+try {
+  const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split(/\r?\n/);
+  for (const f of tracked) if (/\.(sqlite|sqlite-wal|sqlite-shm)$/.test(f) || /(^|\/)\.env(\.|$)/.test(f) && !f.endsWith('.example')) fail(`tracked private file: ${f}`);
+} catch { /* no commits yet is fine */ }
+
+if (failures.length) {
+  console.error('Repo check FAILED:\n - ' + failures.join('\n - '));
+  process.exit(1);
+}
+console.log('Repo check passed.');

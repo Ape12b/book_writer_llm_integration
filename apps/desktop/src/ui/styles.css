@@ -1,0 +1,84 @@
+:root {
+  color-scheme: dark;
+  --bg: #12102b; --panel: #1c1a3c; --panel-2: #26224f; --line: #5a5491;
+  --text: #f0edff; --muted: #c0badf; --violet: #6a54c4; --gold: #f2cf7a; --focus: #ffe08a; --danger: #ffb4b4;
+  font: 16px/1.5 'Segoe UI', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); overflow: hidden; }
+h1, h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; }
+.muted { color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+button, select, input { font: inherit; color: var(--text); }
+button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+button:hover { background: #38307a; border-color: #b8a6ff; }
+button[aria-current='page'], button[aria-selected='true'] { background: var(--violet); border-color: #d6c9ff; box-shadow: inset 0 -3px 0 var(--gold); }
+button:disabled { opacity: .55; cursor: default; }
+button.secondary { background: transparent; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+input, select { background: #14122e; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+
+.shell { display: grid; grid-template-rows: auto 1fr auto; height: 100%; }
+.topbar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: #181638; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.academy-button { font-weight: 700; }
+.brand { font: 600 18px Georgia, serif; letter-spacing: .18em; color: var(--gold); }
+.sections { display: flex; gap: 6px; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.project-chip { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.content { min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.statusbar { padding: 4px 16px; font-size: 13px; color: var(--muted); background: #181638; border-top: 1px solid #3a3568; }
+.boot { display: grid; place-content: center; height: 100%; text-align: center; padding: 24px; }
+
+/* Academy: one scene container, scaled together, letterboxed (never stretched). */
+.academy { flex: 1; min-height: 0; display: flex; }
+.stage-wrap { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; background: #0c0a20; }
+.stage { position: relative; width: min(100cqw, 100cqh * 1672 / 941); aspect-ratio: 1672 / 941; overflow: hidden; container-type: inline-size; background: #152c4d; }
+.layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.scene-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.aurora-stack { position: absolute; inset: 0; isolation: isolate; }
+.sky-frame { opacity: 0; mix-blend-mode: plus-lighter; }
+.cloud-belt { position: absolute; inset: 0; background-size: 100% 100%; background-repeat: repeat-x; opacity: .55; pointer-events: none; }
+.highlights { pointer-events: none; }
+.glow { opacity: 0; transition: opacity .17s; }
+.glow.active { opacity: 1; }
+.room-outline { fill: none; stroke: #fff4c9; stroke-width: 2.5; stroke-dasharray: 8 5; }
+.hotspots { z-index: 3; }
+.hotspot { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; border-radius: 0; }
+.hotspot:hover { background: transparent; }
+.hotspot:focus-visible { outline: none; } /* focus is shown by the glow, dashed outline and role card */
+.labels { pointer-events: none; z-index: 4; }
+.room-label { display: none; position: absolute; transform: translate(-50%, -50%); padding: 3px 10px; font-size: clamp(10px, 1.4cqw, 16px); background: rgba(18, 16, 43, .85); border: 1px solid var(--gold); border-radius: 999px; }
+@media (hover: none) { .room-label { display: block; } }
+.role-card { position: absolute; transform: translate(-50%, 0); width: clamp(170px, 22cqw, 340px); padding: clamp(8px, 1.2cqw, 16px); display: grid; gap: 4px; font-size: clamp(11px, 1.35cqw, 16px); line-height: 1.35; background: rgba(20, 17, 52, .96); border: 1px solid var(--gold); border-left-width: 4px; border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .55); z-index: 5; }
+.role-card strong { font: 600 clamp(14px, 1.9cqw, 22px) Georgia, serif; color: var(--gold); }
+.role-card em { color: #d9ccff; font-style: normal; }
+.art-fallback { padding: 32px; max-width: 640px; }
+.art-fallback li { margin: 12px 0; }
+.shell[data-reduced='true'] .glow { transition: none; }
+
+/* Workspaces */
+.workspace { padding: 24px 32px; max-width: 1400px; width: 100%; margin: 0 auto; }
+.workspace h1 { margin: 0 0 4px; font-size: 32px; }
+.workspace h1:focus { outline: none; }
+.workspace h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.tabs { display: flex; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; min-height: 260px; }
+.empty { padding: 12px 0; }
+.empty h2 { margin-top: 0; }
+
+/* Dialogs */
+.dialog { background: var(--panel); color: var(--text); border: 1px solid var(--gold); border-radius: 12px; padding: 24px; width: min(560px, 92vw); }
+.dialog::backdrop { background: rgba(5, 4, 18, .72); }
+.dialog h2 { margin-top: 0; }
+.dialog label { display: block; margin: 12px 0 4px; }
+.dialog input[type='text'], .dialog input:not([type]), .dialog select { width: 100%; }
+.dialog-actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.picker-list { list-style: none; padding: 0; margin: 8px 0 16px; display: grid; gap: 6px; max-height: 220px; overflow: auto; }
+.picker-list button { width: 100%; text-align: left; }
+.field-row { margin: 12px 0; }
+.error { color: var(--danger); }
+
+@media (max-width: 760px) { .brand { display: none; } .workspace { padding: 16px; } }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nocturne — Living Academy</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="intro"><span>NOCTURNE / INTERACTIVE CONCEPT</span><span>A little magic between chapters.</span></div>
+<section class="academy" aria-label="Moonlit academy map">
+<img class="backdrop" src="assets/academy.png" alt="A moonlit gothic academy around a lake, with a library, writing classroom, observatory and violet hidden doorway.">
+<canvas id="life" aria-hidden="true"></canvas>
+<div class="cloud cloud-one" aria-hidden="true"></div><div class="cloud cloud-two" aria-hidden="true"></div>
+<div class="door-glow" aria-hidden="true"></div>
+<button class="hotspot library" aria-label="Enter the library" data-room="Library"></button>
+<button class="hotspot classroom" aria-label="Enter the writing classroom" data-room="Scriptorium"></button>
+<button class="hotspot observatory" aria-label="Enter the observatory" data-room="Observatory"></button>
+<button class="hotspot chamber" aria-label="Enter the hidden chamber" data-room="Hidden Chamber"></button>
+<button class="hotspot resume" aria-label="Resume writing The Glass Orchard" data-room="Scriptorium"></button>
+<nav aria-label="Main navigation"><button data-room="Academy">Academy</button><button data-room="Scriptorium">Write</button><button data-room="Library">Library</button><button data-room="Observatory">Constellations</button><button data-room="Hidden Chamber">Assistant</button></nav>
+<div class="dormant" hidden>The chamber is dormant<br><small>Assistant unavailable</small></div>
+<button id="scene-motion" aria-label="Toggle reduced motion"></button>
+</section>
+<footer><div><span class="live-dot"></span><span id="status" role="status">The academy is awake.</span></div><div class="controls"><button id="pause" aria-pressed="false">Pause animation</button><label><input id="reduced" type="checkbox"> Reduced motion</label><label><input id="assistant" type="checkbox" checked> Assistant available</label></div></footer>
+<p class="hint">Watch the lake, the sky, and the path beside the library. Select a building to explore the concept.</p>
+</main>
+<dialog id="room"><button id="close" aria-label="Close room preview">×</button><span class="eyebrow">ACADEMY ROOM PREVIEW</span><h1 id="room-title"></h1><p id="room-description"></p><p class="prototype-note">This prototype demonstrates the academy atmosphere and navigation. Writing, reading, graphs, and AI will be implemented in Kiro.</p><button id="return">Return to the grounds</button></dialog>
+<script src="app.js"></script>
+</body></html>

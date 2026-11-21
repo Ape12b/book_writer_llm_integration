@@ -1,0 +1,27 @@
+# Local reference-inspection dependencies and private runtime data
+.preview-tools/
+node_modules/
+dist/
+build/
+release/
+app-data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+!.env.example
+*.log
+__pycache__/
+# Generated handoff/download archives; source stays tracked
+design/*.zip
+# Downloaded/reference inspection frames are not production art
+design/mockups/style-reference.png
+design/mockups/explosion-reference.png
+design/mockups/cat-ref-*.png
+# IMPORTANT: .kiro and its subdirectories MUST remain trackable.
+
+# Build output and TypeScript build info
+out/
+*.tsbuildinfo
+dist-electron/

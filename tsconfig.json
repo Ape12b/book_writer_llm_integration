@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/domain" },
+    { "path": "packages/storage" },
+    { "path": "apps/desktop" },
+    { "path": "tests" }
+  ]
+}

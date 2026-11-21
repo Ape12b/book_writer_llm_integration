@@ -1,0 +1,36 @@
+{
+  "tool": "built-in image_gen",
+  "reference": "../mockups/academy-stylized-v2.png",
+  "layers": [
+    {
+      "name": "01-sky",
+      "transparent": false,
+      "prompt": "Edit target: supplied academy image. Produce ONE isolated aligned animation layer for this scene. Keep full original 16:9 canvas framing and object positions exactly; do not zoom, recenter or crop. Preserve angular flat shaded cartoon game style and colors. Remove ALL interface elements, text, labels, badges, nav bar and panels. No words. SKY ONLY. Fill the ENTIRE canvas with the original turquoise and teal night sky and emerald angular aurora ribbons, small sparse stars. Reconstruct sky behind all removed objects and behind UI. Remove mountains, land, water, trees, buildings and animals. An opaque seamless sky background plate, same upper sky composition."
+    },
+    {
+      "name": "02-mountains",
+      "transparent": true,
+      "prompt": "Edit target: supplied academy image. Produce ONE isolated aligned animation layer for this scene. Keep full original 16:9 canvas framing and object positions exactly; do not zoom, recenter or crop. Preserve angular flat shaded cartoon game style and colors. Remove ALL interface elements, text, labels, badges, nav bar and panels. No words. MOUNTAINS ONLY. Preserve original distant angular blue, violet and teal mountain range spanning width, original peaks at original positions near upper third. Transparent sky above jagged silhouette. Complete mountain mass downward behind removed foreground objects until bottom of canvas to avoid gaps when layered. Remove ALL sky, aurora, trees, buildings, lake, foreground rocks, UI and animals. Real alpha transparency above mountains, no checkerboard painted in."
+    },
+    {
+      "name": "03-water",
+      "transparent": true,
+      "prompt": "Edit target: supplied academy image. Produce ONE isolated aligned animation layer for this scene. Keep full original 16:9 canvas framing and object positions exactly; do not zoom, recenter or crop. Preserve angular flat shaded cartoon game style and colors. Remove ALL interface elements, text, labels, badges, nav bar and panels. No words. WATER ONLY. Preserve original turquoise lake occupying lower center approximately x20%-83% y73%-100%, with angular turquoise ripple streaks and gold building reflections. Preserve its organic shoreline silhouette and original placement, reconstruct water hidden by UI. Everything outside lake is genuinely transparent, no sky land rocks trees buildings or animals. Reflections stay contained in water."
+    },
+    {
+      "name": "04-terrain",
+      "transparent": true,
+      "prompt": "Edit target: supplied academy image. Produce ONE isolated aligned animation layer for this scene. Keep full original 16:9 canvas framing and object positions exactly; do not zoom, recenter or crop. Preserve angular flat shaded cartoon game style and colors. Remove ALL interface elements, text, labels, badges, nav bar and panels. No words. TERRAIN AND VEGETATION ONLY. Original paths, grass, angular rocks, shores and pine trees at their original positions. Remove every building including library left, classroom middle, tower upper right and purple doorway lower right; reconstruct grass or rock where buildings stood so buildings can be overlaid separately. Remove owl and cat. Transparent sky and distant mountain area, and an accurately transparent lake hole in lower center. Keep foreground framing pines and all walkways and lanterns. True transparent background, no checkerboard painted in."
+    },
+    {
+      "name": "05-buildings",
+      "transparent": true,
+      "prompt": "Edit target: supplied academy image. Produce ONE isolated aligned animation layer for this scene. Keep full original 16:9 canvas framing and object positions exactly; do not zoom, recenter or crop. Preserve angular flat shaded cartoon game style and colors. Remove ALL interface elements, text, labels, badges, nav bar and panels. No words. BUILDINGS ONLY on transparent canvas. Keep four buildings at EXACT original positions and scale: library far left x0%-29% y22%-68%; writing classroom center x30%-69% y29%-66%; divination tower upper right x73%-91% y7%-44%; hidden purple doorway lower right x77%-88% y62%-85%. Preserve each design and whole silhouettes, reconstruct parts occluded by labels. Include tiny golden stars constellation immediately above divination tower. Remove owl and cat. Remove all sky mountains trees terrain water paths UI and labels. All space between buildings transparent. Do not rearrange into a sprite grid."
+    },
+    {
+      "name": "06-animals",
+      "transparent": true,
+      "prompt": "Edit target: supplied academy image. Produce ONE isolated aligned animation layer for this scene. Keep full original 16:9 canvas framing and object positions exactly; do not zoom, recenter or crop. Preserve angular flat shaded cartoon game style and colors. Remove ALL interface elements, text, labels, badges, nav bar and panels. No words. ANIMALS ONLY on transparent full size canvas. Preserve exactly the perched owl centered near x49% y29% and sitting black cat near x19% y69%, their original small size. Reconstruct complete animal silhouettes, including owl feet and cat tail, remove their roof and ground supports. Everything else transparent. No buildings, scenery, UI or text. Do NOT enlarge, center, duplicate or move the animals."
+    }
+  ]
+}

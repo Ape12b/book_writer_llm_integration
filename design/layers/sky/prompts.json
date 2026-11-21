@@ -1,0 +1,36 @@
+{
+  "tool": "built-in image_gen",
+  "reference": "../01-sky.png",
+  "assets": [
+    {
+      "name": "sky-base",
+      "alpha": false,
+      "prompt": "Use supplied image as edit target. Same 1672x941 wide canvas and angular flat-shaded cartoon art style. No mountains, buildings, ground, animals, text or interface. Remove all emerald aurora ribbons only and reconstruct the turquoise-to-deep-blue gradient beneath them. Keep tiny stars at their exact original positions. This is a full opaque static background plate, otherwise unchanged."
+    },
+    {
+      "name": "aurora-01",
+      "alpha": true,
+      "prompt": "Use supplied image as edit target. Same 1672x941 wide canvas and angular flat-shaded cartoon art style. No mountains, buildings, ground, animals, text or interface. Extract ONLY the emerald aurora ribbons into a transparent full-canvas overlay. Remove ALL blue/turquoise sky and ALL stars to true alpha transparency. Preserve the same original ribbon group positions in upper 40 percent, clipped at left top right canvas edges, and same bright green/teal palette, crisp angular shapes with subtle translucent edges. Animation phase 1 of four: match original ribbon geometry closely. Only tiny local shape differences, do not redesign ribbons, do not shift whole composition. Do not add stars. All empty space and lower 55 percent genuinely transparent, not solid black or a checkerboard."
+    },
+    {
+      "name": "aurora-02",
+      "alpha": true,
+      "prompt": "Use supplied image as edit target. Same 1672x941 wide canvas and angular flat-shaded cartoon art style. No mountains, buildings, ground, animals, text or interface. Extract ONLY the emerald aurora ribbons into a transparent full-canvas overlay. Remove ALL blue/turquoise sky and ALL stars to true alpha transparency. Preserve the same original ribbon group positions in upper 40 percent, clipped at left top right canvas edges, and same bright green/teal palette, crisp angular shapes with subtle translucent edges. Animation phase 2 of four: gently lift the middle ribbon tips by about 15 pixels, soften inner folds, shift the right ribbon inner tip 10 pixels left. Only tiny local shape differences, do not redesign ribbons, do not shift whole composition. Do not add stars. All empty space and lower 55 percent genuinely transparent, not solid black or a checkerboard."
+    },
+    {
+      "name": "aurora-03",
+      "alpha": true,
+      "prompt": "Use supplied image as edit target. Same 1672x941 wide canvas and angular flat-shaded cartoon art style. No mountains, buildings, ground, animals, text or interface. Extract ONLY the emerald aurora ribbons into a transparent full-canvas overlay. Remove ALL blue/turquoise sky and ALL stars to true alpha transparency. Preserve the same original ribbon group positions in upper 40 percent, clipped at left top right canvas edges, and same bright green/teal palette, crisp angular shapes with subtle translucent edges. Animation phase 3 of four: middle ribbon tips return near original while right ribbons lift gently about 15 pixels; change brightness very slightly. Only tiny local shape differences, do not redesign ribbons, do not shift whole composition. Do not add stars. All empty space and lower 55 percent genuinely transparent, not solid black or a checkerboard."
+    },
+    {
+      "name": "aurora-04",
+      "alpha": true,
+      "prompt": "Use supplied image as edit target. Same 1672x941 wide canvas and angular flat-shaded cartoon art style. No mountains, buildings, ground, animals, text or interface. Extract ONLY the emerald aurora ribbons into a transparent full-canvas overlay. Remove ALL blue/turquoise sky and ALL stars to true alpha transparency. Preserve the same original ribbon group positions in upper 40 percent, clipped at left top right canvas edges, and same bright green/teal palette, crisp angular shapes with subtle translucent edges. Animation phase 4 of four: gently lower the middle ribbon tips 10 pixels and return the right ribbons close to original, preparing a smooth transition back to phase one. Only tiny local shape differences, do not redesign ribbons, do not shift whole composition. Do not add stars. All empty space and lower 55 percent genuinely transparent, not solid black or a checkerboard."
+    },
+    {
+      "name": "clouds",
+      "alpha": true,
+      "prompt": "Use supplied image as edit target. Same 1672x941 wide canvas and angular flat-shaded cartoon art style. No mountains, buildings, ground, animals, text or interface. Create a sparse transparent cloud overlay matching this flat angular illustrative style and palette. Three soft muted blue-lavender cloud wisps distributed across the UPPER third at different horizontal positions. Elongated angular low-contrast polygon silhouettes, subtly translucent, not realistic white fluffy clouds. Keep 15 percent clear space at left and right edges so the strip can wrap gracefully. Everything except cloud silhouettes is real alpha transparency, no sky gradient, stars or aurora. Lower two thirds entirely transparent."
+    }
+  ]
+}

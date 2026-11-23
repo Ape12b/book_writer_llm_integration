@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
 import { GROVE_TABS, WRITING_TABS, formatRoute, type GroveTab, type Route, type WritingTab } from '@nocturne/domain';
+import { LibraryView } from '../library/LibraryView';
+import { ReaderView } from '../library/ReaderView';
+import { BrainstormView } from '../lore/BrainstormView';
+import { LoreView } from '../lore/LoreView';
+import { ManuscriptView } from '../manuscript/ManuscriptView';
 import { useApp } from './AppState';
 
 const WRITING_LABELS: Record<WritingTab, string> = { manuscript: 'Manuscript', lore: 'Lore', brainstorm: 'Brainstorming' };
@@ -25,13 +30,13 @@ function Tabs<T extends string>({ label, tabs, labels, current, hrefFor, go }: {
   );
 }
 
-function Frame({ title, purpose, tabs, children, selectedTab }: { title: string; purpose: string; tabs?: ReactNode; children: ReactNode; selectedTab?: string }) {
+function Frame({ title, purpose, tabs, children, selectedTab, fill, panelClass }: { title: string; purpose: string; tabs?: ReactNode; children: ReactNode; selectedTab?: string; fill?: boolean; panelClass?: string }) {
   return (
-    <section className="workspace" aria-labelledby="workspace-heading">
+    <section className={fill ? 'workspace workspace-fill' : 'workspace'} aria-labelledby="workspace-heading">
       <h1 id="workspace-heading" tabIndex={-1}>{title}</h1>
       <p className="muted">{purpose}</p>
       {tabs}
-      <div id="workspace-panel" role={tabs ? 'tabpanel' : undefined} aria-labelledby={selectedTab ? `tab-${selectedTab}` : undefined} className="panel">
+      <div id="workspace-panel" role={tabs ? 'tabpanel' : undefined} aria-labelledby={selectedTab ? `tab-${selectedTab}` : undefined} className={panelClass ? `panel ${panelClass}` : 'panel'}>
         {children}
       </div>
     </section>
@@ -54,26 +59,28 @@ export function Workspace({ route, go, openPicker }: { route: Route; go(path: st
     case 'library':
       return (
         <Frame title="Library" purpose="Store and read imported books and your own writing.">
-          <NotBuilt what="Your books" task="Task 6 (catalog and import) and Tasks 7 to 9 (readers)" />
+          <LibraryView go={go} />
         </Frame>
       );
     case 'reader':
       return (
-        <Frame title="Reader" purpose="Read imported books and authored works.">
-          <NotBuilt what="Reader" task="Tasks 7 to 9" />
+        <Frame title="Reader" purpose="Read imported books and authored works." fill panelClass="reader-workspace">
+          <ReaderView key={route.itemId} itemId={route.itemId} go={go} />
         </Frame>
       );
     case 'writing': {
       const project = projects.find((p) => p.id === route.projectId) ?? null;
       return (
-        <Frame title="Writing Hall" purpose="Develop your manuscript, lore and brainstorming notes."
+        <Frame title="Writing Hall" purpose="Develop your manuscript, lore and brainstorming notes." fill={route.tab === 'manuscript' && !!project}
           selectedTab={route.tab}
           tabs={<Tabs label="Writing Hall views" tabs={WRITING_TABS} labels={WRITING_LABELS} current={route.tab}
             hrefFor={(t) => formatRoute({ name: 'writing', projectId: route.projectId, tab: t })} go={go} />}>
           {project ? (
             <>
               <p>Project: <strong>{project.title}</strong>{project.origin === 'demo' ? ' (sample)' : ''}</p>
-              <NotBuilt what={WRITING_LABELS[route.tab]} task={route.tab === 'manuscript' ? 'Task 4' : 'Task 5'} />
+              {route.tab === 'manuscript' && <ManuscriptView key={project.id} project={project} go={go} />}
+              {route.tab === 'lore' && <LoreView key={project.id} project={project} go={go} />}
+              {route.tab === 'brainstorm' && <BrainstormView key={project.id} project={project} go={go} />}
             </>
           ) : (
             <div className="empty"><h2>No project selected</h2><button type="button" onClick={openPicker}>Choose a project</button></div>

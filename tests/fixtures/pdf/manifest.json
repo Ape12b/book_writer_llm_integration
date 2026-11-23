@@ -1,0 +1,26 @@
+{
+  "lantern-almanac-text.pdf": {
+    "bytes": 6179,
+    "sha256": "426e7c5577b9d820aa468953de16a20bbed85b03e461652b8a8e7a482d5ee2cc"
+  },
+  "lantern-almanac-scanned.pdf": {
+    "bytes": 22991,
+    "sha256": "e56c706243ac4fb9636fa12f511c97faafaff7a02a03d2fb8631d280176e10a1"
+  },
+  "lantern-almanac-mixed.pdf": {
+    "bytes": 18161,
+    "sha256": "9794d02e8ff065e3a58f115d8252579ed50a6b6fa2ed64bc3866a80ac4def7df"
+  },
+  "truncated.pdf": {
+    "bytes": 2780,
+    "sha256": "a6a396e9fc209b61b7629a8405e2618f73ea28eec37bda8769989bcdbfcf1f86"
+  },
+  "not-a-pdf.pdf": {
+    "bytes": 4112,
+    "sha256": "ed5bf63b7d03562adc135bf0d62034b69f8df958387c70cbf457616fca6dd9df"
+  },
+  "encrypted-marker.pdf": {
+    "bytes": 585,
+    "sha256": "3141c858f6db9deb9c599484244c485267df5cba9459e6e94519f820806dab97"
+  }
+}

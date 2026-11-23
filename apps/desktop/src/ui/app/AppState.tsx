@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   SETTING_DEFAULTS, retargetProject,
-  type LastByRoom, type Project, type RoomId, type SettingKey, type SettingsSchema
+  type LastByRoom, type NocturneCommands, type Project, type RoomId, type SettingKey, type SettingsSchema
 } from '@nocturne/domain';
 import { call } from './api';
 
@@ -15,7 +15,13 @@ interface AppValue {
   setSetting<K extends SettingKey>(key: K, value: SettingsSchema[K]): Promise<void>;
   createProject(title: string, clientRequestId: string): Promise<Project>;
   createDemo(clientRequestId: string): Promise<Project>;
+  /** Changes when stored manuscript data changed outside an editor (for example after recovery). */
+  dataVersion: number;
+  bumpData(): void;
+  updateProject(id: string, expectedRevision: number, patch: NocturneCommands['project:update']['request']['patch']): Promise<Project>;
   selectProject(id: string): void;
+  /** Re-reads the project list (after a project was removed from or restored to the Library). */
+  reloadProjects(): Promise<void>;
   rememberRoute(room: RoomId, path: string): void;
 }
 
@@ -35,6 +41,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<SettingsSchema>(SETTING_DEFAULTS);
   const [lastByRoom, setLastByRoom] = useState<LastByRoom>({});
   const lastRef = useRef<LastByRoom>({});
+  const [dataVersion, setDataVersion] = useState(0);
 
   useEffect(() => {
     void (async () => {
@@ -69,7 +76,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppValue>(() => {
     const activeId = settings['nav.activeProjectId'];
     return {
-      status, error, projects, settings, lastByRoom,
+      status, error, projects, settings, lastByRoom, dataVersion,
+      bumpData: () => setDataVersion((v) => v + 1),
+      updateProject: async (id, expectedRevision, patch) => {
+        const p = await call('project:update', { id, expectedRevision, patch });
+        setProjects((cur) => (p.status === 'archived' ? cur.filter((x) => x.id !== id) : cur.map((x) => (x.id === id ? p : x))));
+        return p;
+      },
       activeProject: projects.find((p) => p.id === activeId) ?? null,
       setSetting,
       createProject: async (title, clientRequestId) => {
@@ -82,6 +95,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         addProject(r.project);
         return r.project;
       },
+      reloadProjects: async () => { setProjects(await call('project:list')); },
       selectProject: (id) => {
         persistNav(retargetProject(lastRef.current, id));
         void setSetting('nav.activeProjectId', id).catch(() => undefined);
@@ -91,7 +105,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         persistNav({ ...lastRef.current, [room]: path });
       }
     };
-  }, [status, error, projects, settings, lastByRoom, setSetting, persistNav, addProject]);
+  }, [status, error, projects, settings, lastByRoom, dataVersion, setSetting, persistNav, addProject]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

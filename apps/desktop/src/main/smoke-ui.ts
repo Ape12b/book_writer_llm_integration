@@ -2,12 +2,46 @@
 import { BrowserWindow, session } from 'electron';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ExportFormat } from '@nocturne/domain';
+import type { ImportService, PdfRunner } from '@nocturne/documents';
+import type { Store } from '@nocturne/storage';
+import type { CloseGuard } from './close-guard';
+import { runDocxSmoke } from './smoke-docx';
+import { runLibrarySmoke } from './smoke-library';
+import { runManuscriptSmoke } from './smoke-manuscript';
+import { runPdfSmoke } from './smoke-pdf';
+import { runReaderSmoke } from './smoke-reader';
+import { ensureWindowFocus } from './smoke-diag';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function runUiSmoke(win: BrowserWindow, phase: string): Promise<Check[]> {
+/** `isolatedDataDir` is the temp data directory validated by smoke-guard; failure injection is refused for any other store. */
+export interface SmokeContext {
+  store: Store;
+  closeGuard: CloseGuard;
+  isolatedDataDir: string;
+  imports: ImportService;
+  /** The smoke test sets pick to return fixed file paths in place of the native picker. */
+  importPicker: { pick: () => Promise<string[]> };
+  /** The smoke test sets pick to return a fixed destination in place of the native Save dialog. */
+  exportPicker: { pick: (format: ExportFormat, suggestedName: string) => Promise<string | null> };
+  /** The PDF worker supervisor, so the PDF phases can check that cancelled work leaves no worker thread behind. */
+  pdfRunner: PdfRunner;
+}
+
+/** An exception inside a phase must not hide the checks that already ran (an earlier version lost them, so a failure report said nothing about what had passed). */
+export async function runUiSmoke(win: BrowserWindow, phase: string, ctx: SmokeContext): Promise<Check[]> {
   const checks: Check[] = [];
+  try {
+    return await runUiSmokeInner(win, phase, ctx, checks);
+  } catch (e) {
+    checks.push({ name: `[${phase}] phase ran to the end without an exception`, ok: false, detail: String(e) });
+    return checks;
+  }
+}
+
+async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeContext, checks: Check[]): Promise<Check[]> {
   const shots = process.env.NOCTURNE_SHOT_DIR;
   if (shots) mkdirSync(shots, { recursive: true });
   const wc = win.webContents;
@@ -27,6 +61,7 @@ export async function runUiSmoke(win: BrowserWindow, phase: string): Promise<Che
     writeFileSync(join(shots, `${phase}-${name}.png`), img.toPNG());
   };
   const mouse = async (x: number, y: number, click = false) => {
+    await ensureWindowFocus(win);
     wc.sendInputEvent({ type: 'mouseMove', x: Math.round(x), y: Math.round(y) });
     if (click) {
       wc.sendInputEvent({ type: 'mouseDown', x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 });
@@ -35,6 +70,7 @@ export async function runUiSmoke(win: BrowserWindow, phase: string): Promise<Che
     await sleep(120);
   };
   const key = async (keyCode: string) => {
+    await ensureWindowFocus(win);
     wc.sendInputEvent({ type: 'keyDown', keyCode });
     if (keyCode === 'Enter') wc.sendInputEvent({ type: 'char', keyCode: '\r' });
     wc.sendInputEvent({ type: 'keyUp', keyCode });
@@ -42,6 +78,42 @@ export async function runUiSmoke(win: BrowserWindow, phase: string): Promise<Che
   };
   const center = (sel: string) => js<{ x: number; y: number }>(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
   const hash = () => js<string>('location.hash');
+  /**
+   * Resizes the window, then waits for the real condition: the viewport has the requested size and the stage
+   * rectangle has not changed for 4 consecutive animation frames. Throws if that never happens.
+   */
+  const resizeTo = async (w: number, h: number) => {
+    win.setContentSize(w, h);
+    const r = await js<{ ok: boolean; iw: number; ih: number }>(`new Promise((resolve) => {
+      const deadline = performance.now() + 8000;
+      let last = '', same = 0;
+      const tick = () => {
+        const s = document.querySelector('.stage')?.getBoundingClientRect();
+        const sig = s ? [innerWidth, innerHeight, s.x, s.y, s.width, s.height].join(',') : '';
+        same = sig && sig === last ? same + 1 : 0;
+        last = sig;
+        if (innerWidth === ${w} && innerHeight === ${h} && same >= 4) return resolve({ ok: true, iw: innerWidth, ih: innerHeight });
+        if (performance.now() > deadline) return resolve({ ok: false, iw: innerWidth, ih: innerHeight });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    })`);
+    if (!r.ok) throw new Error(`Window did not settle at ${w}x${h}; viewport is ${r.iw}x${r.ih}`);
+  };
+  /** Moves the pointer onto a building and waits until the page shows exactly that building as active. */
+  const hoverRoom = async (room: string) => {
+    const p = await stagePoint(...POINTS[room]!);
+    await mouse(p.x, p.y);
+    const ok = await until(`(() => { const a = [...document.querySelectorAll('.glow.active')].map(g => g.dataset.room); return a.length === 1 && a[0] === ${JSON.stringify(room)} && document.querySelector('.role-card')?.dataset.room === ${JSON.stringify(room)}; })()`, 3000);
+    // When the hover did not show, record what the page saw at that point: what is under the pointer, the stage box, the
+    // viewport and focus, and the latest pointer events. This is what a later failure report needs to say anything useful.
+    const state = ok ? undefined : await js(`(() => { const e = document.elementFromPoint(${Math.round(p.x)}, ${Math.round(p.y)}); const s = document.querySelector('.stage')?.getBoundingClientRect();
+      return { underPointer: e ? (e.tagName + '.' + (e.className?.baseVal ?? e.className) + '[' + (e.dataset?.destination ?? e.dataset?.room ?? '') + ']') : null,
+        stage: s ? [Math.round(s.x), Math.round(s.y), Math.round(s.width), Math.round(s.height)] : null, viewport: [innerWidth, innerHeight], hasFocus: document.hasFocus(),
+        sceneStatus: document.querySelector('.statusbar')?.dataset.sceneStatus, active: [...document.querySelectorAll('.glow.active')].map(g => g.dataset.room),
+        card: document.querySelector('.role-card')?.dataset.room ?? null, lastEvents: (window.__trace || []).slice(-10) }; })()`);
+    return { ok, at: [Math.round(p.x), Math.round(p.y)], state };
+  };
   const activeDesc = () => js<string>(`(() => { const a = document.activeElement; return (a?.id || '') + '|' + (a?.dataset?.destination || '') + '|' + (a?.tagName || ''); })()`);
   const stagePoint = (fx: number, fy: number) =>
     js<{ x: number; y: number; w: number; h: number }>(`(() => { const r = document.querySelector('.stage').getBoundingClientRect(); return { x: r.x + r.width * ${fx}, y: r.y + r.height * ${fy}, w: r.width, h: r.height }; })()`);
@@ -66,17 +138,33 @@ export async function runUiSmoke(win: BrowserWindow, phase: string): Promise<Che
   check('academy ready', await until(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 30000), await js(`document.querySelector('.statusbar')?.textContent`));
   await sleep(400);
 
+  if (phase === 'd1' || phase === 'd2') {
+    try { return await runDocxSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+  if (phase === 'p1' || phase === 'p2') {
+    try { return await runPdfSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+  if (phase === 'r1' || phase === 'r2' || phase === 'c1' || phase === 'c2' || phase === 'c3') {
+    try { return await runReaderSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+  if (phase.startsWith('i')) {
+    try { return await runLibrarySmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+  if (phase.startsWith('m') || phase.startsWith('l')) {
+    try { return await runManuscriptSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+
   if (phase === 'a') {
-    await win.setContentSize(1440, 900);
-    await sleep(300);
+    // Event trace so a failing hover/focus check can show the order of pointer and focus events that led to it.
+    await js(`(() => { window.__trace = []; const t0 = performance.now(); const rec = (e) => { const d = e.target?.dataset?.destination ?? e.target?.className?.baseVal ?? e.target?.tagName; window.__trace.push([Math.round(performance.now() - t0), e.type, String(d), e.clientX ?? '', e.clientY ?? '', e.isTrusted]); if (window.__trace.length > 400) window.__trace.shift(); }; for (const n of ['pointerover', 'pointerout', 'pointermove', 'focusin', 'focusout']) document.addEventListener(n, rec, true); })()`);
+    await resizeTo(1440, 900);
     await shot('academy-1440x900');
 
     // Hover: only the hovered building glows, card appears, leaving clears it (AC01).
     for (const room of Object.keys(POINTS)) {
-      const p = await stagePoint(...POINTS[room]!);
-      await mouse(p.x, p.y);
-      check(`hover ${room} activates only ${room}`, JSON.stringify(await activeRooms()) === JSON.stringify([room]), await activeRooms());
-      check(`hover ${room} shows its role card`, (await cardText()).includes(NAMES[room]!), await cardText());
+      const hv = await hoverRoom(room);
+      check(`hover ${room} activates only ${room}`, JSON.stringify(await activeRooms()) === JSON.stringify([room]), { rooms: await activeRooms(), at: hv.at, state: hv.state });
+      check(`hover ${room} shows its role card`, (await cardText()).includes(NAMES[room]!), { card: await cardText(), state: hv.state });
       check(`hover ${room} does not navigate`, (await hash()) === '' || (await hash()) === '#/academy' || (await hash()) === '#', await hash());
     }
     const sky = await stagePoint(0.5, 0.04);
@@ -88,23 +176,21 @@ export async function runUiSmoke(win: BrowserWindow, phase: string): Promise<Che
 
     // Hit testing at other window sizes (AC03).
     for (const [w, h] of [[1000, 700], [1920, 1080], [960, 1100]] as const) {
-      await win.setContentSize(w, h);
-      await sleep(400);
+      await resizeTo(w, h);
       const s = await stagePoint(0, 0);
       check(`stage keeps 1672:941 aspect at ${w}x${h}`, Math.abs(s.w / s.h - 1672 / 941) < 0.01, { w: s.w, h: s.h });
       const fits = await js<boolean>(`(() => { const r = document.querySelector('.stage').getBoundingClientRect(); return r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.left >= -1; })()`);
       check(`stage fits viewport at ${w}x${h}`, fits);
       for (const room of Object.keys(POINTS)) {
-        const p = await stagePoint(...POINTS[room]!);
-        await mouse(p.x, p.y);
-        check(`${w}x${h}: hover ${room}`, JSON.stringify(await activeRooms()) === JSON.stringify([room]), await activeRooms());
+        const hv = await hoverRoom(room);
+        check(`${w}x${h}: hover ${room}`, JSON.stringify(await activeRooms()) === JSON.stringify([room]), { rooms: await activeRooms(), at: hv.at, viewport: await js(`[innerWidth, innerHeight]`), trace: await js(`window.__trace.slice(-12)`), state: hv.state });
       }
       await shot(`academy-${w}x${h}`);
     }
-    await win.setContentSize(1440, 900);
-    await sleep(300);
+    await resizeTo(1440, 900);
 
     // Keyboard order and Enter (AC02).
+    check('no dialog is open before the keyboard steps', await js<boolean>(`!document.querySelector('dialog[open]')`), await js(`({ hash: location.hash, dialog: document.querySelector('dialog[open] h2')?.textContent ?? null, trace: (window.__trace || []).slice(-8) })`));
     await js(`document.activeElement.blur(); document.body.focus()`);
     const seen: string[] = [];
     for (let i = 0; i < 20 && seen.length < 4; i++) {
@@ -114,9 +200,11 @@ export async function runUiSmoke(win: BrowserWindow, phase: string): Promise<Che
     }
     check('Tab order is Library, Writing, Tower, Grove', JSON.stringify(seen) === JSON.stringify(['library', 'writing', 'tower', 'grove']), seen);
     await key('Tab'); await key('Tab');
+    // Focus events only exist while the window has OS focus; restore it if another program took it, then wait for the real state.
+    await ensureWindowFocus(win);
     await js(`document.querySelector('.hotspot[data-destination="library"]').focus()`);
-    await sleep(150);
-    check('focus shows the same highlight and card', JSON.stringify(await activeRooms()) === '["library"]' && (await cardText()).includes('Library'), { rooms: await activeRooms(), card: await cardText(), active: await activeDesc() });
+    const focusShown = await until(`document.activeElement?.dataset?.destination === 'library' && JSON.stringify([...document.querySelectorAll('.glow.active')].map(g => g.dataset.room)) === '["library"]' && document.querySelector('.role-card')?.textContent.includes('Library')`, 3000);
+    check('focus shows the same highlight and card', focusShown, { rooms: await activeRooms(), card: await cardText(), active: await activeDesc(), documentHasFocus: await js(`document.hasFocus()`), trace: await js(`window.__trace.slice(-30)`) });
     await shot('focus-library');
     await key('Enter');
     check('Enter opens the Library workspace', await until(`location.hash === '#/library'`), await hash());

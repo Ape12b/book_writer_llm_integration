@@ -1,6 +1,11 @@
 import { AppError } from './errors';
+import { DEFAULT_READER_PREFS, isReaderPrefs, type ReaderPrefs } from './reader';
+import { DEFAULT_PDF_ZOOM, isPdfZoom, type PdfZoom } from './pdf';
 
 export type SettingsSchema = {
+  'reader.prefs': ReaderPrefs;
+  /** PDF zoom (fit width, fit page or a percentage); one setting for all PDFs. */
+  'reader.pdfZoom': PdfZoom;
   'ui.reducedMotion': 'system' | 'on' | 'off';
   'ui.animationPaused': boolean;
   'ui.animationSpeed': number;
@@ -11,6 +16,8 @@ export type SettingsSchema = {
 export type SettingKey = keyof SettingsSchema;
 
 export const SETTING_DEFAULTS: SettingsSchema = {
+  'reader.prefs': DEFAULT_READER_PREFS,
+  'reader.pdfZoom': DEFAULT_PDF_ZOOM,
   'ui.reducedMotion': 'system',
   'ui.animationPaused': false,
   'ui.animationSpeed': 1,
@@ -23,6 +30,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 
 const validators: { [K in SettingKey]: (v: unknown) => boolean } = {
+  'reader.prefs': isReaderPrefs,
+  'reader.pdfZoom': isPdfZoom,
   'ui.reducedMotion': (v) => v === 'system' || v === 'on' || v === 'off',
   'ui.animationPaused': (v) => typeof v === 'boolean',
   'ui.animationSpeed': (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0.25 && v <= 2,

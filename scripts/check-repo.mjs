@@ -36,7 +36,9 @@ for (const root of ['apps', 'packages', 'tests', 'scripts']) {
   for (const f of walk(root)) {
     if (!textExt.has(extname(f)) || f.endsWith('check-repo.mjs')) continue;
     const text = readFileSync(f, 'utf8');
-    for (const re of forbidden) if (re.test(text)) fail(`${f}: forbidden reference ${re}`);
+    // Web addresses are not local paths (the EPUB fixture manifest cites download URLs), so they are removed before the path checks.
+    const withoutUrls = text.replace(/https?:\/\/\S+/g, '');
+    for (const re of forbidden) if (re.test(withoutUrls)) fail(`${f}: forbidden reference ${re}`);
     for (const re of secretPatterns) if (re.test(text)) fail(`${f}: possible secret ${re}`);
   }
 }

@@ -1,0 +1,1 @@
+{"name":"@nocturne/documents","private":true,"version":"0.0.0","type":"module","main":"src/index.ts","license":"MIT","dependencies":{"pdfjs-dist":"6.5.438"}}

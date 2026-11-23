@@ -13,7 +13,8 @@
     "types": ["node"],
     "paths": {
       "@nocturne/domain": ["./packages/domain/src/index.ts"],
-      "@nocturne/storage": ["./packages/storage/src/index.ts"]
+      "@nocturne/storage": ["./packages/storage/src/index.ts"],
+      "@nocturne/documents": ["./packages/documents/src/index.ts"]
     }
   }
 }

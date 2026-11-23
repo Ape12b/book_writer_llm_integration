@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROOMS, formatRoute, resolveEntry, roomOf, type Project, type RoomId } from '@nocturne/domain';
+import { ROOMS, formatRoute, resolveEntry, roomOf, type Project, type RecordRecoveryList, type RecoveryDraftInfo, type RoomId } from '@nocturne/domain';
 import { AcademyHome } from '../academy/AcademyScene';
+import { combinedSaves } from './combinedSaves';
+import { call } from './api';
 import { useApp } from './AppState';
 import { PreferencesDialog } from './PreferencesDialog';
 import { ProjectPicker } from './ProjectPicker';
+import { RecoveryDialog } from './RecoveryDialog';
+import { RecordRecoveryDialog } from './RecordRecoveryDialog';
+import { SaveStatus } from './SaveStatus';
 import { Workspace } from './Workspaces';
 import { useRoute } from './useRoute';
 
@@ -26,12 +31,31 @@ export function Shell() {
   const [picker, setPicker] = useState<PickerMode>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [sceneStatus, setSceneStatus] = useState<string>('loading');
+  const [recovery, setRecovery] = useState<RecoveryDraftInfo[] | null>(null);
+  const closeRecovery = useCallback(() => setRecovery(null), []);
+  const [recordRecovery, setRecordRecovery] = useState<RecordRecoveryList | null>(null);
+  const closeRecordRecovery = useCallback(() => setRecordRecovery(null), []);
   const reduced = useReducedMotion(app.settings['ui.reducedMotion']);
   const originRoom = useRef<RoomId | null>(null);
   const prevRoom = useRef<RoomId | null | undefined>(undefined);
 
   const projectIds = useMemo(() => new Set(app.projects.map((p) => p.id)), [app.projects]);
   const room = route ? roomOf(route) : null;
+
+  // Closing the window: save everything first, then report what is still unsaved (the main process asks the user).
+  useEffect(() => {
+    window.nocturne.onCloseRequest(async () => {
+      return { unresolved: await combinedSaves.flushAllAndCount() };
+    });
+  }, []);
+
+  // Edits that survived only in the recovery journal (for example after a failed save and a restart) are offered back.
+  useEffect(() => {
+    if (app.status !== 'ready') return;
+    void call('recovery:list').then((d) => { if (d.length > 0) setRecovery(d); }).catch(() => undefined);
+    // Same for lore entries, notes and scene notes. Shown after the manuscript dialog, never on top of it.
+    void call('recordRecovery:list').then((l) => { if (l.items.length > 0 || l.corrupt.length > 0) setRecordRecovery(l); }).catch(() => undefined);
+  }, [app.status]);
 
   // Unknown or malformed deep links fall back to the Academy.
   useEffect(() => {
@@ -123,6 +147,7 @@ export function Shell() {
           ))}
         </nav>
         <div className="spacer" />
+        <SaveStatus />
         <button type="button" className="project-chip" onClick={() => setPicker({ kind: 'route' })} aria-label={`Project: ${projectName}. Change project`}>
           {projectName}
         </button>
@@ -155,6 +180,8 @@ export function Shell() {
           onCancel={() => { setPicker(null); if (!onAcademy) go('/academy'); }}
         />
       )}
+      {recovery && <RecoveryDialog drafts={recovery} onDone={closeRecovery} />}
+      {!recovery && recordRecovery && <RecordRecoveryDialog list={recordRecovery} onDone={closeRecordRecovery} />}
       {prefsOpen && <PreferencesDialog onClose={() => setPrefsOpen(false)} />}
     </div>
   );

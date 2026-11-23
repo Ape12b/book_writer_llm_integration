@@ -1,0 +1,225 @@
+// Lore, brainstorming notes, links, scene notes and promotions (W04, W05).
+
+export const LORE_TYPES = ['character', 'place', 'organization', 'object', 'event', 'concept', 'custom'] as const;
+export type LoreType = (typeof LORE_TYPES)[number];
+
+export const LORE_TYPE_LABELS: Record<LoreType, string> = {
+  character: 'Character', place: 'Place', organization: 'Organization', object: 'Object',
+  event: 'Event', concept: 'Concept', custom: 'Custom'
+};
+
+export interface LoreEntry {
+  id: string;
+  projectId: string;
+  /** Reserved for the graph entity that shares this entry's identity (Task 10). Always null before then. */
+  entityId: string | null;
+  type: LoreType;
+  /** Display label when type is 'custom'; empty otherwise. */
+  customType: string;
+  title: string;
+  aliases: string[];
+  body: string;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+  revision: number;
+  deletedAt: string | null;
+}
+
+export interface BrainstormNote {
+  id: string;
+  projectId: string;
+  title: string;
+  body: string;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+  revision: number;
+  deletedAt: string | null;
+}
+
+/** The editable part of a lore entry (what the editor sends back). */
+export interface LoreDraft {
+  type: LoreType;
+  customType: string;
+  title: string;
+  aliases: string[];
+  body: string;
+  tags: string[];
+}
+export interface NoteDraft { title: string; body: string; tags: string[] }
+
+export interface LoreFilter { query?: string; type?: LoreType; tag?: string }
+export interface NoteFilter { query?: string; tag?: string }
+
+export const LINK_ENDPOINT_TYPES = ['document', 'lore', 'note'] as const;
+export type LinkEndpointType = (typeof LINK_ENDPOINT_TYPES)[number];
+
+/**
+ * A link as seen from one endpoint. Links are stored once and are the same record from both sides, so
+ * a backlink is just the same row listed from the other endpoint (they cannot disagree).
+ */
+export interface LinkView {
+  id: string;
+  otherType: LinkEndpointType;
+  otherId: string;
+  otherTitle: string;
+  /** Chapter or scene for documents, the lore type label for lore, 'Note' for notes. */
+  otherKind: string;
+  /** True when the other endpoint is in Recently deleted; the link and its title are kept. */
+  otherDeleted: boolean;
+  label: string;
+  /** A lore entry linked to a manuscript chapter or scene. */
+  evidence: boolean;
+  createdAt: string;
+}
+
+export interface SceneNote {
+  documentId: string;
+  body: string;
+  /** 0 when no note has been written yet. */
+  revision: number;
+  updatedAt: string | null;
+}
+
+export type PromotionTargetKind = 'lore' | 'scene';
+
+/** What a note was promoted into. The note itself is never changed or removed by promotion. */
+export interface PromotionView {
+  id: string;
+  noteId: string;
+  noteTitle: string;
+  /** Revision of the note's saved content at the moment it was promoted. */
+  noteRevision: number;
+  noteDeleted: boolean;
+  targetKind: PromotionTargetKind;
+  targetId: string;
+  targetTitle: string;
+  targetDeleted: boolean;
+  createdAt: string;
+}
+
+export interface PromotionResult {
+  /** False when this note had already been promoted to this kind of destination; nothing new was created. */
+  created: boolean;
+  promotion: PromotionView;
+}
+
+export type PromotionRequest =
+  | { kind: 'lore'; type: LoreType; customType?: string; title?: string }
+  | { kind: 'scene'; chapterId: string; title?: string };
+
+// Durable drafts of lore entries, notes and scene notes (recovery-file journal; see docs/DATA_CONTRACTS.md).
+
+export const RECORD_DRAFT_KINDS = ['lore', 'note', 'sceneNote'] as const;
+export type RecordDraftKind = (typeof RECORD_DRAFT_KINDS)[number];
+export function isRecordDraftKind(v: unknown): v is RecordDraftKind {
+  return typeof v === 'string' && (RECORD_DRAFT_KINDS as readonly string[]).includes(v);
+}
+
+/**
+ * How a kept draft relates to the stored record:
+ * - pending: the record is live and still at the revision the draft was based on (safe to apply).
+ * - conflict: the record is live but changed since (applying would overwrite those changes).
+ * - deleted: the record is in Recently deleted (or its document is).
+ * - missing: the record no longer exists at all.
+ */
+export type RecordDraftState = 'pending' | 'conflict' | 'deleted' | 'missing';
+
+export interface RecordRecoveryItem {
+  kind: RecordDraftKind;
+  /** Lore entry id, note id, or the document id for a scene note. */
+  recordId: string;
+  projectId: string;
+  /** Whether the project is still live, i.e. whether "save as a new record" is possible. */
+  projectLive: boolean;
+  /** What the author was editing: lore/note title, or the title of the document a scene note belongs to. */
+  title: string;
+  /** e.g. "Lore entry (Character)", "Brainstorming note", "Scene note". */
+  label: string;
+  savedAt: string;
+  baseRevision: number;
+  /** Revision of the stored record now; null when it no longer exists. */
+  currentRevision: number | null;
+  state: RecordDraftState;
+  /** First part of the draft text, and of the stored text when it differs (for the conflict choice). */
+  preview: string;
+  storedPreview: string | null;
+  wordCount: number;
+}
+
+export interface CorruptRecordDraft {
+  /** File name inside the recovery folder; kept on disk until the user removes it. */
+  file: string;
+  reason: string;
+  bytes: number;
+}
+
+export interface RecordRecoveryList { items: RecordRecoveryItem[]; corrupt: CorruptRecordDraft[] }
+
+export interface RecordRecoveryResult {
+  /** The record that now holds the text (for "save as new" this is the new lore entry or note). */
+  kind: RecordDraftKind;
+  recordId: string;
+  projectId: string;
+  revision: number;
+  title: string;
+}
+
+export const MAX_TITLE = 300;
+export const MAX_BODY = 200_000;
+const MAX_LIST_ITEMS = 50;
+const MAX_ITEM_LENGTH = 80;
+
+/** Trims, drops blanks and case-insensitive duplicates (first spelling wins) and caps count and length. */
+export function normalizeList(values: unknown, maxItems = MAX_LIST_ITEMS, maxLen = MAX_ITEM_LENGTH): string[] {
+  if (!Array.isArray(values)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of values) {
+    if (typeof v !== 'string') continue;
+    const t = v.trim().replace(/\s+/g, ' ').slice(0, maxLen);
+    const k = t.toLocaleLowerCase();
+    if (!t || seen.has(k)) continue;
+    seen.add(k);
+    out.push(t);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+/** Splits a comma or semicolon separated text field into a normalized list. */
+export function parseListField(text: string): string[] {
+  return normalizeList(text.split(/[,;\n]/));
+}
+
+export function isLoreType(v: unknown): v is LoreType {
+  return typeof v === 'string' && (LORE_TYPES as readonly string[]).includes(v);
+}
+export function isLinkEndpointType(v: unknown): v is LinkEndpointType {
+  return typeof v === 'string' && (LINK_ENDPOINT_TYPES as readonly string[]).includes(v);
+}
+
+/**
+ * Canonical endpoint order for a link: by type name, then id. A link between two endpoints is stored
+ * in exactly this order, so (a,b) and (b,a) are the same link.
+ */
+export function orderEndpoints(
+  x: { type: LinkEndpointType; id: string }, y: { type: LinkEndpointType; id: string }
+): [{ type: LinkEndpointType; id: string }, { type: LinkEndpointType; id: string }] {
+  const first = x.type < y.type || (x.type === y.type && x.id < y.id);
+  return first ? [x, y] : [y, x];
+}
+
+/** Case-insensitive whole-record match for search: every word of the query must occur somewhere. */
+export function matchesQuery(query: string | undefined, ...fields: string[]): boolean {
+  const words = (query ?? '').toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const hay = fields.join('\n').toLocaleLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
+/** Paragraphs of a plain-text note body (blank lines separate paragraphs; single newlines are kept as separate paragraphs). */
+export function bodyToParagraphs(body: string): string[] {
+  return body.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+}

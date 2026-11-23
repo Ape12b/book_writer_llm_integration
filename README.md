@@ -29,6 +29,19 @@ npm run build      # production bundles in apps/desktop/out
 
 `npm run smoke` opens and focuses windows on your desktop for about a minute. Data lives in `%APPDATA%\Nocturne\NocturneData` (development runs use the Electron default `userData` folder); set `NOCTURNE_DATA_DIR` to use another folder. Decisions and dependency licenses are in [docs/TECH_DECISIONS.md](docs/TECH_DECISIONS.md). No Windows installer exists yet.
 
+## Reading EPUBs (Task 7)
+Import an EPUB in the Library and choose Read. What to expect:
+- **Fixed-layout EPUBs are reflowed.** Page designs are not reproduced; the reader shows the text (or the page pictures) as flowing content and says so in a notice at the top: "This is a fixed-layout EPUB. Nocturne does not yet reproduce fixed page designs, so the text is shown reflowed and the original page layout is not preserved."
+- **Scroll mode shows one section at a time**, not the whole book: "Scroll shows one section at a time, not the whole book. Use Previous and Next section to move on." Pages mode pages within a section and moves on to the next one after the last page.
+- Book fonts, colours and scripts are never applied, remote images are blocked, and your original file is kept unchanged. Search runs in the background and can be cancelled.
+- Only a small set of EPUBs has been tested (see `tests/fixtures/epub/README.md`); manual acceptance and wider compatibility testing are still open.
+
+## Reading PDFs (Task 8)
+Import a PDF in the Library and choose Open. What to expect:
+- **Pages keep their layout.** Nothing reflows. Scroll shows the pages one after another; Pages shows one page at a time. Zoom: fit width, fit page, or 25% to 400% (your choice is remembered). Type a page number in the page box (1 to the page count), or use the contents (the PDF's own outline, when it has one), bookmarks and find.
+- **Scanned PDFs display normally, but their text cannot be searched or selected.** The reader says which pages have no text layer. Nocturne does not provide OCR.
+- **PDFs are treated as untrusted:** scripts, forms and links inside a PDF do nothing, nothing is fetched from the network, and your original file is kept unchanged. Search runs in the background and can be cancelled.
+- Only original test PDFs have been tested so far; manual acceptance and real-world PDFs (very large, JBIG2/JPEG 2000 scans, unusual fonts) are still open.
 ## Existing checks
 
 ```

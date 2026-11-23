@@ -3,6 +3,7 @@
   "references": [
     { "path": "packages/domain" },
     { "path": "packages/storage" },
+    { "path": "packages/documents" },
     { "path": "apps/desktop" },
     { "path": "tests" }
   ]

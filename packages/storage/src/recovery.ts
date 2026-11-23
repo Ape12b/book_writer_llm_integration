@@ -174,6 +174,22 @@ export class DocumentService {
     return [...r.pending, ...r.orphaned];
   }
 
+  /**
+   * Keeps a draft's text as a new chapter in its project, for when the original document changed
+   * or no longer exists. The draft is removed only after the new chapter has committed.
+   */
+  restoreAsCopy(documentId: string): DocumentRecord {
+    const draft = this.journal.read(documentId);
+    if (!draft) throw new AppError('NOT_FOUND', 'No recovery draft for this document');
+    if (!draft.projectId) throw new AppError('NOT_FOUND', 'The project for this draft is unknown; export the text instead');
+    const title = `Recovered: ${draft.title || 'Untitled'}`.slice(0, 300);
+    const created = this.documents.create({
+      projectId: draft.projectId, kind: 'chapter', parentId: null, title, editorJson: draft.editorJson
+    });
+    this.tryClear(documentId, draft.contentHash);
+    return created;
+  }
+
   /** Applies a recovery draft. A stale base revision raises CONFLICT and keeps the draft. */
   recover(documentId: string): DocumentRecord {
     const draft = this.journal.read(documentId);

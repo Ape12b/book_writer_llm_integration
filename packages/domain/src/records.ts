@@ -1,3 +1,5 @@
+import type { RemovalMode, SourceInfo } from './library';
+
 export const PROJECT_STATUSES = ['draft', 'inProgress', 'completed', 'archived'] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 export type ProjectOrigin = 'user' | 'demo';
@@ -56,10 +58,86 @@ export interface LibraryItem {
   tags: string[];
   coverRef: string | null;
   readingStatus: 'unread' | 'reading' | 'finished';
+  /** When the user last opened the item in the Library reader view; null until then. */
+  lastOpenedAt: string | null;
   createdAt: string;
   updatedAt: string;
   revision: number;
   deletedAt: string | null;
+  /** Why the item is in the Removed list; null while it is live. */
+  removedKind: RemovalMode | null;
+}
+
+/** Outline row: everything the manuscript tree needs, without the document body. */
+export interface OutlineItem {
+  id: string;
+  projectId: string;
+  kind: DocumentKind;
+  parentId: string | null;
+  orderKey: string;
+  title: string;
+  wordCount: number;
+  revision: number;
+  updatedAt: string;
+}
+
+/** What a successful save returns. Sent instead of the whole document. */
+export interface SaveReceipt {
+  id: string;
+  revision: number;
+  wordCount: number;
+  updatedAt: string;
+  title: string;
+}
+
+export interface SearchHit {
+  documentId: string;
+  title: string;
+  kind: DocumentKind;
+  snippet: string;
+}
+
+/** A Library row plus facts read from the project it points at (same data, no copy). */
+export interface LibraryEntry extends LibraryItem {
+  projectStatus: ProjectStatus | null;
+  projectOrigin: ProjectOrigin | null;
+  /** Needed to change the project's status with an expected-revision check. */
+  projectRevision: number | null;
+  wordCount: number;
+  /** Imported items: the managed original file's facts. Null for authored works. */
+  source: SourceInfo | null;
+  collectionIds: string[];
+}
+
+export interface PreviewSection {
+  documentId: string;
+  kind: DocumentKind;
+  title: string;
+  revision: number;
+  editorJson: EditorDoc;
+}
+
+/** The saved revision of an authored work, assembled in manuscript order for the reader. */
+export interface AuthoredPreview {
+  item: LibraryItem;
+  project: Project;
+  sections: PreviewSection[];
+  wordCount: number;
+  generatedAt: string;
+}
+
+export interface RecoveryDraftInfo {
+  documentId: string;
+  projectId: string | null;
+  title: string;
+  savedAt: string;
+  baseRevision: number;
+  wordCount: number;
+  preview: string;
+  /** 'pending': the document exists. 'orphaned': the document no longer exists (deleted or missing). */
+  state: 'pending' | 'orphaned';
+  /** True when the document changed after the draft was based on it, so a direct restore would conflict. */
+  stale: boolean;
 }
 
 /** Structured editor document (ProseMirror-style JSON). Block nodes carry stable `attrs.id`. */

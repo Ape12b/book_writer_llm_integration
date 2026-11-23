@@ -44,6 +44,8 @@ export function createBackup(db: Db, files: ManagedFiles, destDir: string): Back
     db.exec(`VACUUM INTO ${sqlQuote(join(dest, 'catalog.sqlite'))}`);
     const originals = files.resolve('originals');
     if (existsSync(originals)) cpSync(originals, join(dest, 'originals'), { recursive: true });
+    const trash = files.resolve('trash');
+    if (existsSync(trash) && readdirSync(trash).length > 0) cpSync(trash, join(dest, 'trash'), { recursive: true });
     const manifest: BackupManifest = {
       format: BACKUP_FORMAT,
       createdAt: new Date().toISOString(),
@@ -94,7 +96,7 @@ export function restoreBackup(backupDir: string, targetDir: string): RestoreRepo
     const p = resolve(src, String(f.path));
     const rel = toPosix(relative(src, p));
     if (rel.startsWith('..') || isAbsolute(rel) || rel !== f.path) throw new AppError('VALIDATION', 'Backup contains an unsafe path');
-    if (rel !== 'catalog.sqlite' && !rel.startsWith('originals/')) throw new AppError('VALIDATION', 'Backup lists an unexpected file', { path: rel });
+    if (rel !== 'catalog.sqlite' && !rel.startsWith('originals/') && !rel.startsWith('trash/')) throw new AppError('VALIDATION', 'Backup lists an unexpected file', { path: rel });
     if (listed.has(rel.toLowerCase())) throw new AppError('VALIDATION', 'Backup lists a file twice', { path: rel });
     listed.add(rel.toLowerCase());
     if (!existsSync(p) || sha256(readFileSync(p)) !== f.sha256) {

@@ -1,0 +1,94 @@
+{
+  "about": "Third-party EPUBs used only as test input for the reader. Every file is committed byte for byte as downloaded (never edited). The tests check each file's SHA-256 against this list. See ../README.md for the license reasoning and what each file exercises.",
+  "retrieved": "2026-11-23",
+  "files": [
+    {
+      "file": "se-the-lady-of-the-barge.epub",
+      "title": "The Lady of the Barge (W. W. Jacobs, 1902)",
+      "producer": "Standard Ebooks",
+      "sourceUrl": "https://standardebooks.org/ebooks/w-w-jacobs/the-lady-of-the-barge/downloads/w-w-jacobs_the-lady-of-the-barge.epub",
+      "licenseUrl": "https://standardebooks.org/about",
+      "license": "Text and artwork: believed to be US public domain. Standard Ebooks' own contributions (markup, metadata, title page, colophon): CC0 1.0 Universal. The book states this in its own uncopyright page and dc:rights.",
+      "sha256": "d489f54957af7a5c53db5858f6e807678a5f5fc499419205d412b8212cd5c58e",
+      "bytes": 630178,
+      "expect": { "epubVersion": "3.0", "tocSource": "nav", "ncxPresent": true, "layout": "reflowable", "spine": 16, "images": 3, "language": "en-GB" }
+    },
+    {
+      "file": "idpf-childrens-literature.epub",
+      "title": "Children's Literature (sample section)",
+      "producer": "W3C EPUB 3 Community Group, epub3-samples",
+      "sourceUrl": "https://github.com/IDPF/epub3-samples/releases/download/20230704/childrens-literature.epub",
+      "licenseUrl": "https://github.com/IDPF/epub3-samples#licensing",
+      "license": "CC BY-SA 3.0 (samples are CC BY-SA 3.0 unless the samples table says otherwise; this one has no exception). The book's dc:rights adds that the text is public domain in the USA.",
+      "sha256": "191d14d07bcaefde647e494256f73d789f265c8edc46c404320641b23c86b76a",
+      "bytes": 161291,
+      "expect": { "epubVersion": "3.0", "tocSource": "nav", "ncxPresent": true, "layout": "reflowable", "spine": 3, "images": 1, "language": "en", "internalLinks": true }
+    },
+    {
+      "file": "idpf-wasteland.epub",
+      "title": "The Waste Land",
+      "producer": "W3C EPUB 3 Community Group, epub3-samples",
+      "sourceUrl": "https://github.com/IDPF/epub3-samples/releases/download/20230704/wasteland.epub",
+      "licenseUrl": "https://github.com/IDPF/epub3-samples#licensing",
+      "license": "CC BY-SA 3.0 (stated in the book's own dc:rights).",
+      "sha256": "1653b9fbe225b89a008f980744d6b89940504a4533b9036821f9d99daf8f6c9c",
+      "bytes": 101904,
+      "expect": { "epubVersion": "3.0", "tocSource": "nav", "ncxPresent": true, "layout": "reflowable", "spine": 1, "images": 0, "language": "en-US", "internalLinks": true }
+    },
+    {
+      "file": "idpf-internallinks.epub",
+      "title": "Internal links test document (Japanese)",
+      "producer": "W3C EPUB 3 Community Group, epub3-samples",
+      "sourceUrl": "https://github.com/IDPF/epub3-samples/releases/download/20230704/internallinks.epub",
+      "licenseUrl": "https://github.com/IDPF/epub3-samples#licensing",
+      "license": "CC BY-SA 3.0 (the book itself carries no rights statement; the samples table makes no exception for it).",
+      "sha256": "deaf03a1843f52cc5e4cedb226ca8659610efe1be5e810fccf615bcb549238aa",
+      "bytes": 663694,
+      "expect": { "epubVersion": "3.0", "tocSource": "nav", "ncxPresent": true, "layout": "reflowable", "spine": 7, "images": 8, "language": "ja", "internalLinks": true }
+    },
+    {
+      "file": "idpf-page-blanche.epub",
+      "title": "Page Blanche (fixed-layout extract)",
+      "producer": "W3C EPUB 3 Community Group, epub3-samples",
+      "sourceUrl": "https://github.com/IDPF/epub3-samples/releases/download/20230704/page-blanche.epub",
+      "licenseUrl": "https://github.com/IDPF/epub3-samples#licensing",
+      "license": "CC BY-SA 3.0 (stated in the book's own dc:rights).",
+      "sha256": "d2efb562f17d43cef50578d4d67dd7fd991f8f254b6f5a7c28bde7461ea783eb",
+      "bytes": 3136922,
+      "expect": { "epubVersion": "3.0", "tocSource": "nav", "ncxPresent": true, "layout": "fixed", "spine": 10, "images": 9, "language": "fr", "textless": true }
+    },
+    {
+      "file": "idpf-hefty-water.epub",
+      "title": "Hefty Water (epub:switch and ruby)",
+      "producer": "W3C EPUB 3 Community Group, epub3-samples",
+      "sourceUrl": "https://github.com/IDPF/epub3-samples/releases/download/20230704/hefty-water.epub",
+      "licenseUrl": "https://github.com/IDPF/epub3-samples#licensing",
+      "license": "CC BY-SA 3.0 (no exception in the samples table).",
+      "sha256": "1133a872bbe50df15b9a4928c33f693fd264f83276041b478aa6b076b1183fb3",
+      "bytes": 3683,
+      "expect": { "epubVersion": "3.0", "tocSource": "nav", "ncxPresent": false, "layout": "reflowable", "spine": 1, "images": 0, "language": "en" }
+    },
+    {
+      "file": "idpf-trees.epub",
+      "title": "Trees (navigation document, no NCX, scripted package)",
+      "producer": "W3C EPUB 3 Community Group, epub3-samples",
+      "sourceUrl": "https://github.com/IDPF/epub3-samples/releases/download/20230704/trees.epub",
+      "licenseUrl": "https://github.com/IDPF/epub3-samples#licensing",
+      "license": "CC BY-SA 3.0 (no exception in the samples table).",
+      "sha256": "4fbaa5713555ea104b2aed8fc6182700225416b0ab5369f0cb7293d486bb718f",
+      "bytes": 75717,
+      "expect": { "epubVersion": "3.0", "tocSource": "nav", "ncxPresent": false, "layout": "reflowable", "spine": 3, "images": 0, "language": "en", "internalLinks": true }
+    },
+    {
+      "file": "bmaupin-minimal-v2.epub",
+      "title": "minimal-v2 (EPUB 2.0, NCX contents only)",
+      "producer": "bmaupin/epub-samples",
+      "sourceUrl": "https://github.com/bmaupin/epub-samples/releases/download/v0.3/minimal-v2.epub",
+      "licenseUrl": "https://github.com/bmaupin/epub-samples/blob/master/LICENSE",
+      "license": "MIT, Copyright (c) 2021 bmaupin",
+      "sha256": "4d934f9d01bccb919136e5381206603861330e121b87d68a642fac38cc6171ed",
+      "bytes": 1908,
+      "expect": { "epubVersion": "2.0", "tocSource": "ncx", "ncxPresent": true, "layout": "reflowable", "spine": 1, "images": 0, "language": "en" }
+    }
+  ]
+}

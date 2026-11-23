@@ -3,7 +3,15 @@ import type { NocturneApi } from '@nocturne/domain';
 
 const api: NocturneApi = {
   invoke: ((command: string, ...args: unknown[]) =>
-    ipcRenderer.invoke('nocturne:invoke', command, ...args)) as NocturneApi['invoke']
+    ipcRenderer.invoke('nocturne:invoke', command, ...args)) as NocturneApi['invoke'],
+  onCloseRequest: (handler) => {
+    ipcRenderer.on('nocturne:close-requested', () => {
+      void Promise.resolve()
+        .then(handler)
+        .then((r) => ipcRenderer.send('nocturne:close-ready', { unresolved: r.unresolved }))
+        .catch(() => ipcRenderer.send('nocturne:close-ready', { unresolved: -1 }));
+    });
+  }
 };
 
 contextBridge.exposeInMainWorld('nocturne', api);

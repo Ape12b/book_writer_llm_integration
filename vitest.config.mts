@@ -7,8 +7,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@nocturne/domain': src('./packages/domain/src/index.ts'),
-      '@nocturne/storage': src('./packages/storage/src/index.ts')
+      '@nocturne/storage': src('./packages/storage/src/index.ts'),
+      '@nocturne/documents': src('./packages/documents/src/index.ts')
     }
   },
-  test: { include: ['packages/**/*.test.ts', 'tests/**/*.test.ts', 'apps/**/*.test.ts'] }
+  test: { globalSetup: ['./tests/support/build-find-worker.ts'], include: ['packages/**/*.test.ts', 'tests/**/*.test.ts', 'apps/**/*.test.ts'] }
 });

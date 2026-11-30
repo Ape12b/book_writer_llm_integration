@@ -38,7 +38,7 @@ const count = (s: Store, table: string): number => (s.db.prepare(`SELECT count(*
 describe('migration 4 (reader state and bookmarks)', () => {
   it('upgrades a version 3 database in place, keeps the library and takes a safety copy first', async () => {
     const { dir, store, entry } = await setup();
-    store.db.exec('DROP TABLE conversion_reports; DROP TABLE bookmarks; DROP TABLE reader_state; PRAGMA user_version = 3');
+    store.db.exec('DROP TABLE index_chunks; DROP TABLE index_units; DROP TABLE embedding_settings; DROP TABLE source_grants; DROP TABLE assistant_profiles; DROP TABLE connections; DROP TABLE conversion_reports; DROP TABLE bookmarks; DROP TABLE reader_state; PRAGMA user_version = 3');
     store.close();
     const upgraded = open(dir);
     expect(upgraded.schemaVersion).toBe(MIGRATIONS.at(-1)!.version);

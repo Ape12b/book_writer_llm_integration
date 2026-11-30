@@ -384,6 +384,8 @@ export async function runPdfSmoke(win: BrowserWindow, phase: string, ctx: SmokeC
     await openByHash(scanned.id);
     await must(`document.querySelector('[data-testid="pdf-reader"]')`, 'the scanned PDF', 30000);
     await pageReady(1);
+    // Task 14 regression: a PDF opened for the first time and never scrolled used to have no stored place at all.
+    check('a PDF opened for the first time stores its starting place without any scrolling', pdfLoc(await waitState(scanned.id, (s) => pdfLoc(s)?.pageIndex === 0))?.pageIndex === 0, stateOf(scanned.id));
     const notices = await js<string>(`document.querySelector('[data-testid="reader-notices"]')?.textContent ?? ''`);
     check('a scanned PDF says plainly that none of its pages has a text layer, cannot be searched or selected, and that there is no OCR', /None of this document's 3 pages has a text layer/.test(notices) && /cannot be searched or selected/.test(notices) && /does not provide OCR/.test(notices), notices);
     const inkS = await ink(1);

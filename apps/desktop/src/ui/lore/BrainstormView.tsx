@@ -9,6 +9,8 @@ import { LinksPanel } from './LinksPanel';
 import { drafts } from './registry';
 import { openInTab } from './LoreView';
 import type { DraftController } from './drafts';
+import { CitationLanding } from '../knowledge/CitationLanding';
+import { ProvenancePanel } from '../capture/ProvenancePanel';
 
 interface Prefs { selectedId: string | null; query: string; tag: string }
 const DEFAULT_PREFS: Prefs = { selectedId: null, query: '', tag: '' };
@@ -197,6 +199,7 @@ export function BrainstormView({ project, go }: { project: Project; go(path: str
       </nav>
       <section className="lore-detail" aria-label="Note">
         {error && <p role="alert" className="error">{error}</p>}
+        {selected && <CitationLanding key={'cite-' + selected.note.id} recordId={selected.note.id} kind="note" />}
         {selected ? (
           <NoteEditor key={selected.note.id} loaded={selected} project={project} go={go} busy={busy} autoFocus={focusTitle}
             onSaved={onSaved} onDelete={() => void remove(selected.note)} onSelectNote={select} />
@@ -253,6 +256,7 @@ function NoteEditor({ loaded, project, go, busy, autoFocus, onSaved, onDelete, o
         <button type="button" disabled={busy} onClick={onDelete}>Delete note</button>
         <span className="muted">Deleting is recoverable from “Recently deleted”.</span>
       </div>
+      <ProvenancePanel key={'prov-' + note.id} noteId={note.id} projectId={project.id} go={go} />
       <PromotePanel key={note.id} note={note} title={title} controller={controller} project={project} go={go} />
       <LinksPanel projectId={project.id} type="note" id={note.id} allow={LINK_KINDS} onOpen={openLink} />
     </div>

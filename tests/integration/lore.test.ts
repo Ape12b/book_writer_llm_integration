@@ -29,7 +29,7 @@ describe('migration 2 (W04/W05 schema)', () => {
     const p = first.projects.create({ title: 'Old book' });
     first.documents.create({ projectId: p.project.id, kind: 'scene', parentId: p.firstDocumentId, title: 'S', editorJson: doc('kept') });
     first.db.exec('DROP TABLE bookmarks; DROP TABLE reader_state; DROP TABLE import_jobs; DROP TABLE collection_items; DROP TABLE collections; ALTER TABLE library_items DROP COLUMN last_opened_at; ALTER TABLE library_items DROP COLUMN removed_kind; ALTER TABLE source_files DROP COLUMN original_modified_at; ALTER TABLE source_files DROP COLUMN metadata_json;');
-    first.db.exec('DROP TABLE conversion_reports; DROP TABLE promotions; DROP TABLE entity_links; DROP TABLE scene_notes; DROP TABLE brainstorm_notes; DROP TABLE lore_entries; PRAGMA user_version = 1');
+    first.db.exec('DROP TABLE index_chunks; DROP TABLE index_units; DROP TABLE embedding_settings; DROP TABLE source_grants; DROP TABLE assistant_profiles; DROP TABLE connections; DROP TABLE conversion_reports; DROP TABLE promotions; DROP TABLE entity_links; DROP TABLE scene_notes; DROP TABLE brainstorm_notes; DROP TABLE lore_entries; PRAGMA user_version = 1');
     first.close();
 
     const upgraded = openStore(dir2);

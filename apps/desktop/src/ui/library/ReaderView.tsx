@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { AuthoredPreview, EditorNode, LibraryEntry } from '@nocturne/domain';
+import { mentionSurfaceText, type AuthoredPreview, type EditorNode, type LibraryEntry } from '@nocturne/domain';
 import { call } from '../app/api';
 import { useApp } from '../app/AppState';
 import { saves } from '../manuscript/registry';
@@ -11,7 +11,7 @@ import { formatLabel, formatSize } from './LibraryDetails';
 function renderInline(nodes: EditorNode[] | undefined): ReactNode {
   return (nodes ?? []).map((n, i) => {
     if (n.type === 'hardBreak') return <br key={i} />;
-    let el: ReactNode = n.text ?? renderInline(n.content);
+    let el: ReactNode = mentionSurfaceText(n) ?? n.text ?? renderInline(n.content);
     for (const m of n.marks ?? []) {
       if (m.type === 'bold') el = <strong>{el}</strong>;
       else if (m.type === 'italic') el = <em>{el}</em>;
@@ -41,7 +41,7 @@ function renderBlocks(nodes: EditorNode[] | undefined): ReactNode {
 
 const firstHeadingText = (nodes: EditorNode[]): string => {
   const h = nodes[0];
-  return h?.type === 'heading' ? (h.content ?? []).map((c) => c.text ?? '').join('') : '';
+  return h?.type === 'heading' ? (h.content ?? []).map((c) => mentionSurfaceText(c) ?? c.text ?? '').join('') : '';
 };
 
 export function ReaderView({ itemId, go }: { itemId: string; go(path: string): void }) {
@@ -126,8 +126,11 @@ export function ReaderView({ itemId, go }: { itemId: string; go(path: string): v
       {preview.item.author && <p className="muted">by {preview.item.author}</p>}
       <p className="muted">{preview.wordCount.toLocaleString()} words · read from the saved project, not a separate copy.</p>
       {preview.sections.length === 0 && <p>This work has no text yet.</p>}
-      {preview.sections.map((s) => (
+      {preview.sections.map((s, i) => (
         <section key={s.documentId} data-document-id={s.documentId} className={`reader-section ${s.kind}`}>
+          {s.kind === 'chapter' && s.actId && s.actId !== preview.sections.slice(0, i).reverse().find((x) => x.kind === "chapter")?.actId && (
+            <h2 className="act-title" data-testid="act-title">{s.actTitle}</h2>
+          )}
           {firstHeadingText(s.editorJson.content) !== s.title && (s.kind === 'chapter' ? <h3 className="chapter-title">{s.title}</h3> : <h4 className="scene-title">{s.title}</h4>)}
           {renderBlocks(s.editorJson.content)}
         </section>

@@ -1,3 +1,0 @@
-const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
-const root=__dirname,types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png'};
-http.createServer((req,res)=>{const url=new URL(req.url,'http://localhost');let file=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end()}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found')}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(data)})}).listen(4173,'127.0.0.1',()=>console.log('Nocturne: http://127.0.0.1:4173'));

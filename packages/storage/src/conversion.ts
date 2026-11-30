@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
-  AppError, type ConversionNotice, type ConversionReport, type CreatedFromDocx, type EditorDoc, type ExportManuscript, type StoredConversionReport
+  AppError, type ConversionNotice, type ConversionReport, type CreatedFromDocx, type EditorDoc, type ExportChapter, type ExportManuscript, type StoredConversionReport
 } from '@nocturne/domain';
+import type { ActRepository } from './acts';
 import { type Db, type Row, all, get, now, run, transaction } from './db';
 import { DocumentRepository, insertDocument } from './documents';
 import type { ProjectRepository } from './projects';
@@ -87,15 +88,32 @@ export class ConversionRepository {
   }
 }
 
-/** The saved revisions of a project's chapters and scenes in manuscript order, for DOCX and EPUB export. */
-export function loadExportManuscript(projects: ProjectRepository, documents: DocumentRepository, projectId: string): ExportManuscript {
+/**
+ * The saved revisions of a project's chapters and scenes in manuscript order, for DOCX and EPUB export. The order comes from the one
+ * domain ordering function (via inOrder): acts and chapters in no act interleaved as in the outline, each act followed by its chapters.
+ * Acts without chapters are counted, not written.
+ */
+export function loadExportManuscript(projects: ProjectRepository, documents: DocumentRepository, projectId: string, acts: ActRepository): ExportManuscript {
   const project = projects.get(projectId);
-  const docs = documents.listByProject(projectId);
-  const byOrder = <T extends { orderKey: string }>(a: T, b: T): number => (a.orderKey < b.orderKey ? -1 : a.orderKey > b.orderKey ? 1 : 0);
-  const chapters = docs.filter((d) => d.kind === 'chapter' && !d.parentId).sort(byOrder).map((c) => ({
-    id: c.id, title: c.title, doc: c.editorJson,
-    scenes: docs.filter((s) => s.parentId === c.id).sort(byOrder).map((s) => ({ id: s.id, title: s.title, doc: s.editorJson }))
-  }));
+  const docs = documents.inOrder(projectId);
+  const actRows = acts.list(projectId);
+  const actById = new Map(actRows.map((a) => [a.id, a]));
+  const chapters: ExportChapter[] = [];
+  const inAct = new Map<string, ExportChapter[]>();
+  const order: ({ type: 'chapter'; chapter: ExportChapter } | { type: 'act'; id: string })[] = [];
+  let current: ExportChapter | null = null;
+  for (const d of docs) {
+    if (d.kind === 'chapter') {
+      current = { id: d.id, title: d.title, doc: d.editorJson, scenes: [] };
+      if (d.actId && actById.has(d.actId)) {
+        if (!inAct.has(d.actId)) { inAct.set(d.actId, []); order.push({ type: 'act', id: d.actId }); }
+        inAct.get(d.actId)!.push(current);
+      } else { chapters.push(current); order.push({ type: 'chapter', chapter: current }); }
+    } else if (current && d.parentId === current.id) current.scenes.push({ id: d.id, title: d.title, doc: d.editorJson });
+  }
+  const exportActs = actRows.filter((a) => inAct.has(a.id)).map((a) => ({ id: a.id, title: a.title, chapters: inAct.get(a.id)! }));
+  const byId = new Map(exportActs.map((a) => [a.id, a]));
+  const top = order.map((o) => (o.type === 'chapter' ? o : { type: 'act' as const, act: byId.get(o.id)! }));
   const modifiedAt = docs.reduce((m, d) => (d.updatedAt > m ? d.updatedAt : m), project.updatedAt);
-  return { projectId, title: project.title, author: project.author, chapters, modifiedAt };
+  return { projectId, title: project.title, author: project.author, chapters, acts: exportActs, top, emptyActs: actRows.length - exportActs.length, modifiedAt };
 }

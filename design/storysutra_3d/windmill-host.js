@@ -1,0 +1,19 @@
+import {mountWindmill} from './windmill-scene.js';
+const $=id=>document.getElementById(id),canvas=$('windmill-canvas');
+let live=null,active=true,pointerId=null,startX=0,startY=0,lastX=0,wasDragged=false,dragging=false,restorePlaying=false;
+function bladeState({spinning}){$('blade-toggle').setAttribute('aria-pressed',String(spinning));$('blade-toggle').innerHTML=spinning?'Stop blades <span>Ⅱ</span>':'Start blades <span>↗</span>';$('blade-state').textContent=spinning?'Blades turning independently · click again to stop':'Click the windmill to bring it to life';}
+try{
+ live=await mountWindmill(canvas,{onState:bladeState,onStats:s=>{$('runtime-stats').textContent=`LIVE 3D · ${(s.triangles/1000).toFixed(0)}k triangles · ${Math.round(s.fps)} fps`;} });
+ $('windmill-load').hidden=true;document.body.dataset.liveReady='true';
+}catch(error){console.error(error);$('windmill-load').textContent='3D could not start. Choose Island preview to use the rendered view.';$('blade-toggle').disabled=true;document.body.dataset.liveReady='error';}
+function setView(isLive){active=isLive;document.body.dataset.scene=isLive?'windmill':'island';$('view-3d').setAttribute('aria-pressed',String(isLive));$('view-island').setAttribute('aria-pressed',String(!isLive));live?.setVisible(isLive);$('world-hint').innerHTML=isLive?'Drag to turn <span>·</span> Click the windmill to start its blades':'Drag to explore <span>·</span> A world at your pace';}
+$('view-3d').addEventListener('click',()=>setView(true));$('view-island').addEventListener('click',()=>setView(false));$('blade-toggle').addEventListener('click',()=>live?.toggle());
+canvas.addEventListener('keydown',e=>{const hub=window.storysutraHub;if(!hub)return;if(['Enter',' ','ArrowLeft','ArrowRight','Home'].includes(e.key))e.preventDefault();if(e.key==='Enter')live?.toggle();if(e.key===' ')hub.setPlaying(!hub.getState().playing);if(e.key==='ArrowLeft')hub.setAngle(hub.getState().angle-6);if(e.key==='ArrowRight')hub.setAngle(hub.getState().angle+6);if(e.key==='Home')hub.reset();});
+canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;pointerId=e.pointerId;startX=lastX=e.clientX;startY=e.clientY;wasDragged=false;dragging=true;restorePlaying=window.storysutraHub.getState().playing;window.storysutraHub.setPlaying(false);canvas.setPointerCapture(e.pointerId);canvas.classList.add('dragging');});
+canvas.addEventListener('pointermove',e=>{if(e.pointerId===pointerId){if(Math.hypot(e.clientX-startX,e.clientY-startY)>5)wasDragged=true;window.storysutraHub.setAngle(window.storysutraHub.getState().angle-(e.clientX-lastX)*.38);lastX=e.clientX;}else canvas.style.cursor=live?.pick(e.clientX,e.clientY)?'pointer':'grab';});
+function finish(e){if(e.pointerId!==pointerId)return;const click=!wasDragged&&Math.hypot(e.clientX-startX,e.clientY-startY)<5;try{canvas.releasePointerCapture(e.pointerId);}catch{}pointerId=null;dragging=false;canvas.classList.remove('dragging');window.storysutraHub.setPlaying(restorePlaying);if(click&&e.type==='pointerup'&&live?.pick(e.clientX,e.clientY))live.toggle();}
+canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',e=>{if(pointerId!==null){pointerId=null;dragging=false;canvas.classList.remove('dragging');window.storysutraHub?.setPlaying(restorePlaying);}});
+function sync(){const hub=window.storysutraHub?.getState();if(live&&hub){live.setOrbit(hub.angle);live.setPaused(hub.dialogPaused);}requestAnimationFrame(sync);}sync();
+// Read-only state for repeatable Electron verification; no Node or filesystem access.
+window.windmillStudy={getState:()=>({...live?.getState(),active,dragging,ready:document.body.dataset.liveReady}),projectHub:()=>live?.projectHub()};
+window.addEventListener('beforeunload',()=>live?.dispose(),{once:true});

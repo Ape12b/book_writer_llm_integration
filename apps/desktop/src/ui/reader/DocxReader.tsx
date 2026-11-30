@@ -9,7 +9,10 @@ import {
   type Bookmark, type CreatedFromDocx, type DocxDocument, type DocxLocator, type LibraryEntry, type ReaderMode, type ReadingStatus
 } from '@nocturne/domain';
 import { call, CommandError } from '../app/api';
+import { jumpLocatorFor } from '../knowledge/jump';
 import { useApp } from '../app/AppState';
+import { quoteProblem, type SelectionResult } from '../capture/captureLogic';
+import { clamp01, closestEl, selectionParts } from '../capture/selectionContext';
 import { PAGE_GAP, PAGE_PAD_Y, THEME_COLORS, clampPage, pageCount } from './epubDocument';
 import { DocxBlocks } from './docxView';
 import { BookmarksPanel, ContentsPanel, type BookmarkRow, type ContentsRow } from './ReaderPanels';
@@ -136,8 +139,9 @@ export function DocxReader({ entry, go }: { entry: LibraryEntry; go(path: string
         const m = st?.mode ?? 'scroll';
         setMode(m);
         modeRef.current = m;
-        if (st?.locator?.kind === 'docx') {
-          const res = resolveDocxLocator(st.locator, d);
+        const want = jumpLocatorFor(itemId, 'docx') ?? st?.locator ?? null; // a just-opened citation wins over the saved place
+        if (want?.kind === 'docx') {
+          const res = resolveDocxLocator(want, d);
           if (res.blockId) pendingPlace.current = { blockId: res.blockId, offset: res.status === 'stale' ? 0 : res.offset };
           if (res.status !== 'ok') setMessage({ kind: 'status', text: res.reason });
         }
@@ -346,6 +350,36 @@ export function DocxReader({ entry, go }: { entry: LibraryEntry; go(path: string
     return title;
   }, [indexOf]);
 
+  /** NF-10: the passage selected in the document as a place (the paragraph's stable id and offset) plus its words. */
+  const describeSelection = (): SelectionResult => {
+    const d = docRef.current;
+    const view = viewRef.current;
+    if (!d || !view) return { ok: false, reason: 'Open the document first.' };
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return { ok: false, reason: 'Select some text in the document first.' };
+    const range = sel.getRangeAt(0);
+    if (!view.contains(range.commonAncestorContainer)) return { ok: false, reason: 'Select some text in the document first.' };
+    const parts = selectionParts(range, document, (n) => closestEl(n, '[data-block-id]'), sel.toString());
+    if (!parts) return { ok: false, reason: 'This selection is not inside the document text.' };
+    const problem = quoteProblem(parts.quote);
+    if (problem) return { ok: false, reason: problem };
+    const blockId = parts.startBlock.dataset.blockId ?? '';
+    const index = indexOf.get(blockId);
+    if (index === undefined) return { ok: false, reason: 'This part of the document cannot be pinned to a place. Select text inside a paragraph.' };
+    const locator: DocxLocator = {
+      v: 1, kind: 'docx', sourceId: d.sourceId, sourceRevision: d.sourceRevision, blockId, blockIndex: index, offset: parts.startOffset,
+      progression: clamp01(flat.length > 1 ? index / (flat.length - 1) : 0), quote: parts.quote.slice(0, 60)
+    };
+    const where = headingBefore(index);
+    return {
+      ok: true,
+      selection: {
+        bookTitle: d.title || entry.title, locationLabel: `${where || 'Start of document'} · paragraph ${index + 1}`,
+        reading: { bookId: itemId, bookRevision: d.sourceRevision, locator, quote: parts.quote, prefix: parts.prefix, suffix: parts.suffix }
+      }
+    };
+  };
+
   const addBookmark = useCallback(async () => {
     const p = readPlace();
     const loc = p ? locatorFor(p) : null;
@@ -517,7 +551,7 @@ export function DocxReader({ entry, go }: { entry: LibraryEntry; go(path: string
       modes={['scroll', 'paged']} mode={mode} onMode={changeMode} scrollNote="Scroll shows the whole document as one continuous page."
       prefs={prefs} onPrefs={changePrefs}
       readingStatus={status} onReadingStatus={(s) => void changeStatus(s)}
-      onBookmark={() => void addBookmark()}
+      onBookmark={() => void addBookmark()} captureSelection={describeSelection}
       progress={place.progression} progressText={progressText}
       notices={notices} message={message} onDismissMessage={() => setMessage(null)} saveError={saveError} live={live}
       openPanel={openPanel} focusMode={focusMode} onFocusMode={setFocusMode}

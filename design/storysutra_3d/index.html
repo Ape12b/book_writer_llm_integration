@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self' blob:; object-src 'none'; base-uri 'none'">
+  <title>StorySutra · Your story starts here</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="windmill.css">
+  <script type="module" src="windmill-host.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H14v-7h-4v7H3Z"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="15" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/></symbol>
+ <symbol id="i-quill" viewBox="0 0 24 24"><path d="M4 21 17 5M7 16C1 7 14 1 22 2c-1 8-8 18-15 14Z"/><path d="m11 12 5 0m-3-3h5"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5v16M12 6C9 3 5 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-3-1-7-1-10 2Z"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20v-6h3v6m4 0V8h3v12m4 0V3h3v17"/></symbol>
+ <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6ZM20 1v5m-2.5-2.5h5"/></symbol>
+ <symbol id="i-orbit" viewBox="0 0 24 24"><path d="M12 3c7-3 12 8 5 12S1 14 4 8s16-3 15 5-15 11-16 2S16-1 20 7s-6 15-12 10S6 2 13 5s7 13 0 14"/></symbol>
+ <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 16h14l-2-3V9a5 5 0 0 0-10 0v4Zm5 4h4"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 3v.1"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-5-5 5 5-5 5"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 4 12 8-12 8Z"/></symbol>
+ <symbol id="i-reverse" viewBox="0 0 24 24"><path d="m3 9 4-5m-4 5h7M3 9a9 9 0 1 1 1 9"/></symbol>
+ <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 9V3m0 6h6M4 9a9 9 0 1 1 0 7"/></symbol>
+</defs></svg>
+<div class="app-shell">
+ <header class="topbar">
+  <a class="brand" href="#hub" aria-label="StorySutra home"><svg class="brand-mark" viewBox="0 0 40 52" aria-hidden="true"><path d="M32 3c-2 9-29 4-27 19 2 13 30 4 28 17-2 10-24 5-28 11M29 1c7 19-24 11-20 24 3 9 28 2 25 16M8 44c3-13 22-7 22-18S8 24 8 15"/></svg><span>StorySutra</span></a>
+  <nav class="main-nav" aria-label="Main navigation">
+   <button class="nav-item active" data-home aria-current="page"><svg><use href="#i-grid"/></svg><span>Hub</span></button>
+   <button class="nav-item" data-panel="write"><svg><use href="#i-quill"/></svg><span>Studio</span></button>
+   <button class="nav-item" data-panel="read"><svg><use href="#i-book"/></svg><span>Library</span></button>
+   <button class="nav-item" data-panel="analytics"><svg><use href="#i-chart"/></svg><span>Insights</span></button>
+   <button class="nav-item" data-panel="connections"><svg><use href="#i-spark"/></svg><span>AI Forge</span></button>
+  </nav>
+  <div class="utilities"><button class="icon-button" data-panel="help" aria-label="Help"><svg><use href="#i-help"/></svg></button><button class="icon-button notification-button" data-panel="notifications" aria-label="Notifications"><svg><use href="#i-bell"/></svg></button><button class="avatar" data-panel="profile" aria-label="Open profile">AB</button></div>
+ </header>
+ <main class="hub" id="hub">
+  <div class="welcome"><p class="eyebrow">A LITTLE WORLD. ENDLESS POSSIBILITIES.</p><h1>Where will your story take you?</h1><p>Your space to create, explore, and connect the threads.</p></div>
+  <div class="hub-grid">
+   <div class="card-column left-column">
+    <button class="portal write-portal" data-panel="write"><span class="portal-heading"><span class="portal-icon"><svg><use href="#i-quill"/></svg></span><span><strong>Write</strong><small>A space for your imagination</small></span><svg class="portal-arrow"><use href="#i-arrow"/></svg></span>
+     <span class="card-art art-write" aria-hidden="true"><span class="mini-toolbar"><i></i><i></i><i></i><b>THE WRITING ROOM</b></span><span class="editor-scene"><span class="mini-sidebar"><i></i><i></i><i></i><i></i></span><span class="paper"><em>Once upon a beginning…</em><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="quill-decoration">✧</span></span><span class="art-caption">Every great story starts with a word.</span></span>
+     <span class="portal-footer">Craft your tales<span>Open studio <b>↗</b></span></span></button>
+    <button class="portal analytics-portal" data-panel="analytics"><span class="portal-heading"><span class="portal-icon"><svg><use href="#i-chart"/></svg></span><span><strong>Analytics</strong><small>See your creative rhythm</small></span><svg class="portal-arrow"><use href="#i-arrow"/></svg></span>
+     <span class="card-art art-analytics" aria-hidden="true"><span class="chart-heading">YOUR WRITING JOURNEY <b>THIS WEEK</b></span><span class="mini-stats"><span><small>WORDS WRITTEN</small><em>—</em></span><span><small>TIME IN FLOW</small><em>—</em></span><span><small>DAILY STREAK</small><em>—</em></span></span><svg class="mini-chart" viewBox="0 0 320 82"><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d9b77a" stop-opacity=".22"/><stop offset="1" stop-color="#d9b77a" stop-opacity="0"/></linearGradient></defs><path class="chart-grid" d="M8 15h304M8 42h304M8 70h304"/><path fill="url(#chart-fill)" d="M8 66C30 65 30 47 51 54S81 65 98 45S127 64 145 43S177 32 193 37S222 44 242 27S271 33 288 16S305 17 312 9V80H8Z"/><path class="chart-line" d="M8 66C30 65 30 47 51 54S81 65 98 45S127 64 145 43S177 32 193 37S222 44 242 27S271 33 288 16S305 17 312 9"/></svg><span class="sample-label">ILLUSTRATIVE PREVIEW</span></span>
+     <span class="portal-footer">Track your flow<span>View insights <b>↗</b></span></span></button>
+   </div>
+   <section class="world-stage" aria-label="Rotating island centerpiece">
+    <div class="scene-switch" role="group" aria-label="Scene preview"><button id="view-3d" aria-pressed="true">Interactive windmill</button><button id="view-island" aria-pressed="false">Island preview</button></div>
+    <div id="windmill-live" aria-label="Interactive 3D windmill"><canvas id="windmill-canvas" tabindex="0" aria-label="3D windmill. Click or press Enter to start or stop its blades. Drag to turn the model."></canvas><div id="windmill-load" role="status">Preparing the windmill…</div></div><div class="asset-actions"><button id="blade-toggle" aria-pressed="false">Start blades <span>↗</span></button><span id="blade-state" role="status">Click the windmill to bring it to life</span></div><div id="runtime-stats" aria-label="Live rendering statistics"></div>
+    <div class="world-halo" aria-hidden="true"></div><div class="world-grain" aria-hidden="true"></div>
+    <canvas id="island" width="768" height="768" tabindex="0" role="img" aria-label="Rotating floating island with windmill, trees, monk and waterfall. Drag to turn, or use left and right arrow keys." aria-describedby="world-hint"></canvas>
+    <div class="world-loading" id="world-loading" role="status"><span class="loading-orbit"></span><span>Finding your little world…</span></div>
+    <span class="world-kicker">A little motion. A living world.</span>
+    <div class="rotation-panel"><div class="rotation-top"><span class="live-dot"></span><span id="rotation-status">Slow orbit</span><output id="turn-duration">90s / turn</output></div><div class="rotation-controls"><button id="play-toggle" class="icon-button" aria-label="Pause rotation" aria-pressed="false"><svg><use href="#i-pause"/></svg></button><label class="speed-label" for="speed">Speed</label><input id="speed" type="range" min="0.25" max="4" step="0.25" value="1" aria-label="Rotation speed"><output id="speed-value" for="speed">1×</output><button id="reverse" class="icon-button" aria-label="Reverse rotation" aria-pressed="false" title="Reverse rotation"><svg><use href="#i-reverse"/></svg></button><button id="reset" class="icon-button" aria-label="Reset island view and speed" title="Reset view and speed"><svg><use href="#i-reset"/></svg></button></div></div>
+    <p class="world-hint" id="world-hint">Drag to turn <span>·</span> Click the windmill to start its blades</p>
+   </section>
+   <div class="card-column right-column">
+    <button class="portal read-portal" data-panel="read"><span class="portal-heading"><span class="portal-icon"><svg><use href="#i-book"/></svg></span><span><strong>Read</strong><small>Get lost in a good story</small></span><svg class="portal-arrow"><use href="#i-arrow"/></svg></span>
+     <span class="card-art art-read" aria-hidden="true"><span class="library-window"><i></i><i></i><i></i><i></i></span><span class="book-stack"><i></i><i></i><i></i></span><span class="open-book"><span><i></i><i></i><i></i><i></i></span><span><i></i><i></i><i></i><i></i></span></span><span class="reading-lamp"></span><span class="art-caption">Another world is just a page away.</span></span>
+     <span class="portal-footer">Immerse in stories<span>Enter library <b>↗</b></span></span></button>
+    <button class="portal connections-portal" data-panel="connections"><span class="portal-heading"><span class="portal-icon"><svg><use href="#i-orbit"/></svg></span><span><strong>LLM connections</strong><small>A little help from your AI companions</small></span><svg class="portal-arrow"><use href="#i-arrow"/></svg></span>
+     <span class="card-art art-connections" aria-hidden="true"><svg class="connection-lines" viewBox="0 0 340 150"><path d="M75 38h25q30 0 30 35h40m95-35h-25q-30 0-30 35h-40M75 113h25q30 0 30-40m135 40h-25q-30 0-30-40"/></svg><span class="provider gemini"><i>✦</i> Gemini</span><span class="provider claude"><i>✳</i> Claude</span><span class="provider openai"><i>◎</i> OpenAI</span><span class="provider ollama"><i>♧</i> Ollama</span><span class="connection-center"><svg><use href="#i-orbit"/></svg></span><span class="sample-label">YOUR CONNECTIONS, IN ONE PLACE</span></span>
+     <span class="portal-footer">Summon a little inspiration<span>Connect <b>↗</b></span></span></button>
+   </div>
+  </div>
+ </main>
+ <footer class="bottom-bar"><span class="footer-note"><span class="tiny-star">✧</span> A quieter place to create.</span><nav class="dock" aria-label="Quick navigation"><button class="dock-button active" data-home aria-label="Hub" aria-current="page"><svg><use href="#i-home"/></svg></button><button class="dock-button" data-panel="write" aria-label="Writing studio"><svg><use href="#i-quill"/></svg></button><button class="dock-button" data-panel="read" aria-label="Library"><svg><use href="#i-book"/></svg></button><button class="dock-button" data-panel="analytics" aria-label="Analytics"><svg><use href="#i-chart"/></svg></button><button class="dock-button" data-panel="connections" aria-label="LLM connections"><svg><use href="#i-orbit"/></svg></button></nav><button class="footer-settings" data-panel="settings">Display preferences <span>↗</span></button></footer>
+</div>
+<dialog id="workspace-dialog" aria-labelledby="dialog-title"><div class="dialog-header"><span class="eyebrow" id="dialog-eyebrow">YOUR WORKSPACE</span><button id="close-dialog" class="icon-button" aria-label="Close panel"><svg><use href="#i-close"/></svg></button></div><div class="dialog-symbol"><svg id="dialog-icon"><use href="#i-quill"/></svg></div><h2 id="dialog-title"></h2><p id="dialog-description"></p><div id="dialog-content"></div><div class="dialog-footer"><span id="dialog-note">Workspace preview · Your data is unchanged</span><button id="back-to-hub" class="gold-button">Back to hub <span>↗</span></button></div></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body></html>

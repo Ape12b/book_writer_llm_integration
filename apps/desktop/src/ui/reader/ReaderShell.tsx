@@ -1,11 +1,16 @@
 // The reader chrome shared by every imported-book reader (EPUB in Task 7, PDF in Task 8; DOCX in Task 9 plugs its own
 // surface into `children`): back to Library, contents / bookmarks / find panels, scroll or paged mode, text settings,
 // reading status, focus mode, native full screen and a progress indicator. The Academy button stays in the app's top bar.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   READER_FONTS, READER_FONT_SIZE, READER_LINE_HEIGHT, READER_THEMES, READER_WIDTHS, SCROLL_MODE_NOTE, clampFontSize, clampLineHeight,
   type ReaderMode, type ReaderPrefs, type ReadingStatus
 } from '@nocturne/domain';
+import { call } from '../app/api';
+import { requestNavigation } from '../app/navGuard';
+import { AssistantSidebar } from '../assistant/AssistantSidebar';
+import type { ReadingSelection, SelectionResult } from '../capture/captureLogic';
+import { openCapture } from '../capture/captureStore';
 
 export type PanelName = 'contents' | 'bookmarks' | 'find';
 
@@ -25,6 +30,8 @@ export interface ReaderShellProps {
   readingStatus: ReadingStatus;
   onReadingStatus(s: ReadingStatus): void;
   onBookmark(): void;
+  /** NF-10: describes the passage selected right now as a place in this book (or says why it cannot). Used by "Save to brainstorm" and to tell an assistant answer where its question came from. */
+  captureSelection?(): SelectionResult;
   progress: number;
   progressText: string;
   /** Facts the reader must say (fixed layout, no contents, broken sections). */
@@ -63,6 +70,81 @@ export function ReaderShell(p: ReaderShellProps) {
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
   const [fsError, setFsError] = useState<string | null>(null);
   const { prefs, focusMode } = p;
+  // The assistant sidebar (Task 13a). It is optional: reading never depends on it, and it sends nothing until the user asks.
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const mainRef = useRef<HTMLDivElement | null>(null);
+  const assistantKey = `assistopen:${p.itemId}`;
+  useEffect(() => {
+    let live = true;
+    void call('workspace:get', { workspace: assistantKey }).then((s) => { if (live && s?.open === true) setAssistantOpen(true); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [assistantKey]);
+  const setAssistant = (open: boolean): void => {
+    setAssistantOpen(open);
+    void call('workspace:set', { workspace: assistantKey, state: { open } }).catch(() => undefined);
+    if (!open) requestAnimationFrame(() => document.getElementById('assistant-toggle')?.focus());
+  };
+  // NF-10: the selection described as a place in the book (the reader says where it is), kept with the text so that saving it to
+  // brainstorm, or asking the assistant about it, can name the place. Same lifetime as `selected`.
+  const captureRef = useRef(p.captureSelection);
+  captureRef.current = p.captureSelection;
+  const snapRef = useRef<{ key: string; result: SelectionResult } | null>(null);
+  const [selectedSnap, setSelectedSnap] = useState<ReadingSelection | null>(null);
+  const [captureNote, setCaptureNote] = useState<string | null>(null);
+  const forgetSelection = (): void => { setSelected(null); setSelectedSnap(null); snapRef.current = null; };
+  // The text the reader selected (in the page or inside the EPUB frame). The last selection is kept until the user forgets it, because clicking into the sidebar clears a selection in the page.
+  const readSelection = useCallback((): void => {
+    const root = mainRef.current;
+    if (!root) return;
+    let text = '';
+    const s = window.getSelection();
+    if (s && !s.isCollapsed && s.anchorNode && root.contains(s.anchorNode)) text = s.toString();
+    if (!text) {
+      const frame = root.querySelector('iframe');
+      const cs = frame?.contentDocument?.getSelection();
+      if (cs && !cs.isCollapsed) text = cs.toString();
+    }
+    text = text.replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    setSelected((prev) => (prev === text ? prev : text));
+    const result = captureRef.current?.();
+    if (result) {
+      const key = result.ok ? JSON.stringify([result.selection.reading.locator, result.selection.reading.quote]) : result.reason;
+      if (snapRef.current?.key !== key) {
+        snapRef.current = { key, result };
+        setSelectedSnap(result.ok ? result.selection : null);
+        setCaptureNote(null);
+      }
+    }
+  }, []);
+  /** Opens the confirm dialog for the current (or last) selection, or says why it cannot. */
+  const startCapture = useCallback((): void => {
+    if (document.querySelector('dialog[open]')) return;
+    readSelection();
+    const snap = snapRef.current;
+    if (!snap) { setCaptureNote('Select some text in the book first, then save it to brainstorm.'); return; }
+    if (!snap.result.ok) { setCaptureNote(snap.result.reason); return; }
+    setCaptureNote(null);
+    openCapture({ kind: 'reading', selection: snap.result.selection });
+  }, [readSelection]);
+  useEffect(() => {
+    const frames = new WeakSet<Document>();
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'b') { e.preventDefault(); startCapture(); }
+    };
+    const tick = (): void => {
+      readSelection();
+      // Key presses inside the book frame do not reach this window, so the shortcut is attached to each section's document once.
+      const d = mainRef.current?.querySelector('iframe')?.contentDocument;
+      if (d && !frames.has(d)) { frames.add(d); d.addEventListener('keydown', onKey); }
+    };
+    const timer = setInterval(tick, 400);
+    document.addEventListener('selectionchange', readSelection);
+    window.addEventListener('keydown', onKey, true);
+    return () => { clearInterval(timer); document.removeEventListener('selectionchange', readSelection); window.removeEventListener('keydown', onKey, true); };
+  }, [readSelection, startCapture]);
+  useEffect(() => { forgetSelection(); setCaptureNote(null); }, [p.itemId]);
   const textControls = p.textControls !== false;
   const scrollNote = p.scrollNote === undefined ? SCROLL_MODE_NOTE : p.scrollNote;
 
@@ -100,6 +182,8 @@ export function ReaderShell(p: ReaderShellProps) {
           <button type="button" data-action="bookmarks" aria-pressed={panel === 'bookmarks'} onClick={() => toggle('bookmarks')}>Bookmarks</button>
           <button type="button" data-action="find" aria-pressed={panel === 'find'} onClick={() => toggle('find')}>Find</button>
           <button type="button" data-action="bookmark-add" onClick={p.onBookmark}>Bookmark this place</button>
+          {p.captureSelection && <button type="button" data-action="capture" title="Save the selected passage to a brainstorming note (Ctrl+Shift+B)" aria-keyshortcuts="Control+Shift+B" onClick={startCapture}>Save to brainstorm</button>}
+          <button type="button" id="assistant-toggle" data-action="assistant" aria-pressed={assistantOpen} aria-controls="reader-assistant" onClick={() => setAssistant(!assistantOpen)}>Assistant</button>
         </span>
         <span className="reader-tools">
           {p.modes.length > 1 && (
@@ -163,6 +247,11 @@ export function ReaderShell(p: ReaderShellProps) {
       {p.notices.length > 0 && !focusMode && (
         <ul className="reader-notices" aria-label="About this book" data-testid="reader-notices">{p.notices.map((n) => <li key={n}>{n}</li>)}</ul>
       )}
+      {captureNote && (
+        <p role="status" className="reader-message small" data-testid="capture-note">
+          {captureNote} <button type="button" className="secondary" data-action="dismiss-capture-note" onClick={() => setCaptureNote(null)}>Dismiss</button>
+        </p>
+      )}
       {p.message && (
         <p role={p.message.kind === 'alert' ? 'alert' : 'status'} className="reader-message small" data-testid="reader-message">
           {p.message.text} <button type="button" className="secondary" data-action="dismiss-message" onClick={p.onDismissMessage}>Dismiss</button>
@@ -170,9 +259,15 @@ export function ReaderShell(p: ReaderShellProps) {
       )}
       <div className="reader-body">
         {showPanel && <aside className="reader-side" id="reader-panel" aria-label={panel === 'contents' ? 'Contents' : panel === 'bookmarks' ? 'Bookmarks' : 'Find'} data-panel={panel}>{p.panels[panel]}</aside>}
-        <div className="reader-main">
+        <div className="reader-main" ref={mainRef}>
           {p.children}
         </div>
+        {assistantOpen && !focusMode && (
+          <div className="reader-assistant" id="reader-assistant">
+            <AssistantSidebar place={{ kind: 'book', itemId: p.itemId }} placeTitle={p.title} host="reader" go={requestNavigation} onClose={() => setAssistant(false)}
+              selection={selected ? { kind: 'book', text: selected, reading: selectedSnap ?? undefined } : null} onClearSelection={forgetSelection} returnPath={window.location.hash.replace(/^#/, '') || '/academy'} />
+          </div>
+        )}
       </div>
       <footer className="reader-footer">
         <div className="reader-progress" role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p.progress * 100)} data-testid="reader-progressbar">

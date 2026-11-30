@@ -385,6 +385,33 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     await realClick('[data-action="restore"]');
     check('restoring the written work brings the project back', await until(`document.querySelector('[data-empty="removed"]')`) && (await js<number>(`window.nocturne.invoke('project:list').then(r => r.data.length)`)) === 1);
 
+    // ---- NF-10 capture commands through the real preload/IPC path (task 13: backend only, no UI yet) ----
+    {
+      const proj = store.projects.list()[0]!;
+      const book = imported().find((i) => i.title === 'Lantern Orchard')!;
+      const src = store.reader.source(book.id);
+      const payload = {
+        projectId: proj.id, title: 'Smoke idea', body: 'Saved from a selection.', tags: ['smoke'], idempotencyKey: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        source: {
+          kind: 'reading', bookId: book.id, bookRevision: src.sourceRevision, quote: 'A line worth keeping.', prefix: '', suffix: '',
+          locator: { v: 1, kind: 'epub', sourceId: src.sourceId, sourceRevision: src.sourceRevision, spineIndex: 0, spineId: 'x', anchor: null, offset: 0, progression: 0, quote: 'A line' }
+        }
+      };
+      const notesBefore = store.notes.list(proj.id).length;
+      const two = await js<{ a: { ok: boolean; data?: { created: boolean; note: { id: string } } }; b: { ok: boolean; data?: { created: boolean; note: { id: string } } }; bad: { ok: boolean; error?: { code: string } } }>(`(async () => {
+        const p = ${JSON.stringify(payload)};
+        const a = await window.nocturne.invoke('capture:saveIdea', p);
+        const b = await window.nocturne.invoke('capture:saveIdea', p);
+        const bad = await window.nocturne.invoke('capture:saveIdea', { ...p, idempotencyKey: '7c9e6679-7425-40de-944b-e07fc1f90ae8', title: '' });
+        return { a, b, bad };
+      })()`);
+      check('capture:saveIdea over IPC saves one note and a repeat returns it without a second', two.a.ok && two.a.data?.created === true && two.b.ok && two.b.data?.created === false && two.b.data.note.id === two.a.data.note.id && store.notes.list(proj.id).length === notesBefore + 1, two);
+      check('capture:saveIdea over IPC rejects an invalid request with VALIDATION and saves nothing', !two.bad.ok && two.bad.error?.code === 'VALIDATION' && store.notes.list(proj.id).length === notesBefore + 1, two.bad);
+      const prov = await js<{ ok: boolean; data?: { reading: { state: string; open: { to: string } } } }>(`window.nocturne.invoke('capture:provenance', { noteId: ${JSON.stringify(two.a.data?.note.id ?? '')} })`);
+      check('capture:provenance over IPC resolves the book (state ok, opens the reader)', prov.ok && prov.data?.reading.state === 'ok' && prov.data.reading.open.to === 'reader', prov);
+      await js(`window.nocturne.invoke('note:delete', { id: ${JSON.stringify(two.a.data?.note.id ?? '')} })`);
+    }
+
     // ---- leave state for the restart phase: preferences and an interrupted import ----
     await rail('all');
     await realClick('.view-toggle [data-view="list"]');

@@ -2,7 +2,14 @@
 import type { BrowserWindow } from 'electron';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { redactSecrets } from '@nocturne/domain';
 import type { Store } from '@nocturne/storage';
+
+/** Secret values a smoke phase created (fake keys). Failure reports are redacted with them, on top of the pattern-based redaction. */
+const knownSecrets: string[] = [];
+export function addSmokeSecret(value: string): void {
+  if (value.length >= 4) knownSecrets.push(value);
+}
 
 export interface Diagnostics {
   /** Writes <phase>-FAILURE.json and <phase>-FAILURE.png and prints a SMOKE_DIAG line. */
@@ -77,9 +84,9 @@ export function installDiagnostics(win: BrowserWindow, phase: string, getStore: 
         mkdirSync(dir, { recursive: true });
         try { if (!win.isDestroyed()) writeFileSync(join(dir, `${phase}-FAILURE.png`), (await wc.capturePage()).toPNG()); report.screenshot = join(dir, `${phase}-FAILURE.png`); }
         catch (e) { report.screenshot = 'failed: ' + String(e); }
-        writeFileSync(join(dir, `${phase}-FAILURE.json`), JSON.stringify(report, null, 2));
+        writeFileSync(join(dir, `${phase}-FAILURE.json`), redactSecrets(JSON.stringify(report, null, 2), knownSecrets));
       }
-      console.log('SMOKE_DIAG ' + JSON.stringify(report));
+      console.log('SMOKE_DIAG ' + redactSecrets(JSON.stringify(report), knownSecrets));
     }
   };
 }

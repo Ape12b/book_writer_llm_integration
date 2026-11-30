@@ -1,0 +1,12 @@
+{
+  "views": 120,
+  "total_bytes": 8236558,
+  "resolution": [
+    768,
+    768
+  ],
+  "format": "RGBA WebP",
+  "angle_step_degrees": 3,
+  "default_seconds_per_turn": 90,
+  "animation": "Static Blender snapshot at 120 azimuths; raster interpolation, no real-time mesh or independently simulated water."
+}

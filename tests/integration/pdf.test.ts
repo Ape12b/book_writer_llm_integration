@@ -196,6 +196,27 @@ describe('cancellation, supersession, limits and responsiveness', () => {
   });
 });
 
+describe('a busy main thread does not cause a false "took too long to open" (Task 14)', () => {
+  // Task 8 smoke p1 once failed with "This PDF took too long to open" for a 6-page PDF whose first open measures 160 to 360 ms.
+  // Hypothesis tested here: a supervising thread blocked for longer than pageMs lets the stall timer win against the worker's
+  // already-delivered first message. These tests PASSED on the unchanged runner, so that hypothesis is NOT confirmed (at least
+  // under plain Node). They stay as guards; the cause of the smoke failure is still unknown (docs/VALIDATION_LOG.md, Task 14).
+  const blockMainThread = (ms: number): void => { const end = Date.now() + ms; while (Date.now() < end) { /* busy */ } };
+  it('analysis still succeeds when the supervising thread was blocked longer than the page limit', async () => {
+    const r = runner({ pageMs: 400 });
+    const p = r.analyze(fixture('lantern-almanac-text.pdf'), ref());
+    await new Promise((res) => setTimeout(res, 20)); // the worker is starting
+    blockMainThread(2500);
+    const info = await p;
+    expect(info.pageCount).toBe(6);
+  });
+  it('a really silent worker is still stopped with TIMEOUT', async () => {
+    const silent = join(tempDir(), 'silent-worker.mjs');
+    writeFileSync(silent, 'setInterval(() => {}, 1000);\n');
+    await expect(runner({ pageMs: 300, totalMs: 3000 }, silent).analyze(fixture('lantern-almanac-text.pdf'), ref())).rejects.toMatchObject({ code: 'TIMEOUT' });
+  });
+});
+
 describe('support files are served only by name from the pdfjs-dist package', () => {
   it('reads a real standard font, CMap and wasm decoder', () => {
     expect(assets.read('standardFontDataUrl', 'FoxitSerif.pfb').byteLength).toBeGreaterThan(1000);

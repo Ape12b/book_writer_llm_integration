@@ -1,7 +1,7 @@
 import { isUuid } from './settings';
 import type { RoomId } from './rooms';
 
-export const WRITING_TABS = ['manuscript', 'lore', 'brainstorm'] as const;
+export const WRITING_TABS = ['manuscript', 'lore', 'brainstorm', 'import'] as const;
 export type WritingTab = (typeof WRITING_TABS)[number];
 export const GROVE_TABS = ['connections', 'assistants', 'knowledge', 'chat'] as const;
 export type GroveTab = (typeof GROVE_TABS)[number];

@@ -84,6 +84,81 @@
         "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
         "timestamp": 1795464647409
       }
+    ],
+    "**11. Grove connection/profile setup** — Implement actual local and online adapters, protected credentials, honest tests/status, profiles and offline UI. No fabricated responses. Covers G01–G04/G08–G10. Depends: 2–3. *Next implementation priority per user on 2026-11-23; proceed before deferred Task 10.*": [
+      {
+        "executionId": "6d2cadd7-eeac-4443-8f11-d28f1551e56e",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795464862627
+      }
+    ],
+    "**11. Grove connection/profile setup** — Implement actual local and online adapters, protected credentials, honest tests/status, profiles and offline UI. No fabricated responses. Covers G01–G04/G08–G10. Depends: 2–3. *Status (2026-11-23): implemented; automated checks passing; manual acceptance and live verification of the Ollama adapter and of hosted providers pending, so left unchecked. Evidence, limits and checklist in `docs/VALIDATION_LOG.md` (\"Task 11\"); decisions in `docs/TECH_DECISIONS.md`. `npm run check`: 556 tests passed, 2 skipped, 31 files. Full `npm run smoke`: 792 PASS, 0 FAIL, including new phases g1/g2 (real Windows DPAPI via Electron safeStorage; model servers are MOCKS). Built: Ollama native and OpenAI-compatible adapters with real HTTP tests (timeout, cancel, no redirects, typed errors, honest states), endpoint validation with loopback/LAN/online labels, OS-protected key files outside the database and backups, redaction, migration 6, assistant profiles with source approvals (default none, revoke, destination confirmation enforced in the service), Grove Connections and Assistants tabs. Live check: LM Studio on 127.0.0.1:1234 via the OpenAI-compatible adapter (model list only) passed; Ollama, hosted providers and API-key servers were NOT live-tested. Not included: chat/streaming (Task 13), indexing and retrieval (Task 12; `authorize()` is ready for them to call), draft recovery for unsaved Grove forms, system proxy support. Task 10 untouched.*": [
+      {
+        "executionId": "6d2cadd7-eeac-4443-8f11-d28f1551e56e",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795468048757
+      }
+    ],
+    "**12. RAG and provenance** — Implement explicit grants, extraction/chunking, embedding adapter, compatible indexes/jobs/reindex, retrieval with scope checks, real citations and source navigation. Test revocation, changed revisions, missing evidence, scanned PDF and model migration. Covers G04–G07/G10. Depends: 5,7–9,11.": [
+      {
+        "executionId": "44e9778f-ba84-431a-931e-dfb539260b9e",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795468298533
+      }
+    ],
+    "**12. RAG and provenance** — Implement explicit grants, extraction/chunking, embedding adapter, compatible indexes/jobs/reindex, retrieval with scope checks, real citations and source navigation. Test revocation, changed revisions, missing evidence, scanned PDF and model migration. Covers G04–G07/G10. Depends: 5,7–9,11. *Status (2026-11-23): implemented; automated checks passing; left unchecked because manual acceptance is pending and **live generation/embedding checks were NOT performed** (LM Studio's two models were reported not-loaded and Nocturne must not load models). Evidence, mock-vs-real split, limits and checklist in `docs/VALIDATION_LOG.md` (\"Task 12\"); decisions in `docs/TECH_DECISIONS.md`. `npm run check`: 627 tests passed, 4 skipped, 36 files; one full `npm run smoke`: 843 PASS, 0 FAIL incl. new phase g3. Built: migration 7, embedding settings separate from chat with per-destination confirmation enforced in the service, send-time re-checks and abort/discard on revoke or model/endpoint change, resumable cancellable indexing, model/dimension migration marks indexes for rebuild, stale/missing citations, scanned PDFs reported (no OCR), capability states (discovery / generation / embedding) and Grove Knowledge UI, unsaved-changes dialog, citation navigation with a way back. Not included: chat/streaming (13a), any graph (10/13b). Task 10 untouched.*": [
+      {
+        "executionId": "44e9778f-ba84-431a-931e-dfb539260b9e",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795478174294
+      },
+      {
+        "executionId": "6e6f05da-e2d8-4f4c-b2e5-49230842fef6",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795482996612
+      }
+    ],
+    "**12. RAG and provenance** — Implement explicit grants, extraction/chunking, embedding adapter, compatible indexes/jobs/reindex, retrieval with scope checks, real citations and source navigation. Test revocation, changed revisions, missing evidence, scanned PDF and model migration. Covers G04–G07/G10. Depends: 5,7–9,11. *Status (2026-11-23): implemented; automated checks passing; left unchecked because manual acceptance is pending. Live follow-up (2026-11-24): with both LM Studio models loaded by the user, one real generation request (gemma, 2 chars, 400 ms), real embeddings (nomic, dim 768 consistent across two calls) and a live index/retrieve run over a small ORIGINAL corpus were performed (top-1 11/11, top-3 11/11 on an easy 11-chunk corpus; every citation resolved; stale/missing, revoke-at-send-time and cancel/resume verified live). Known weakness found: the negative question still returned 5 unrelated passages (scores 0.48 to 0.53; default minScore 0.1 filters nothing). NOT verified live: chat over passages (13a), real books, Ollama/hosted/LAN, the Electron UI against LM Studio, packaged app. Unmet live prerequisites now report as SKIPPED with a reason, never as a pass. Evidence, mock-vs-real split, limits and checklist in `docs/VALIDATION_LOG.md` (\"Task 12\"); decisions in `docs/TECH_DECISIONS.md`. `npm run check` (live env unset): 627 tests passed, 11 skipped, 37 files; one full `npm run smoke`: 843 PASS, 0 FAIL incl. new phase g3. Built: migration 7, embedding settings separate from chat with per-destination confirmation enforced in the service, send-time re-checks and abort/discard on revoke or model/endpoint change, resumable cancellable indexing, model/dimension migration marks indexes for rebuild, stale/missing citations, scanned PDFs reported (no OCR), capability states (discovery / generation / embedding) and Grove Knowledge UI, unsaved-changes dialog, citation navigation with a way back. Not included: chat/streaming (13a), any graph (10/13b). Task 10 untouched.*": [
+      {
+        "executionId": "6e6f05da-e2d8-4f4c-b2e5-49230842fef6",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795483318094
+      }
+    ],
+    "**13a. Reader/writer contextual assistance and reviewed edit proposals** — Integrate the sidebar into reader and Writing Hall, streaming/cancel/errors, approved sources with real citations, and edit diff review (proposals only until accepted). Covers W06/W07/G07–G09. Depends: 11–12. *Split from Task 13 by user on 2026-11-23; does not depend on Task 10.*": [
+      {
+        "executionId": "6e6f05da-e2d8-4f4c-b2e5-49230842fef6",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795483323748
+      }
+    ],
+    "**13a. Reader/writer contextual assistance and reviewed edit proposals** — Integrate the sidebar into reader and Writing Hall, streaming/cancel/errors, approved sources with real citations, and edit diff review (proposals only until accepted). Covers W06/W07/G07–G09. Depends: 11–12. *Split from Task 13 by user on 2026-11-23; does not depend on Task 10.* *Status (2026-11-24): implemented; automated checks passing (npm run check: 692 passed, 16 skipped; full smoke: 902 PASS, 0 FAIL incl. new phases s1/s2 with MOCK model servers); live run against LM Studio (gemma-4-e4b + nomic) passed 5 opt-in tests, single samples; manual acceptance, Ollama/hosted/real-book/packaged verification pending, so left in progress. Evidence, limits and checklist in docs/VALIDATION_LOG.md (Task 13a). Tasks 10 and 13b untouched; nothing committed.*": [
+      {
+        "executionId": "6e6f05da-e2d8-4f4c-b2e5-49230842fef6",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795485977717
+      }
+    ],
+    "**14. Accessibility and integrated QA** — Run docs/ACCEPTANCE_TESTS, window scaling/fullscreen/focus, import and storage failures, local-only network checks, permission checks and animation visual review. Fix blockers; document remaining fidelity limitations. Covers A08–A10/P02–P04 and all section tests. Depends: 3–9, 11–12, 13a. *Tasks 10 and 13b are deferred; QA of the Tower graph is out of scope until they resume.*": [
+      {
+        "executionId": "697d5e2e-0c48-4703-883e-411edc336f41",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795486373589
+      }
+    ],
+    "**14. Accessibility and integrated QA** — Run docs/ACCEPTANCE_TESTS, window scaling/fullscreen/focus, import and storage failures, local-only network checks, permission checks and animation visual review. Fix blockers; document remaining fidelity limitations. Covers A08–A10/P02–P04 and all section tests. Depends: 3–9, 11–12, 13a. *Tasks 10 and 13b are deferred; QA of the Tower graph is out of scope until they resume.* *Status (2026-11-24): QA pass done on the real app (scripted real-UI driving, real native Open/Save dialogs, live LM Studio gemma-4-e4b + nomic configured through the Grove UI, independently generated DOCX/EPUB/PDF, exports checked with python-docx, XML parsing and EPUBCheck). 7 demonstrated defects fixed with regression checks (hidden Undo after accept, cramped reader assistant panel, conversation opening at its oldest message, PDF place not stored before scrolling, window close losing unsaved Grove forms, wording implying citations are verified plus PROVISIONAL 0.58 threshold and no-memory notes, minimum-window layout). npm run check: 694 passed / 16 skipped, then 709 passed / 1 skipped when inherited live variables made the live tests run; full npm run smoke: 908 PASS, 0 FAIL (1 run). Held-out live retrieval: 0 false rejects / 0 false accepts on answerable vs off-topic, but 8/8 related-unanswerable questions pass the threshold (the model declined them); small samples, nothing tuned. Task 8 PDF timeout and Task 6 hover failure: causes still unknown (one hypothesis tested and not confirmed; diagnostics added). Not tested: screen readers, high contrast, real Windows 100/125/200 % settings, real Word files, Ollama/hosted providers, packaged app. Known mistake: the Task 13a live numbers file docs/live-assistant-report.assistant.json was overwritten and is lost (live report paths are now timestamped). Final check with live variables cleared: 694 passed / 16 skipped; no app code changed since the 908 PASS smoke. Left in progress until the user's manual acceptance (checklist in docs/VALIDATION_LOG.md, Task 14). Nothing committed.*": [
+      {
+        "executionId": "697d5e2e-0c48-4703-883e-411edc336f41",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795492922283
+      }
+    ],
+    "**15. Windows release and submission preparation** — Package/install on clean Windows user profile, audit asset paths/licenses/secret hygiene, prepare public GitHub deliverables, working test-build access, real Kiro-use record, English description and short working demo. Complete docs/KIROWEEN_SUBMISSION.md; do not mark unpublished/unverified items done. Covers P05 and hackathon checklist. Depends: 14.": [
+      {
+        "executionId": "697d5e2e-0c48-4703-883e-411edc336f41",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795492927615
+      }
     ]
   }
 }

@@ -5,9 +5,12 @@ import { resolve } from 'node:path';
 // Workspace packages are bundled via aliases (they are not listed as npm dependencies,
 // so electron-vite does not externalize them).
 const alias = {
+  // The subpath must come before '@nocturne/ai' (first match wins): the renderer imports only the pure registry, not the main-process code.
+  '@nocturne/ai/providers': resolve(__dirname, '../../packages/ai/src/providers/registry.ts'),
   '@nocturne/domain': resolve(__dirname, '../../packages/domain/src/index.ts'),
   '@nocturne/storage': resolve(__dirname, '../../packages/storage/src/index.ts'),
-  '@nocturne/documents': resolve(__dirname, '../../packages/documents/src/index.ts')
+  '@nocturne/documents': resolve(__dirname, '../../packages/documents/src/index.ts'),
+  '@nocturne/ai': resolve(__dirname, '../../packages/ai/src/index.ts')
 };
 
 export default defineConfig({

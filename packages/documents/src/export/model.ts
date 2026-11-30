@@ -1,15 +1,17 @@
 // Turns a saved manuscript into a flat, format-neutral list of blocks that both the DOCX and the EPUB writer render.
 // Chapter structure: chapter title = heading 1, scene title = heading 2, headings written inside the text are pushed down
-// below them (chapter body +1, scene body +2, at most 6). A first heading that repeats the chapter or scene title is that
+// below them (chapter body +1, scene body +2, at most 6). When the project has acts (NF-08) the act title is heading 1 and so is a chapter in
+// no act (Prologue, Interlude, Epilogue, scenes heading 2); chapters inside an act are heading 2 and their scenes heading 3, and the text
+// headings shift with them. A project without acts is written exactly as before. A first heading that repeats the chapter or scene title is that
 // title, not a second heading. Anything the writers cannot represent is counted for the export report.
-import { AppError, countWords, extractText, type EditorNode, type ExportManuscript, type ExportNotice } from '@nocturne/domain';
+import { AppError, countWords, extractText, mentionSurfaceText, type EditorNode, type ExportManuscript, type ExportNotice } from '@nocturne/domain';
 
 export interface Inline { text?: string; br?: true; bold?: true; italic?: true; underline?: true; strike?: true }
 
 export interface ExportImage { mediaType: 'image/png' | 'image/jpeg' | 'image/gif'; bytes: Buffer; alt: string; width: number; height: number }
 
 export type XBlock =
-  | { t: 'heading'; level: number; inl: Inline[]; anchor?: string }
+  | { t: 'heading'; level: number; inl: Inline[]; anchor?: string; /** A chapter title below an act title: starts a new page, as heading 1 does when there are no acts. */ pageBreak?: true }
   | { t: 'p'; inl: Inline[] }
   | { t: 'quote'; inl: Inline[] }
   | { t: 'li'; ordered: boolean; depth: number; list: number; inl: Inline[] }
@@ -20,8 +22,8 @@ export interface ExportModel {
   author: string;
   blocks: XBlock[];
   /** For navigation: where each chapter and scene starts. `index` is the position of its heading in `blocks`. */
-  outline: { level: 1 | 2; title: string; index: number; anchor: string }[];
-  counts: { chapters: number; scenes: number; words: number; images: number };
+  outline: { kind: 'act' | 'chapter' | 'scene'; level: number; title: string; index: number; anchor: string }[];
+  counts: { acts: number; chapters: number; scenes: number; words: number; images: number };
   notices: ExportNotice[];
 }
 
@@ -67,8 +69,11 @@ class Builder {
   inline(nodes: EditorNode[] | undefined, out: Inline[] = []): Inline[] {
     for (const n of nodes ?? []) {
       if (n.type === 'hardBreak') { out.push({ br: true }); continue; }
-      if (typeof n.text === 'string') {
-        const i: Inline = { text: n.text };
+      // A lore mention is written as the author's surface text (never the lore title, never the id); no lore lookup happens at export time.
+      const surface = mentionSurfaceText(n);
+      const written = surface ?? (typeof n.text === 'string' ? n.text : null);
+      if (written !== null) {
+        const i: Inline = { text: written };
         for (const m of n.marks ?? []) {
           if (m.type === 'bold') i.bold = true;
           else if (m.type === 'italic') i.italic = true;
@@ -76,7 +81,7 @@ class Builder {
           else if (m.type === 'strike') i.strike = true;
           else if (!KNOWN_MARKS.has(m.type)) this.unknownMarks.set(m.type, (this.unknownMarks.get(m.type) ?? 0) + 1);
         }
-        if (n.text) out.push(i);
+        if (written) out.push(i);
         continue;
       }
       // An inline node the writers do not know: keep the words it contains.
@@ -138,45 +143,74 @@ class Builder {
     }
   }
 
+  /** Writes an act: only its title, as a heading. Its chapters follow. */
+  act(title: string, level: number): void {
+    const anchor = `act-${++this.anchors}`;
+    this.outline.push({ kind: 'act', level, title, index: this.blocks.length, anchor });
+    this.blocks.push({ t: 'heading', level, inl: [{ text: title }], anchor });
+  }
+
   /** Writes a chapter or scene: its title as a heading (unless the text starts with that heading) and then its body. */
-  section(title: string, doc: { content: EditorNode[] }, level: 1 | 2): void {
+  section(title: string, doc: { content: EditorNode[] }, kind: 'chapter' | 'scene', level: number): void {
     const body = doc.content;
     const first = body[0];
     const firstText = first?.type === 'heading' ? this.inline(first.content).map((i) => i.text ?? '').join('') : null;
     const dup = firstText !== null && norm(firstText) === norm(title);
-    const anchor = `${level === 1 ? 'chapter' : 'scene'}-${++this.anchors}`;
+    const anchor = `${kind}-${++this.anchors}`;
     const index = this.blocks.length;
-    this.blocks.push({ t: 'heading', level, inl: [{ text: title }], anchor });
-    this.outline.push({ level, title, index, anchor });
+    this.blocks.push({ t: 'heading', level, inl: [{ text: title }], anchor, ...(kind === 'chapter' && level > 1 ? { pageBreak: true as const } : {}) });
+    this.outline.push({ kind, level, title, index, anchor });
     const before = this.blocks.length;
     (dup ? body.slice(1) : body).forEach((n) => this.node(n, level));
-    if (this.blocks.length === before && level === 1) this.emptyChapters++;
+    if (this.blocks.length === before && kind === 'chapter') this.emptyChapters++;
     this.words += countWords(extractText({ type: 'doc', content: body }));
   }
 }
 
 export async function buildModel(m: ExportManuscript, signal?: AbortSignal, onChapter?: (done: number, total: number) => void): Promise<ExportModel> {
   const b = new Builder();
+  const acts = m.acts ?? [];
+  const hasActs = acts.length > 0;
+  const total = m.chapters.length + acts.reduce((n, a) => n + a.chapters.length, 0);
   let scenes = 0;
-  for (const [i, ch] of m.chapters.entries()) {
+  let done = 0;
+  // `level` is the heading level of the chapter title; its scenes are one below. Acts and chapters in no act are both level 1, so an
+  // interlude between two acts never sits under the previous act in a navigation pane.
+  const chapter = async (ch: ExportManuscript['chapters'][number], level: number): Promise<void> => {
     if (signal?.aborted) throw new AppError('CANCELLED', 'The export was cancelled');
-    b.section(ch.title, ch.doc, 1);
-    for (const s of ch.scenes) { b.section(s.title, s.doc, 2); scenes++; }
-    onChapter?.(i + 1, m.chapters.length);
+    b.section(ch.title, ch.doc, 'chapter', level);
+    for (const s of ch.scenes) { b.section(s.title, s.doc, 'scene', level + 1); scenes++; }
+    onChapter?.(++done, total);
     await new Promise<void>((r) => setImmediate(r)); // lets a cancel request in between chapters
+  };
+  // Order as the domain ordering function made it. Without `top` (older callers): chapters in no act first, then the acts.
+  const top: NonNullable<ExportManuscript['top']> = m.top ?? [
+    ...m.chapters.map((chapter) => ({ type: 'chapter' as const, chapter })),
+    ...acts.map((act) => ({ type: 'act' as const, act }))
+  ];
+  for (const item of top) {
+    if (item.type === 'chapter') { await chapter(item.chapter, 1); continue; }
+    b.act(item.act.title, 1);
+    for (const ch of item.act.chapters) await chapter(ch, 2);
   }
   const notices: ExportNotice[] = [];
   const note = (severity: ExportNotice['severity'], message: string, count: number): void => { notices.push({ severity, message, count }); };
   note('info', 'Scene notes, lore entries and brainstorming notes are not part of the manuscript and are not exported.', 1);
-  note('info', 'Chapter titles are written as heading 1 and scene titles as heading 2. Headings inside the text are moved down to sit under them.', 1);
+  if (hasActs) {
+    note('info', `${acts.length} act${acts.length === 1 ? ' is' : 's are'} written as heading 1, chapter titles inside an act as heading 2 and their scene titles as heading 3 (in the EPUB contents, those chapters sit inside their act). Headings inside the text are moved down to sit under them.`, acts.length);
+    if (m.chapters.length > 0) note('info', `${m.chapters.length} chapter${m.chapters.length === 1 ? ' is' : 's are'} in no act and stay${m.chapters.length === 1 ? 's' : ''} in place between the acts, written as heading 1 like the acts, with scene titles as heading 2.`, m.chapters.length);
+  } else {
+    note('info', 'Chapter titles are written as heading 1 and scene titles as heading 2. Headings inside the text are moved down to sit under them.', 1);
+  }
+  if (m.emptyActs) note('info', `${m.emptyActs} act${m.emptyActs === 1 ? ' holds' : 's hold'} no chapters and ${m.emptyActs === 1 ? 'was' : 'were'} left out.`, m.emptyActs);
   for (const [type, n] of b.unknownNodes) note('warning', `${n} “${type}” element${n === 1 ? '' : 's'} cannot be written in this format. The words were kept as plain text.`, n);
   for (const [type, n] of b.unknownMarks) note('warning', `“${type}” formatting on ${n} piece${n === 1 ? '' : 's'} of text is not exported. The words are kept.`, n);
   if (b.badImages) note('warning', `${b.badImages} picture${b.badImages === 1 ? ' was' : 's were'} left out because ${b.badImages === 1 ? 'it is' : 'they are'} not a PNG, JPEG or GIF image or ${b.badImages === 1 ? 'is' : 'are'} too large.`, b.badImages);
   if (b.emptyChapters) note('info', `${b.emptyChapters} chapter${b.emptyChapters === 1 ? ' has' : 's have'} no text yet; only the title is exported.`, b.emptyChapters);
-  if (m.chapters.length === 0) note('warning', 'This project has no chapters, so the file contains only the title.', 1);
+  if (total === 0) note('warning', 'This project has no chapters, so the file contains only the title.', 1);
   return {
     title: m.title, author: m.author, blocks: b.blocks, outline: b.outline,
-    counts: { chapters: m.chapters.length, scenes, words: b.words, images: b.images }, notices
+    counts: { acts: acts.length, chapters: total, scenes, words: b.words, images: b.images }, notices
   };
 }
 

@@ -2,7 +2,11 @@ import { AppError, MAX_FIND, MIN_FIND, type EpubBookInfo, type EpubChapter, type
 import { failureKindOf } from '../errors';
 import { ZipArchive } from '../zip';
 import { parseEpubPackage, type EpubPackage } from './package';
-import { renderSpineItem, sectionText } from './render';
+import { blocksFromSanitizedHtml, type EpubTextBlock } from './blocks';
+import { renderSpineItem, sectionHtml, sectionText } from './render';
+
+export interface EpubExtractedSection { spineIndex: number; spineId: string; title: string; blocks: EpubTextBlock[] }
+export interface EpubExtraction { sectionCount: number; sections: EpubExtractedSection[]; /** Sections that could not be read. */ skipped: number }
 
 /** Default search limits (a soft stop between sections; the supervisor adds hard per-section and total limits). */
 export const FIND_MAX_HITS = 200;
@@ -143,6 +147,26 @@ export class EpubService {
       }
       return { truncated };
     });
+  }
+
+  /**
+   * The text of every section as blocks with element anchors, for indexing. Sections that cannot be read (damaged, missing, too large,
+   * unsupported media) are listed in `skipped` instead of failing the book. Between sections the event loop is released, and `signal`
+   * stops the work at the next section boundary with a CANCELLED error. Images are not read.
+   */
+  async extractSections(absPath: string, ref: EpubSourceRef, o: { signal?: AbortSignal; onSection?: (done: number, total: number) => void } = {}): Promise<EpubExtraction> {
+    const total = this.open(absPath, ref, (_zip, pkg) => pkg.spine.length);
+    const sections: EpubExtractedSection[] = [];
+    let skipped = 0;
+    for (let i = 0; i < total; i++) {
+      if (o.signal?.aborted) throw new AppError('CANCELLED', 'Reading the book was cancelled.', { kind: 'cancelled' });
+      const s = this.open(absPath, ref, (zip, pkg) => ({ ...sectionHtml(zip, pkg, { itemId: ref.itemId, sourceId: ref.sourceId, sourceRevision: ref.sourceRevision }, i), spineId: pkg.spine[i]!.idref }));
+      if (s.problem) skipped++;
+      else sections.push({ spineIndex: i, spineId: s.spineId, title: s.title, blocks: blocksFromSanitizedHtml(s.html) });
+      o.onSection?.(i + 1, total);
+      await new Promise<void>((r) => setImmediate(r));
+    }
+    return { sectionCount: total, sections, skipped };
   }
 
   chapter(absPath: string, ref: EpubSourceRef, spineIndex: number): EpubChapter {

@@ -1,4 +1,5 @@
 import type { RemovalMode, SourceInfo } from './library';
+import { MENTION_NODE_TYPE } from './mentions';
 
 export const PROJECT_STATUSES = ['draft', 'inProgress', 'completed', 'archived'] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -25,6 +26,8 @@ export interface DocumentRecord {
   projectId: string;
   kind: DocumentKind;
   parentId: string | null;
+  /** The act a chapter is in (NF-08); null for chapters in no act and for every scene. */
+  actId: string | null;
   orderKey: string;
   title: string;
   editorJson: EditorDoc;
@@ -74,6 +77,8 @@ export interface OutlineItem {
   projectId: string;
   kind: DocumentKind;
   parentId: string | null;
+  /** The act a chapter is in (NF-08); null for chapters in no act and for every scene. */
+  actId: string | null;
   orderKey: string;
   title: string;
   wordCount: number;
@@ -112,6 +117,9 @@ export interface LibraryEntry extends LibraryItem {
 export interface PreviewSection {
   documentId: string;
   kind: DocumentKind;
+  /** The act this chapter (or the chapter of this scene) is in; null when there is none. */
+  actId: string | null;
+  actTitle: string | null;
   title: string;
   revision: number;
   editorJson: EditorDoc;
@@ -159,10 +167,19 @@ export function emptyEditorDoc(blockId: string): EditorDoc {
 
 const BLOCK_TYPES = new Set(['paragraph', 'heading', 'listItem', 'bulletList', 'orderedList', 'blockquote']);
 
+/** Surface text of an explicit lore mention node (the author's written wording; see mentions.ts), or null when the node is not a mention. */
+export function mentionSurfaceText(node: EditorNode): string | null {
+  return node.type === MENTION_NODE_TYPE ? (typeof node.attrs?.text === 'string' ? node.attrs.text : '') : null;
+}
+
 /** Plain text of a document; blocks are separated by newlines. */
 export function extractText(doc: EditorDoc): string {
   const lines: string[] = [];
   const walk = (node: EditorNode, buf: string[]): void => {
+    const surface = mentionSurfaceText(node);
+    if (surface !== null) { buf.push(surface); return; }
+    // A hard break (Shift+Enter) separates words, as in the mention contract's block text. Without it "one<br>two" became "onetwo" (task 15, NF-01).
+    if (node.type === 'hardBreak') { buf.push('\n'); return; }
     if (typeof node.text === 'string') buf.push(node.text);
     for (const child of node.content ?? []) {
       if (BLOCK_TYPES.has(child.type) && !child.content?.some((c) => BLOCK_TYPES.has(c.type))) {
@@ -180,8 +197,13 @@ export function extractText(doc: EditorDoc): string {
   return lines.join('\n');
 }
 
+/**
+ * THE word counter of the application (editor, stored `word_count`, imports, DOCX report, export report and Tower analytics all call it).
+ * A word is a run that starts with a letter or digit (any script) and continues with letters, digits, combining marks (so decomposed accents stay inside the word), apostrophes (' and U+2019) and hyphen-minus.
+ * Everything else separates words. Rules and known limits: docs/DATA_CONTRACTS.md "Counting contract"; pinned by counting.test.ts.
+ */
 export function countWords(text: string): number {
-  const m = text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu);
+  const m = text.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}'’-]*/gu);
   return m ? m.length : 0;
 }
 

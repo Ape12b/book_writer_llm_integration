@@ -80,26 +80,33 @@ export async function writeEpub(m: ExportManuscript, signal?: AbortSignal, onCha
     return href;
   };
 
-  // Split the block list into one file per chapter.
-  const chapterStarts = model.outline.filter((o) => o.level === 1);
-  const chapters = chapterStarts.map((c, i) => {
-    const end = chapterStarts[i + 1]?.index ?? model.blocks.length;
-    return { file: `chapter-${i + 1}.xhtml`, title: c.title, from: c.index, to: end, anchor: c.anchor };
-  });
+  // One file per act (its title only) and per chapter (scenes inside), in manuscript order. Without acts there are only chapter files.
+  const starts = model.outline.filter((o) => o.kind !== 'scene');
+  let actNo = 0;
+  let chapterNo = 0;
+  const units = starts.map((c, i) => ({
+    kind: c.kind, level: c.level, file: c.kind === 'act' ? `act-${++actNo}.xhtml` : `chapter-${++chapterNo}.xhtml`, title: c.title,
+    from: c.index, to: starts[i + 1]?.index ?? model.blocks.length, anchor: c.anchor
+  }));
 
-  const pages: ZipFile[] = chapters.map((c) => ({
+  const pages: ZipFile[] = units.map((c) => ({
     name: `OEBPS/${c.file}`, data: page(c.title, renderBlocks(model.blocks.slice(c.from, c.to), imageHref))
   }));
   const titlePage = page(model.title, `<p class="title">${esc(model.title)}</p>${model.author ? `<p class="author">${esc(model.author)}</p>` : ''}`);
 
-  const navItems = (): string => {
-    if (chapters.length === 0) return '<li><a href="titlepage.xhtml">Title page</a></li>';
-    return chapters.map((c) => {
-      const scenes = model.outline.filter((o) => o.level === 2 && o.index > c.from && o.index < c.to);
-      const sub = scenes.length ? `<ol>${scenes.map((s) => `<li><a href="${c.file}#${s.anchor}">${esc(s.title)}</a></li>`).join('')}</ol>` : '';
-      return `<li><a href="${c.file}#${c.anchor}">${esc(c.title)}</a>${sub}</li>`;
-    }).join('\n');
-  };
+  // The contents tree: chapters written as heading 2 (with their scenes) nest inside the act they follow; chapters in no act (heading 1) are top-level entries, wherever they sit between the acts.
+  interface NavNode { href: string; title: string; children: NavNode[] }
+  const tree: NavNode[] = [];
+  let openAct: NavNode | null = null;
+  for (const u of units) {
+    const scenes = u.kind === 'chapter' ? model.outline.filter((o) => o.kind === 'scene' && o.index > u.from && o.index < u.to) : [];
+    const node: NavNode = { href: `${u.file}#${u.anchor}`, title: u.title, children: scenes.map((s) => ({ href: `${u.file}#${s.anchor}`, title: s.title, children: [] })) };
+    if (u.kind === 'act') { tree.push(node); openAct = node; }
+    else if (u.level === 1) { tree.push(node); openAct = null; } // a chapter in no act is a top-level entry and closes the act before it
+    else (openAct ? openAct.children : tree).push(node);
+  }
+  const navNode = (n: NavNode): string => `<li><a href="${n.href}">${esc(n.title)}</a>${n.children.length ? `<ol>${n.children.map(navNode).join('')}</ol>` : ''}</li>`;
+  const navItems = (): string => (tree.length === 0 ? '<li><a href="titlepage.xhtml">Title page</a></li>' : tree.map(navNode).join('\n'));
   const nav = `<?xml version="1.0" encoding="UTF-8"?>
 <html ${XHTML_NS} lang="${LANGUAGE}" xml:lang="${LANGUAGE}"><head><meta charset="utf-8"/><title>Contents</title></head><body><nav epub:type="toc" id="toc"><h1>Contents</h1><ol>
 ${navItems()}
@@ -107,17 +114,13 @@ ${navItems()}
 
   const uid = `urn:uuid:${m.projectId}`;
   let play = 0;
-  const ncxPoint = (href: string, title: string, children = ''): string => `<navPoint id="np${++play}" playOrder="${play}"><navLabel><text>${esc(title)}</text></navLabel><content src="${href}"/>${children}</navPoint>`;
-  const ncxNav = chapters.length === 0
-    ? ncxPoint('titlepage.xhtml', 'Title page')
-    : chapters.map((c) => {
-      const scenes = model.outline.filter((o) => o.level === 2 && o.index > c.from && o.index < c.to);
-      const self = ncxPoint(`${c.file}#${c.anchor}`, c.title, '');
-      // nested points need their own ids after the parent, so build children after reserving the parent number
-      return scenes.length ? self.replace('</navPoint>', `${scenes.map((s) => ncxPoint(`${c.file}#${s.anchor}`, s.title)).join('')}</navPoint>`) : self;
-    }).join('');
+  const ncxNode = (n: NavNode): string => {
+    const id = ++play; // pre-order: a point is numbered before its children
+    return `<navPoint id="np${id}" playOrder="${id}"><navLabel><text>${esc(n.title)}</text></navLabel><content src="${n.href}"/>${n.children.map(ncxNode).join('')}</navPoint>`;
+  };
+  const ncxNav = tree.length === 0 ? ncxNode({ href: 'titlepage.xhtml', title: 'Title page', children: [] }) : tree.map(ncxNode).join('');
   const ncx = `<?xml version="1.0" encoding="UTF-8"?>
-<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${esc(uid)}"/><meta name="dtb:depth" content="2"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head><docTitle><text>${esc(model.title)}</text></docTitle><navMap>${ncxNav}</navMap></ncx>`;
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${esc(uid)}"/><meta name="dtb:depth" content="${model.counts.acts > 0 ? 3 : 2}"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head><docTitle><text>${esc(model.title)}</text></docTitle><navMap>${ncxNav}</navMap></ncx>`;
 
   const modified = m.modifiedAt.replace(/\.\d+Z$/, 'Z');
   const manifest = [
@@ -125,7 +128,7 @@ ${navItems()}
     '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
     '<item id="css" href="styles.css" media-type="text/css"/>',
     '<item id="title" href="titlepage.xhtml" media-type="application/xhtml+xml"/>',
-    ...chapters.map((c, i) => `<item id="c${i + 1}" href="${c.file}" media-type="application/xhtml+xml"/>`),
+    ...units.map((c, i) => `<item id="c${i + 1}" href="${c.file}" media-type="application/xhtml+xml"/>`),
     ...images.map((x, i) => `<item id="img${i + 1}" href="${x.href}" media-type="${x.img.mediaType}"/>`)
   ].join('\n');
   const opf = `<?xml version="1.0" encoding="UTF-8"?>
@@ -133,7 +136,7 @@ ${navItems()}
 <dc:identifier id="bookid">${esc(uid)}</dc:identifier><dc:title>${esc(model.title)}</dc:title>${model.author ? `<dc:creator>${esc(model.author)}</dc:creator>` : ''}<dc:language>${LANGUAGE}</dc:language><meta property="dcterms:modified">${modified}</meta>
 </metadata><manifest>
 ${manifest}
-</manifest><spine toc="ncx"><itemref idref="title"/>${chapters.map((_, i) => `<itemref idref="c${i + 1}"/>`).join('')}</spine></package>`;
+</manifest><spine toc="ncx"><itemref idref="title"/>${units.map((_, i) => `<itemref idref="c${i + 1}"/>`).join('')}</spine></package>`;
 
   files.push(
     { name: 'mimetype', data: 'application/epub+zip', store: true },

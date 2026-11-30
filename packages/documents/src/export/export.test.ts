@@ -196,6 +196,145 @@ describe('EPUB export (W07, L12), reopened through the existing EPUB adapter', (
   });
 });
 
+// A project with acts (NF-08, one manuscript-level order): Prologue, Act One (two chapters, the first with a scene), Interlude (with a scene),
+// Act Two (one chapter) and Epilogue, plus one empty act.
+const PROLOGUE = { id: 'loose', title: 'Prologue', doc: doc(p(t('Before any act.'))), scenes: [] };
+const INTERLUDE = { id: 'loose2', title: 'Interlude', doc: doc(p(t('Between the acts.'))), scenes: [{ id: 'is1', title: 'Tide', doc: doc(p(t('Tide text.'))) }] };
+const EPILOGUE = { id: 'loose3', title: 'Epilogue', doc: doc(p(t('After everything.'))), scenes: [] };
+const ACT_ONE = {
+  id: 'act1', title: 'Act One',
+  chapters: [
+    { id: 'k1', title: 'The Gate', doc: doc(p(t('Gate text.')), h(1, 'Inside heading')), scenes: [{ id: 'ks1', title: 'Dusk', doc: doc(p(t('Dusk text.'))) }] },
+    { id: 'k2', title: 'The Road', doc: doc(p(t('Road text.'))), scenes: [] }
+  ]
+};
+const ACT_TWO = { id: 'act2', title: 'Act Two & <More>', chapters: [{ id: 'k3', title: 'The End', doc: doc(p(t('End text.'))), scenes: [] }] };
+const WITH_ACTS: ExportManuscript = {
+  ...MANUSCRIPT,
+  chapters: [PROLOGUE, INTERLUDE, EPILOGUE],
+  acts: [ACT_ONE, ACT_TWO],
+  top: [
+    { type: 'chapter', chapter: PROLOGUE }, { type: 'act', act: ACT_ONE }, { type: 'chapter', chapter: INTERLUDE },
+    { type: 'act', act: ACT_TWO }, { type: 'chapter', chapter: EPILOGUE }
+  ],
+  emptyActs: 1
+};
+// Acts and chapters in no act are heading 1 (so an interlude is never nested under the previous act); chapters inside an act are 2 and
+// their scenes 3; scenes of a chapter in no act are 2. Headings inside the text move down below the title they sit under.
+const ACT_HEADINGS: [number, string][] = [
+  [1, 'Prologue'], [1, 'Act One'], [2, 'The Gate'], [3, 'Inside heading'], [3, 'Dusk'], [2, 'The Road'], [1, 'Interlude'], [2, 'Tide'],
+  [1, 'Act Two & <More>'], [2, 'The End'], [1, 'Epilogue']
+];
+
+describe('export with acts (NF-08), reopened independently', () => {
+  it('DOCX: act titles are heading 1 above chapter headings, in manuscript order, and the report counts them', async () => {
+    const built = await writeDocx(WITH_ACTS);
+    const path = tmp('docx');
+    writeFileSync(path, built.bytes);
+    const zip = ZipArchive.open(path);
+    try {
+      for (const e of zip.entries) {
+        const data = zip.read(e.path);
+        if (e.path.endsWith('.xml') || e.path.endsWith('.rels')) assertBalanced(data.toString('utf8'), e.path);
+      }
+      const xml = zip.readText('word/document.xml');
+      const heads = [...xml.matchAll(/<w:p><w:pPr><w:pStyle w:val="Heading(\d)"\/>(?:<w:pageBreakBefore\/>)?<\/w:pPr>(.*?)<\/w:p>/g)]
+        .map((m) => [Number(m[1]), [...m[2]!.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((x) => x[1]).join('').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')] as [number, string]);
+      expect(heads).toEqual(ACT_HEADINGS);
+      // Chapters inside an act still start a new page (heading 1 does that by style; those chapters are heading 2).
+      expect(xml.match(/<w:pStyle w:val="Heading2"\/><w:pageBreakBefore\/>/g)).toHaveLength(3);
+      const order = (s: string): number => xml.indexOf(s);
+      const reading = ['Before any act.', 'Gate text.', 'Dusk text.', 'Road text.', 'Between the acts.', 'Tide text.', 'End text.', 'After everything.'].map(order);
+      expect(reading.every((x, i) => x >= 0 && (i === 0 || x > reading[i - 1]!))).toBe(true);
+    } finally { zip.close(); }
+    const c = await convertDocx(path);
+    expect(c.toc.map((x) => [x.level, x.title])).toEqual(ACT_HEADINGS);
+    expect(built.model.counts).toMatchObject({ acts: 2, chapters: 6, scenes: 2 });
+    const msgs = built.model.notices.map((x) => x.message).join('\n');
+    expect(msgs).toMatch(/2 acts are written as heading 1, chapter titles inside an act as heading 2 and their scene titles as heading 3/);
+    expect(msgs).toMatch(/3 chapters are in no act and stay in place between the acts, written as heading 1/);
+    expect(msgs).toMatch(/1 act holds no chapters and was left out/);
+    expect(msgs).not.toMatch(/Chapter titles are written as heading 1 and scene titles as heading 2/);
+  });
+
+  it('EPUB: act files, chapters nested inside their act in the contents, reading order intact, report counts acts', async () => {
+    const { bytes, model } = await writeEpub(WITH_ACTS);
+    const path = tmp('epub');
+    writeFileSync(path, bytes);
+    const zip = ZipArchive.open(path);
+    try {
+      for (const e of zip.entries) {
+        const data = zip.read(e.path);
+        if (/\.(xhtml|opf|ncx)$/.test(e.path)) assertBalanced(data.toString('utf8'), e.path);
+      }
+      const nav = zip.readText('OEBPS/nav.xhtml');
+      // Raw nesting check that does not use the reader: the acts hold their chapters; Prologue, Interlude and Epilogue are top-level entries
+      // between them, so the Interlude is a sibling of the acts and never nested under Act One.
+      expect(nav).toMatch(/<ol>\s*<li><a href="chapter-1\.xhtml#chapter-\d+">Prologue<\/a><\/li>/);
+      expect(nav).toMatch(/<li><a href="act-1\.xhtml#act-\d+">Act One<\/a><ol><li><a href="chapter-2\.xhtml#chapter-\d+">The Gate<\/a><ol><li><a href="chapter-2\.xhtml#scene-\d+">Dusk<\/a><\/li><\/ol><\/li><li><a href="chapter-3\.xhtml#chapter-\d+">The Road<\/a><\/li><\/ol><\/li>\s*<li><a href="chapter-4\.xhtml#chapter-\d+">Interlude<\/a><ol><li><a href="chapter-4\.xhtml#scene-\d+">Tide<\/a><\/li><\/ol><\/li>\s*<li><a href="act-2\.xhtml#act-\d+">Act Two &amp; &lt;More&gt;<\/a><ol><li><a href="chapter-5\.xhtml#chapter-\d+">The End<\/a><\/li><\/ol><\/li>\s*<li><a href="chapter-6\.xhtml#chapter-\d+">Epilogue<\/a><\/li>\s*<\/ol>/);
+      expect(zip.readText('OEBPS/toc.ncx')).toContain('<meta name="dtb:depth" content="3"/>');
+      const opf = zip.readText('OEBPS/content.opf');
+      expect(opf.match(/<itemref idref="c\d+"\/>/g)).toHaveLength(8); // Prologue, Act One, Gate, Road, Interlude, Act Two, End, Epilogue (the title page has its own itemref)
+    } finally { zip.close(); }
+    const svc = new EpubService();
+    const ref = { itemId: 'i', sourceId: randomUUID(), sourceRevision: 1, title: '', author: '' };
+    const info = svc.openBook(path, ref);
+    expect(info.tocSource).toBe('nav');
+    expect(info.spine.every((s) => s.problem === null)).toBe(true);
+    expect(info.toc.map((e) => [e.level, e.title])).toEqual([
+      [0, 'Prologue'], [0, 'Act One'], [1, 'The Gate'], [2, 'Dusk'], [1, 'The Road'], [0, 'Interlude'], [1, 'Tide'], [0, 'Act Two & <More>'], [1, 'The End'], [0, 'Epilogue']
+    ]);
+    expect(info.toc.filter((e) => e.spineIndex === null)).toEqual([]);
+    const text = info.spine.map((_, i) => (i === 0 ? '' : svc.chapter(path, ref, i).html.replace(/<[^>]+>/g, ' '))).join('|');
+    const at = (s: string): number => text.indexOf(s);
+    expect([at('Before any act.'), at('Act One'), at('Gate text.'), at('Dusk text.'), at('Road text.'), at('Between the acts.'), at('Tide text.'), at('Act Two'), at('End text.'), at('After everything.')]
+      .every((x, i, a) => x >= 0 && (i === 0 || x > a[i - 1]!))).toBe(true);
+    expect(model.counts).toMatchObject({ acts: 2, chapters: 6, scenes: 2 });
+  });
+
+  it('a manuscript without acts is written exactly as before (no act wording, same levels and counts)', async () => {
+    for (const none of [MANUSCRIPT, { ...MANUSCRIPT, acts: [], emptyActs: 0 }]) {
+      const { model } = await writeDocx(none);
+      expect(model.counts).toMatchObject({ acts: 0, chapters: 3, scenes: 1, images: 1 });
+      expect(model.outline.map((o) => [o.kind, o.level])).toEqual([['chapter', 1], ['scene', 2], ['chapter', 1], ['chapter', 1]]);
+      const msgs = model.notices.map((x) => x.message).join('\n');
+      expect(msgs).toContain('Chapter titles are written as heading 1 and scene titles as heading 2.');
+      expect(msgs).not.toMatch(/\bact\b|acts/i);
+    }
+    const a = await writeEpub(MANUSCRIPT);
+    const b = await writeEpub({ ...MANUSCRIPT, acts: [], emptyActs: 0 });
+    const names = (buf: Buffer): string[] => { const f = tmp('epub'); writeFileSync(f, buf); const z = ZipArchive.open(f); try { return z.entries.map((e) => e.path); } finally { z.close(); } };
+    expect(names(b.bytes)).toEqual(names(a.bytes));
+    expect(names(a.bytes).filter((n) => n.includes('act-'))).toEqual([]);
+  });
+
+  it('a project without acts is byte-for-byte the same whether or not the ordered top level is supplied (regression)', async () => {
+    const top = MANUSCRIPT.chapters.map((chapter) => ({ type: 'chapter' as const, chapter }));
+    const plain = await writeDocx(MANUSCRIPT);
+    expect((await writeDocx(MANUSCRIPT)).bytes.equals(plain.bytes)).toBe(true); // the writer is deterministic, so the comparison below means something
+    expect((await writeDocx({ ...MANUSCRIPT, top })).bytes.equals(plain.bytes)).toBe(true);
+    const epub = await writeEpub(MANUSCRIPT);
+    expect((await writeEpub({ ...MANUSCRIPT, top })).bytes.equals(epub.bytes)).toBe(true);
+    expect(plain.model.outline.map((o) => [o.kind, o.level])).toEqual([['chapter', 1], ['scene', 2], ['chapter', 1], ['chapter', 1]]);
+  });
+
+  it('the job report carries the number of acts', async () => {
+    const folder = mkdtempSync(join(dir, 'acts-'));
+    const s = new ExportService({ load: () => WITH_ACTS });
+    const first = s.start(WITH_ACTS.projectId, 'docx', join(folder, 'book.docx'));
+    let j = s.get(first.id);
+    for (let i = 0; i < 400 && j.state === 'running'; i++) { await new Promise((r) => setTimeout(r, 5)); j = s.get(first.id); }
+    expect(j).toMatchObject({ state: 'succeeded', total: 8 }); // 6 chapters + 2
+    expect(j.report).toMatchObject({ format: 'docx', acts: 2, chapters: 6, scenes: 2 });
+  });
+
+  it('without `top` (older callers) chapters in no act come first, then the acts, as before the amendment', async () => {
+    const { top: _top, ...legacy } = WITH_ACTS;
+    const { model } = await writeDocx(legacy);
+    expect(model.outline.filter((o) => o.kind !== 'scene').map((o) => o.title)).toEqual(['Prologue', 'Interlude', 'Epilogue', 'Act One', 'The Gate', 'The Road', 'Act Two & <More>', 'The End']);
+  });
+});
+
 describe('export jobs (progress, cancellation, failure)', () => {
   const svcFor = (extra: ConstructorParameters<typeof ExportService>[0] extends infer O ? Partial<O> : never = {}): ExportService =>
     new ExportService({ load: () => MANUSCRIPT, ...extra });

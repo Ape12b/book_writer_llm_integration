@@ -7,6 +7,7 @@ import {
   type Bookmark, type EpubBookInfo, type EpubChapter, type EpubFindResult, type EpubLocator, type LibraryEntry, type ReaderMode, type ReadingStatus
 } from '@nocturne/domain';
 import { call, CommandError } from '../app/api';
+import { jumpLocatorFor } from '../knowledge/jump';
 import { useApp } from '../app/AppState';
 import {
   PAGE_GAP, boxOf, capturePosition, clampPage, clearHits, frameDocument, markHits, pageCount, pageForX, rangeAt, readerCss
@@ -14,6 +15,8 @@ import {
 import { BookmarksPanel, ContentsPanel, FindPanel, type BookmarkRow, type ContentsRow } from './ReaderPanels';
 import { readerFlush } from './registry';
 import { ReaderShell, type PanelName } from './ReaderShell';
+import { quoteProblem, type SelectionResult } from '../capture/captureLogic';
+import { clamp01, closestEl, selectionParts } from '../capture/selectionContext';
 
 type Target =
   | { kind: 'locator'; locator: EpubLocator }
@@ -118,11 +121,12 @@ export function EpubReader({ entry, go }: { entry: LibraryEntry; go(path: string
         modeRef.current = st?.mode ?? 'scroll';
         let start = 0;
         pending.current = { kind: 'edge', edge: 'start' };
-        if (st?.locator?.kind === 'epub') {
-          const res = resolveEpubLocator(st.locator, b);
+        const want = jumpLocatorFor(itemId, 'epub') ?? st?.locator ?? null; // a just-opened citation wins over the saved place
+        if (want?.kind === 'epub') {
+          const res = resolveEpubLocator(want, b);
           start = res.spineIndex;
           if (res.status === 'stale') setMessage({ kind: 'status', text: `${res.reason}` });
-          else pending.current = { kind: 'locator', locator: res.status === 'moved' ? { ...st.locator, spineIndex: res.spineIndex } : st.locator };
+          else pending.current = { kind: 'locator', locator: res.status === 'moved' ? { ...want, spineIndex: res.spineIndex } : want };
         } else start = Math.max(0, b.spine.findIndex((s) => !s.problem));
         sectionRef.current = start;
         bookRef.current = b;
@@ -446,6 +450,36 @@ export function EpubReader({ entry, go }: { entry: LibraryEntry; go(path: string
     return { v: 1, kind: 'epub', sourceId: b.sourceId, sourceRevision: b.sourceRevision, spineIndex: sectionRef.current, spineId: item.id, anchor: p.anchor, offset: p.offset, progression: p.progression, quote: p.quote };
   };
 
+  /** NF-10: the passage selected in the section frame, as a place in the book (element number and offset, like a bookmark) plus its words. */
+  const describeSelection = (): SelectionResult => {
+    const b = bookRef.current;
+    const doc = frameDoc();
+    const item = b?.spine[sectionRef.current];
+    if (!b || !doc || !item) return { ok: false, reason: 'Open a section first.' };
+    const sel = doc.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return { ok: false, reason: 'Select some text in the book first.' };
+    const parts = selectionParts(sel.getRangeAt(0), doc, (n) => closestEl(n, '.nct-book [data-nb]'), sel.toString());
+    if (!parts) return { ok: false, reason: 'This selection is not inside the book text. Select a passage in a paragraph.' };
+    const problem = quoteProblem(parts.quote);
+    if (problem) return { ok: false, reason: problem };
+    const se = doc.scrollingElement ?? doc.documentElement;
+    const paged = modeRef.current === 'paged';
+    const total = paged ? se.scrollWidth : se.scrollHeight;
+    const progression = clamp01(total > 0 ? (paged ? parts.rect.left + se.scrollLeft : parts.rect.top + se.scrollTop) / total : 0);
+    const locator: EpubLocator = {
+      v: 1, kind: 'epub', sourceId: b.sourceId, sourceRevision: b.sourceRevision, spineIndex: sectionRef.current, spineId: item.id,
+      anchor: Number(parts.startBlock.getAttribute('data-nb')), offset: parts.startOffset, progression, quote: parts.quote.slice(0, 60)
+    };
+    return {
+      ok: true,
+      selection: {
+        bookTitle: b.title || entry.title,
+        locationLabel: `${item.title || 'Section ' + (sectionRef.current + 1)} · ${Math.round(overallProgress(sectionRef.current, b.spine.length, progression) * 100)}%`,
+        reading: { bookId: itemId, bookRevision: b.sourceRevision, locator, quote: parts.quote, prefix: parts.prefix, suffix: parts.suffix }
+      }
+    };
+  };
+
   const addBookmark = useCallback(async () => {
     const loc = currentLocator();
     const b = bookRef.current;
@@ -590,7 +624,7 @@ export function EpubReader({ entry, go }: { entry: LibraryEntry; go(path: string
       modes={['scroll', 'paged']} mode={mode} onMode={changeMode}
       prefs={prefs} onPrefs={changePrefs}
       readingStatus={status} onReadingStatus={(s) => void changeStatus(s)}
-      onBookmark={() => void addBookmark()}
+      onBookmark={() => void addBookmark()} captureSelection={describeSelection}
       progress={overall} progressText={progressText}
       notices={book.notices} message={message} onDismissMessage={() => setMessage(null)} saveError={saveError} live={live}
       openPanel={openPanel} focusMode={focusMode} onFocusMode={setFocusMode}

@@ -1,4 +1,5 @@
 // Lore, brainstorming notes, links, scene notes and promotions (W04, W05).
+import type { AnchorStatus, MentionAnchor } from './mentions';
 
 export const LORE_TYPES = ['character', 'place', 'organization', 'object', 'event', 'concept', 'custom'] as const;
 export type LoreType = (typeof LORE_TYPES)[number];
@@ -108,6 +109,85 @@ export interface PromotionResult {
 export type PromotionRequest =
   | { kind: 'lore'; type: LoreType; customType?: string; title?: string }
   | { kind: 'scene'; chapterId: string; title?: string };
+
+// ---------------------------------------------------------------------------------------------------- selection actions (NF-09, task 12)
+
+/** A quote the author selected in one block of a manuscript document, as the editor reports it. The server re-checks every part (see `buildAnchor`). */
+export interface SelectionSource {
+  documentId: string;
+  /** Revision of the SAVED document the selection was made on (the editor saves first; the action is refused when it cannot). */
+  expectedRevision: number;
+  blockId: string;
+  start: number;
+  end: number;
+  quote: string;
+}
+
+/** The longest quote a selection action accepts (anchors and lore bodies stay small). */
+export const MAX_SELECTION_QUOTE = 5_000;
+
+/** The editable fields of "Create lore from selection". */
+export interface SelectionLoreDraft { type: LoreType; customType?: string; title: string; aliases?: string[]; body?: string }
+
+export interface CreateLoreFromSelection {
+  /** Idempotency key: one per opened dialog. Sending the same key again returns the first result and creates nothing. */
+  requestId: string;
+  projectId: string;
+  draft: SelectionLoreDraft;
+  source: SelectionSource;
+}
+
+export interface AppendLoreFromSelection {
+  requestId: string;
+  loreId: string;
+  /** Revision of the lore entry the author saw; a different current revision is a CONFLICT and nothing is appended. */
+  expectedRevision: number;
+  /** The text to append, exactly as the author confirmed it (see `appendToLoreBody`). */
+  text: string;
+  source: SelectionSource;
+}
+
+/** The record that ties a lore entry to the exact quote it was made from or extended with. Stored once per confirmed action. */
+export interface LoreEvidence {
+  id: string;
+  loreId: string;
+  action: 'create' | 'append';
+  /** The text added to the body (append) or the body the entry was created with (create). */
+  text: string;
+  anchor: MentionAnchor;
+  /** Lore revision after the action. */
+  loreRevision: number;
+  createdAt: string;
+}
+
+export interface SelectionLoreResult {
+  /** False when the request id had already been used: this is the earlier result and nothing new was written. */
+  created: boolean;
+  entry: LoreEntry;
+  evidence: LoreEvidence;
+}
+
+/** Evidence as shown on a lore entry: the stored anchor plus where the quote is NOW (resolveAnchor against the current document). */
+export interface LoreEvidenceView extends LoreEvidence {
+  documentTitle: string;
+  documentDeleted: boolean;
+  /** `ok` and `moved` open the passage; `stale` (changed or ambiguous) and `missing` are shown with the stored quote only. */
+  state: AnchorStatus;
+  staleReason?: 'ambiguous' | 'changed';
+  /** Where the quote is now (ok and moved). */
+  location?: { blockId: string; start: number; end: number };
+}
+
+/**
+ * What "Append to lore" writes: the old body, a blank line, then the confirmed text (just the text when the body is empty). The dialog's
+ * preview and the command both call this, so the preview is exactly what is stored. Returns null when `text` is blank.
+ */
+export function appendToLoreBody(body: string, text: string): string | null {
+  const add = text.replace(/\r\n?/g, '\n').trim();
+  if (add === '') return null;
+  const base = body.replace(/\s+$/, '');
+  return base === '' ? add : `${base}\n\n${add}`;
+}
 
 // Durable drafts of lore entries, notes and scene notes (recovery-file journal; see docs/DATA_CONTRACTS.md).
 

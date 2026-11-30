@@ -147,6 +147,8 @@ export interface ExportNotice {
 
 export interface ExportReport {
   format: ExportFormat;
+  /** Acts written as a heading level above the chapters (0 for a project without acts, which is exported exactly as before). */
+  acts: number;
   chapters: number;
   scenes: number;
   words: number;
@@ -199,11 +201,22 @@ export interface CreatedFromDocx {
 /** What the exporters read: the saved revisions of a project's chapters and scenes in manuscript order. */
 export interface ExportScene { id: string; title: string; doc: import('./records').EditorDoc }
 export interface ExportChapter { id: string; title: string; doc: import('./records').EditorDoc; scenes: ExportScene[] }
+export interface ExportAct { id: string; title: string; chapters: ExportChapter[] }
+export type ExportTopItem = { type: 'chapter'; chapter: ExportChapter } | { type: 'act'; act: ExportAct };
 export interface ExportManuscript {
   projectId: string;
   title: string;
   author: string;
+  /** Chapters that are in no act, in order. */
   chapters: ExportChapter[];
+  /** Acts that hold at least one chapter, in act order. Absent or empty for a project without acts. */
+  acts?: ExportAct[];
+  /**
+   * The top level in manuscript order: acts that hold chapters and chapters in no act, interleaved as the one ordering function made them (NF-08\n   * amendment). Absent (older callers, tests): the chapters in no act first, then the acts.
+   */
+  top?: ExportTopItem[];
+  /** Acts left out because they hold no chapters (reported, never silently dropped). */
+  emptyActs?: number;
   /** ISO time of the newest saved revision included. */
   modifiedAt: string;
 }

@@ -46,7 +46,7 @@ async function createFrom(store: Store, entry: LibraryEntry, managed: string, cl
 describe('migration 5 (conversion reports)', () => {
   it('upgrades a version 4 database in place and keeps the library', async () => {
     const { dir, store, entry } = await setup();
-    store.db.exec('DROP TABLE conversion_reports; PRAGMA user_version = 4');
+    store.db.exec('DROP TABLE index_chunks; DROP TABLE index_units; DROP TABLE embedding_settings; DROP TABLE source_grants; DROP TABLE assistant_profiles; DROP TABLE connections; DROP TABLE conversion_reports; PRAGMA user_version = 4');
     store.close();
     const upgraded = open(dir);
     expect(upgraded.schemaVersion).toBe(MIGRATIONS.at(-1)!.version);
@@ -69,6 +69,10 @@ describe('Create editable project from DOCX (L11)', () => {
     const outline = store.documents.outline(made.projectId);
     expect(outline.map((d) => d.title)).toEqual(['Beginning', 'Chapter One: The Long Night', 'Chapter Two: Morning']);
     expect(store.documents.get(outline[1]!.id).derivedText).toContain('The telescope was already warm');
+    // Persisted counts (NF-01 task 16) follow the create-editable-project path (save + inserts) in the same transaction: fresh, equal to the stored word counts.
+    const counted = store.counts.wordCounts(made.projectId);
+    expect(counted.state).toBe('fresh');
+    expect(counted.counts.items.map((i) => i.ownWords)).toEqual(outline.map((d) => d.wordCount));
     // The Library now has the imported item AND a separate authored one.
     const items = store.library.list();
     expect(items.map((i) => i.kind).sort()).toEqual(['authored', 'imported']);
@@ -123,7 +127,7 @@ describe('Export written work (L12, W07)', () => {
     const { store, entry, managed } = await setup();
     const made = await createFrom(store, entry, managed);
     const folder = tempDir();
-    const svc = new ExportService({ load: (id) => loadExportManuscript(store.projects, store.documents, id) });
+    const svc = new ExportService({ load: (id) => loadExportManuscript(store.projects, store.documents, id, store.acts) });
     const settle = async (id: string) => { for (let i = 0; i < 400; i++) { const j = svc.get(id); if (j.state !== 'running') return j; await new Promise((r) => setTimeout(r, 5)); } throw new Error('timeout'); };
 
     const docxPath = join(folder, 'out.docx');
@@ -157,7 +161,7 @@ describe('Export written work (L12, W07)', () => {
       id: second.id, expectedRevision: cur.revision, title: 'Renamed chapter',
       editorJson: { type: 'doc', content: [{ type: 'paragraph', attrs: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }, content: [{ type: 'text', text: 'Newest saved words.' }] }] }
     });
-    const m = loadExportManuscript(store.projects, store.documents, made.projectId);
+    const m = loadExportManuscript(store.projects, store.documents, made.projectId, store.acts);
     expect(m.chapters.map((c) => c.title)).toEqual(['Beginning', 'Renamed chapter', 'Chapter Two: Morning']);
     expect(JSON.stringify(m.chapters[1]!.doc)).toContain('Newest saved words.');
     expect(JSON.stringify(m.chapters[1]!.doc)).not.toContain('telescope');

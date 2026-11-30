@@ -1,0 +1,8 @@
+{
+  "name": "storysutra-interactive-windmill-study",
+  "version": "0.1.0",
+  "private": true,
+  "main": "desktop.cjs",
+  "description": "Offline Windows Electron study for an independently animated windmill",
+  "dependencies": { "three": "0.187.0" }
+}

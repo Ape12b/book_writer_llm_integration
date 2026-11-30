@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
 import { GROVE_TABS, WRITING_TABS, formatRoute, type GroveTab, type Route, type WritingTab } from '@nocturne/domain';
+import { GroveView } from '../grove/GroveView';
 import { LibraryView } from '../library/LibraryView';
 import { ReaderView } from '../library/ReaderView';
 import { BrainstormView } from '../lore/BrainstormView';
+import { StagingView } from '../staging/StagingView';
 import { LoreView } from '../lore/LoreView';
 import { ManuscriptView } from '../manuscript/ManuscriptView';
 import { useApp } from './AppState';
+import { useReaderNonce } from '../knowledge/jump';
+import { TowerWorkspace } from '../tower/TowerWorkspace';
 
-const WRITING_LABELS: Record<WritingTab, string> = { manuscript: 'Manuscript', lore: 'Lore', brainstorm: 'Brainstorming' };
+const WRITING_LABELS: Record<WritingTab, string> = { manuscript: 'Manuscript', lore: 'Lore', brainstorm: 'Brainstorming', import: 'Import' };
 const GROVE_LABELS: Record<GroveTab, string> = { connections: 'Connections', assistants: 'Assistants', knowledge: 'Knowledge', chat: 'Chat' };
 
 function Tabs<T extends string>({ label, tabs, labels, current, hrefFor, go }: {
@@ -43,17 +47,9 @@ function Frame({ title, purpose, tabs, children, selectedTab, fill, panelClass }
   );
 }
 
-function NotBuilt({ what, task }: { what: string; task: string }) {
-  return (
-    <div className="empty" role="status">
-      <h2>{what}</h2>
-      <p>This workspace is not built yet. It is planned in {task}. Navigation, project selection and your saved data already work.</p>
-    </div>
-  );
-}
-
 export function Workspace({ route, go, openPicker }: { route: Route; go(path: string): void; openPicker(): void }) {
   const { projects } = useApp();
+  const readerNonce = useReaderNonce();
 
   switch (route.name) {
     case 'library':
@@ -65,7 +61,7 @@ export function Workspace({ route, go, openPicker }: { route: Route; go(path: st
     case 'reader':
       return (
         <Frame title="Reader" purpose="Read imported books and authored works." fill panelClass="reader-workspace">
-          <ReaderView key={route.itemId} itemId={route.itemId} go={go} />
+          <ReaderView key={`${route.itemId}:${readerNonce}`} itemId={route.itemId} go={go} />
         </Frame>
       );
     case 'writing': {
@@ -81,6 +77,7 @@ export function Workspace({ route, go, openPicker }: { route: Route; go(path: st
               {route.tab === 'manuscript' && <ManuscriptView key={project.id} project={project} go={go} />}
               {route.tab === 'lore' && <LoreView key={project.id} project={project} go={go} />}
               {route.tab === 'brainstorm' && <BrainstormView key={project.id} project={project} go={go} />}
+              {route.tab === 'import' && <StagingView key={project.id} project={project} go={go} />}
             </>
           ) : (
             <div className="empty"><h2>No project selected</h2><button type="button" onClick={openPicker}>Choose a project</button></div>
@@ -91,12 +88,9 @@ export function Workspace({ route, go, openPicker }: { route: Route; go(path: st
     case 'tower': {
       const project = projects.find((p) => p.id === route.projectId) ?? null;
       return (
-        <Frame title="Astronomy Tower" purpose="Explore story entities and relationships as constellations.">
+        <Frame title="Astronomy Tower" purpose="Count words and lore mentions, and open the passages behind the numbers.">
           {project ? (
-            <>
-              <p>Project: <strong>{project.title}</strong>{project.origin === 'demo' ? ' (sample)' : ''}</p>
-              <NotBuilt what="Constellations" task="Task 10" />
-            </>
+            <TowerWorkspace key={project.id} project={project} go={go} openPicker={openPicker} />
           ) : (
             <div className="empty"><h2>No project selected</h2><button type="button" onClick={openPicker}>Choose a project</button></div>
           )}
@@ -109,8 +103,7 @@ export function Workspace({ route, go, openPicker }: { route: Route; go(path: st
           selectedTab={route.tab}
           tabs={<Tabs label="Grove views" tabs={GROVE_TABS} labels={GROVE_LABELS} current={route.tab}
             hrefFor={(t) => formatRoute({ name: 'grove', tab: t })} go={go} />}>
-          <p role="status">Model connection: <strong>not configured</strong>. AI help is unavailable until a connection exists. Reading and writing are not affected.</p>
-          <NotBuilt what={GROVE_LABELS[route.tab]} task={route.tab === 'knowledge' ? 'Task 12' : route.tab === 'chat' ? 'Task 13' : 'Task 11'} />
+          <GroveView tab={route.tab} go={go} />
         </Frame>
       );
     case 'academy':

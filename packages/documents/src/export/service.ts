@@ -87,11 +87,12 @@ export class ExportService {
     let tempWritten = false;
     try {
       const manuscript = this.opts.load(job.projectId);
-      const total = manuscript.chapters.length + 2;
+      const chapterTotal = manuscript.chapters.length + (manuscript.acts ?? []).reduce((n, a) => n + a.chapters.length, 0);
+      const total = chapterTotal + 2;
       this.set(job, { total, done: 1, stage: 'Building chapters' });
       await tick();
       let built: BuiltExport;
-      const onChapter = (done: number): void => this.set(job, { done: 1 + done, stage: `Building chapter ${done} of ${manuscript.chapters.length}` });
+      const onChapter = (done: number): void => this.set(job, { done: 1 + done, stage: `Building chapter ${done} of ${chapterTotal}` });
       if (job.format === 'docx') built = await writeDocx(manuscript, abort.signal, onChapter);
       else built = await writeEpub(manuscript, abort.signal, onChapter);
       if (abort.signal.aborted) throw new AppError('CANCELLED', 'The export was cancelled');
@@ -105,7 +106,7 @@ export class ExportService {
       renameSync(temp, destPath);
       tempWritten = false;
       const report: ExportReport = {
-        format: job.format, chapters: built.model.counts.chapters, scenes: built.model.counts.scenes, words: built.model.counts.words,
+        format: job.format, acts: built.model.counts.acts, chapters: built.model.counts.chapters, scenes: built.model.counts.scenes, words: built.model.counts.words,
         images: built.model.counts.images, bytes: built.bytes.length, notices: built.model.notices
       };
       this.set(job, { state: 'succeeded', stage: 'Done', done: total, report });

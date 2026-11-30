@@ -7,7 +7,7 @@
  */
 import { parentPort, workerData } from 'node:worker_threads';
 import { AppError } from '@nocturne/domain';
-import { analyzePage, openDocument, pdfError, readMeta, readPdfBytes, searchPage } from './engine';
+import { analyzePage, extractPageText, openDocument, pdfError, readMeta, readPdfBytes, searchPage } from './engine';
 import type { PdfWorkerData, PdfWorkerMessage } from './runner';
 
 function post(m: PdfWorkerMessage): void {
@@ -29,6 +29,22 @@ async function main(d: PdfWorkerData): Promise<void> {
         try {
           const r = await analyzePage(doc, i);
           post({ t: 'page', i, w: r.w, h: r.h, hasText: r.hasText, hits: [], skipped: false });
+        } catch {
+          post({ t: 'page', i, hits: [], skipped: true });
+        }
+      }
+      post({ t: 'done', truncated: false });
+      return;
+    }
+    if (d.job === 'extract') {
+      const meta = await readMeta(doc);
+      post({ t: 'meta', meta, byteSize: bytes.byteLength });
+      for (let i = d.startIndex; i < doc.numPages; i++) {
+        if (Date.now() - started > d.budgetMs) { post({ t: 'done', truncated: true }); return; }
+        post({ t: 'start', i });
+        try {
+          const r = await extractPageText(doc, i);
+          post({ t: 'page', i, hasText: r.hasText, text: r.text, hits: [], skipped: false });
         } catch {
           post({ t: 'page', i, hits: [], skipped: true });
         }

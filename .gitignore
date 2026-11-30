@@ -1,20 +1,95 @@
-# Local reference-inspection dependencies and private runtime data
+# Dependencies, build output, and local runtime data
 .preview-tools/
 node_modules/
 dist/
 build/
 release/
 app-data/
+artifacts/
+.cache/
+.vite/
+coverage/
+playwright-report/
+test-results/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
 .env
 .env.*
 !.env.example
+/.aws/
+/.codex/
 *.log
 __pycache__/
-# Generated handoff/download archives; source stays tracked
+.pytest_cache/
+*.py[cod]
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Blender source scenes and autosave/backup variants, wherever they are stored.
+# Exported runtime assets such as GLB, glTF, PNG, WebP, and audio stay trackable.
+*.[bB][lL][eE][nN][dD]
+*.[bB][lL][eE][nN][dD][0-9]*
+*.[bB][lL][eE][nN][dD]@
+*.[bB][lL][eE][nN][dD].bak
+
+# Generated handoff/download archives; runtime assets and source stay tracked.
+/*.zip
+/*.7z
+/*.rar
 design/*.zip
+
+# Local Blender/asset experiments, imported libraries, source maps, and old studies.
+# Production imports design/layers and design/asset-manifest.json: keep those.
+/design/academy_world/
+/design/world-concepts/
+/cat_model/
+/frog_2d/
+/frog_scene/
+/scarecrow_animation/
+/sketch_reference/
+/prototype/
+/frog_2d.py
+/frog_scene.py
+/fix_grass_cache.py
+/inspect_grass.py
+/inspect_scene.py
+/replace_floor.py
+/academy_heightmap_shrine.png
+/cleaned_heightmap.png
+/mound_reference.png
+
+# Preserve the GUI prototypes' JS/CSS/HTML, vendored modules/licences, and assets/.
+# Only their authoring intermediates, reports, screenshots, and local profiles go here.
+/design/storysutra_hub/render_frames/
+/design/storysutra_hub/verification/
+/design/storysutra_hub/*.py
+/design/storysutra_hub/*_report.json
+/design/storysutra_3d/asset_textures/
+/design/storysutra_3d/verification/
+/design/storysutra_3d/*.py
+/design/storysutra_3d/*.png
+/design/storysutra_3d/*_report.json
+/design/storysutra_3d/source_inspection.json
+/design/storysutra_3d/projection_cameras.json
+runtime-profile/
+verification-profile*/
+electron-test-profile/
+
+# Generated local QA reports; retain the test scripts, fixtures, and documentation.
+/docs/live-*.json
+/docs/qa-*.json
+
 # Downloaded/reference inspection frames are not production art
 design/mockups/style-reference.png
 design/mockups/explosion-reference.png

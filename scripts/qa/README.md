@@ -1,0 +1,9 @@
+# Task 14 QA tools (not part of the app)
+
+Scripts used for the Task 14 integrated QA pass (see `docs/VALIDATION_LOG.md`, "Task 14"). They launch the **real, built, production-mode** Electron app (`npm run build` first; no smoke flags) with `NOCTURNE_DATA_DIR` set to a throw-away folder under `%TEMP%`, and drive its renderer through the Chromium DevTools protocol (`--remote-debugging-port`, local only) with trusted input events and real screenshots (saved to `apps/desktop/out/qa-shots/`, git-ignored).
+
+- `lib.mjs`: launcher and CDP driver. `win32.ps1`: window size, maximize, close (WM_CLOSE), screenshots, a Windows-level Escape posted to the app's own render window. `dialog.ps1`: fills or cancels a REAL Windows Open/Save dialog owned by the app (UI Automation to find it, WM_SETTEXT / WM_CHAR to its own File name box, BM_CLICK on its buttons; it never sends keystrokes to the foreground window, and it cancels instead of saving if the box does not hold the requested path). `nethook.cjs`: optional `--require` hook that logs main-process socket/DNS attempts. `tree.ps1`: lists a dialog's controls.
+- `make_docs.py`: builds the original QA documents (DOCX with python-docx, EPUB 3 by hand, PDF with headless Microsoft Edge). `check_exports.py`: opens the app's DOCX/EPUB exports with python-docx, zipfile and xml.etree. EPUB files were also checked with W3C EPUBCheck 5.4.0 (downloaded from the official GitHub release, SHA-256 checked, kept in `%TEMP%`).
+- `s01`...`s19`: the sessions referred to in the log. `dbg.mjs`: step runner for exploratory driving.
+
+Python tools came from a venv in `%TEMP%\nqa-tools` (`pip install python-docx pypdf`); nothing was installed globally. Requires Windows, Node 24, Java 17 (EPUBCheck only) and, for the live sessions, a model server the user runs (LM Studio at `127.0.0.1:1234` with the models already loaded).

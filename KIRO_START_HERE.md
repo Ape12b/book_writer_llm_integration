@@ -44,3 +44,7 @@ The architecture is Windows-first desktop shell + TypeScript web UI + local stor
 Animation math and source checks have been performed. The full scene has not had automated visual playback verification because local-file browser automation was blocked. Verify visually in Windows before acceptance. Generated layers may need edge/alignment cleanup. Windows installers, real editors/readers, database persistence and live AI/RAG remain to be implemented.
 
 
+## Refinement PM board — 2026-11-24
+
+Read `docs/pm/README.md`, `docs/pm/board-data.js` and `.kiro/specs/nocturne-refinement/requirements.md` for the current refinement backlog. Open `docs/pm/board.html` for the Kanban view. Tower analytics comes before separately deferred relationship graphs; do not start original Tasks 10 or 13b from older instructions. Implement one selected card at a time and record validation before marking it Done.
+

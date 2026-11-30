@@ -2,12 +2,17 @@ import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { isCommandName, type ExportFormat } from '@nocturne/domain';
-import { DocxService, EpubSearchRunner, EpubService, ExportService, ImportService, PdfAssets, PdfRunner } from '@nocturne/documents';
+import { ChatService, ConnectionTester, KnowledgeService } from '@nocturne/ai';
+import { DocxService, EpubSearchRunner, EpubService, ExportService, ImportService, PdfAssets, PdfRunner, StagingService } from '@nocturne/documents';
 import { loadExportManuscript, openStore, probeSqlite, type Store } from '@nocturne/storage';
 import { createCommands, dispatch } from './commands';
+import { safeStorageCipher } from './credentials';
+import { GroveRuntime } from './grove';
+import { createExternalLinkGate } from './external-links';
 import { installCloseGuard, type CloseGuard } from './close-guard';
 import { runUiSmoke } from './smoke-ui';
 import { resolveSmokeMode } from './smoke-guard';
+import { packagedUserDataDir, rendererDevUrl } from './runtime-paths';
 import { installDiagnostics, type Diagnostics } from './smoke-diag';
 
 // Smoke mode needs the explicit entry flag from scripts/smoke.mjs and a temp data directory; see smoke-guard.ts.
@@ -23,7 +28,12 @@ try {
 const isSmoke = smokeDataDir !== null;
 let diag: Diagnostics | null = null;
 if (isSmoke) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
-const devUrl = process.env.ELECTRON_RENDERER_URL;
+// A packaged build never talks to a dev server: an inherited ELECTRON_RENDERER_URL must not widen the trusted origins
+// (isTrusted below) or replace the bundled UI. Only unpackaged runs (npm run dev) honor it.
+const devUrl = rendererDevUrl(app.isPackaged, process.env);
+// Installed builds keep their data under %APPDATA%\Nocturne, separate from the unpackaged development profile
+// (%APPDATA%\@nocturne\desktop). NOCTURNE_DATA_DIR still overrides only the database/files folder (see dataDirectory()).
+if (app.isPackaged) app.setPath('userData', packagedUserDataDir(app.getPath('appData')));
 
 function appInfo() {
   return {
@@ -38,6 +48,10 @@ function appInfo() {
 let commands: ReturnType<typeof createCommands>;
 let store: Store;
 let imports: ImportService;
+let staging: StagingService;
+let grove: GroveRuntime;
+let knowledge: KnowledgeService;
+let chat: ChatService;
 let mainWindow: BrowserWindow | null = null;
 /** Where import file paths come from. Production shows the native picker; the smoke test swaps in fixed paths (it cannot click an OS dialog). */
 const importPicker = {
@@ -49,6 +63,19 @@ const importPicker = {
     };
     const r = mainWindow && !mainWindow.isDestroyed() ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
     return r.canceled ? [] : r.filePaths;
+  }
+};
+/** Where the import-staging folder or file comes from. Production shows the native picker; the smoke test swaps in fixed paths. */
+const stagingPicker = {
+  pick: async (mode: 'folder' | 'file'): Promise<string | null> => {
+    const options = mode === 'folder'
+      ? { title: 'Choose a folder to import', properties: ['openDirectory'] as 'openDirectory'[] }
+      : {
+          title: 'Choose a document to import', properties: ['openFile'] as 'openFile'[],
+          filters: [{ name: 'Word, Markdown and text (DOCX, MD, TXT)', extensions: ['docx', 'md', 'markdown', 'txt'] }, { name: 'All files', extensions: ['*'] }]
+        };
+    const r = mainWindow && !mainWindow.isDestroyed() ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options);
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
   }
 };
 /** Where the export destination comes from. Production shows the native Save dialog; the smoke test swaps in a fixed path. */
@@ -65,6 +92,7 @@ const exportPicker = {
     return r.canceled || !r.filePath ? null : r.filePath;
   }
 };
+const externalLinks = createExternalLinkGate((url) => shell.openExternal(url));
 const isTrusted = (url: string): boolean => (devUrl ? url.startsWith(devUrl) : url.startsWith('file://'));
 
 function registerIpc(): void {
@@ -89,7 +117,8 @@ function hardenSession(): void {
       if (!allowed) e.preventDefault();
     });
     contents.setWindowOpenHandler(({ url }) => {
-      if (/^https:\/\//.test(url)) void shell.openExternal(url);
+      // Only the registered documentation pages (field help) open in the browser; see external-links.ts.
+      externalLinks.handle(url);
       return { action: 'deny' };
     });
   });
@@ -114,6 +143,8 @@ async function createWindow(): Promise<BrowserWindow> {
       nodeIntegration: false,
       sandbox: true,
       webSecurity: true,
+      // Installed builds do not expose the developer tools (F12 / Ctrl+Shift+I / View menu).
+      devTools: !app.isPackaged,
       // Smoke runs must not be throttled as if the window were hidden.
       backgroundThrottling: !isSmoke
     }
@@ -131,10 +162,10 @@ async function createWindow(): Promise<BrowserWindow> {
 /** Exercises the real renderer -> preload -> IPC -> storage path. Phase 'write' then 'read' in a second process proves restart durability. */
 async function runSmoke(win: BrowserWindow): Promise<void> {
   const requested = process.env.NOCTURNE_SMOKE_PHASE ?? 'write';
-  if (['a', 'b', 'c', 'noart', 'm1', 'm2', 'm3', 'm4', 'l1', 'l2', 'l3', 'l4', 'i1', 'i2', 'r1', 'r2', 'c1', 'c2', 'c3', 'p1', 'p2', 'd1', 'd2'].includes(requested)) {
-    const checks = await runUiSmoke(win, requested, { store, closeGuard: closeGuard!, isolatedDataDir: smokeDataDir!, imports, importPicker, exportPicker, pdfRunner: pdfRunner! });
+  if (['a', 'b', 'c', 'noart', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'l1', 'l2', 'l3', 'l4', 'i1', 'i2', 'r1', 'r2', 'c1', 'c2', 'c3', 'p1', 'p2', 'd1', 'd2', 'g1', 'g2', 'g3', 's1', 's2', 'n1', 'n2', 'k1', 'k2', 't1', 't2'].includes(requested)) {
+    const checks = await runUiSmoke(win, requested, { store, closeGuard: closeGuard!, isolatedDataDir: smokeDataDir!, imports, importPicker, stagingPicker, staging, exportPicker, pdfRunner: pdfRunner!, commands, grove, chat, knowledge, externalLinks });
     if (checks.some((c) => !c.ok)) await diag?.capture('failed checks: ' + checks.filter((c) => !c.ok).map((c) => c.name).join('; '));
-    console.log('NOCTURNE_SMOKE_RESULT ' + JSON.stringify({ phase: requested, checks }));
+    console.log('NOCTURNE_SMOKE_RESULT ' + JSON.stringify({ phase: requested, packaged: app.isPackaged, checks }));
     return;
   }
   const phase = requested === 'read' ? 'read' : 'write';
@@ -153,7 +184,7 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
     out.settings = await n.invoke('settings:getAll');
     return out;
   })()`;
-  const result: Record<string, unknown> = { phase, sqlite: probeSqlite(), dataDir: store.dataDir };
+  const result: Record<string, unknown> = { phase, packaged: app.isPackaged, sqlite: probeSqlite(), dataDir: store.dataDir };
   result.renderer = await win.webContents.executeJavaScript(script);
   console.log('NOCTURNE_SMOKE_RESULT ' + JSON.stringify(result));
 }
@@ -164,13 +195,20 @@ function dataDirectory(): string {
 
 app.whenReady().then(async () => {
   try {
-    store = openStore(dataDirectory());
+    store = openStore(dataDirectory(), { cipher: safeStorageCipher });
   } catch (err) {
     console.error('Could not open data directory', err);
     app.exit(1);
     return;
   }
   imports = new ImportService(store);
+  staging = new StagingService(store);
+  // Plans live in memory only: one left by an earlier session is dropped, and a half-finished apply loses its unowned originals.
+  const stagingRecovered = staging.recover();
+  if (stagingRecovered.discarded + stagingRecovered.interrupted > 0) console.warn('[nocturne] unfinished import preview(s) discarded');
+  if (stagingRecovered.filesPending > 0) console.warn(`[nocturne] ${stagingRecovered.filesPending} leftover import file(s) could not be removed yet; retrying at the next import or start`);
+  // Connection tests are the only network requests the app makes, and only when the user presses Test connection.
+  grove = new GroveRuntime(store, new ConnectionTester());
   const recovered = imports.recoverInterrupted();
   if (recovered.jobs > 0) console.warn(`[nocturne]  interrupted import(s) cleaned up`);
   // The worker file is built next to this one (electron.vite.config.ts); the search never runs on this thread.
@@ -178,7 +216,25 @@ app.whenReady().then(async () => {
   // PDF.js support files come from the installed pdfjs-dist package; the PDF worker thread is built next to this file.
   const pdfAssets = new PdfAssets(dirname(createRequire(__filename).resolve('pdfjs-dist/package.json')));
   pdfRunner = new PdfRunner(join(__dirname, 'pdf-worker.js'), pdfAssets.dirs());
-  commands = createCommands({ store, appInfo, imports, epub: new EpubService(), docx: new DocxService(), exports: new ExportService({ load: (id) => loadExportManuscript(store.projects, store.documents, id) }), pickExportPath: (f, n) => exportPicker.pick(f, n), pdf: { runner: pdfRunner, assets: pdfAssets }, epubSearch: { search: (a, r, q) => epubSearch!.search(a, r, q), cancel: () => epubSearch?.cancel() }, pickImportFiles: () => importPicker.pick() });
+  const epubService = new EpubService();
+  const docxService = new DocxService();
+  // Indexing reads sources and sends text to the embedding service ONLY when one is configured, the assistant is approved for the
+  // source and the user confirmed that destination; every send re-checks (see packages/ai/src/knowledge/service.ts).
+  knowledge = new KnowledgeService({ store, epub: epubService, docx: docxService, pdf: pdfRunner, tester: grove.tester });
+  grove.knowledge = knowledge;
+  const interrupted = knowledge.recover();
+  if (interrupted > 0) console.warn('[nocturne] interrupted indexing job(s) marked failed (resumable)');
+  // Contextual assistance: every request re-checks approvals before retrieval and again before it is sent (see packages/ai/src/chat/service.ts).
+  chat = new ChatService({ store, knowledge });
+  const unfinished = chat.recover();
+  if (unfinished > 0) console.warn('[nocturne] interrupted assistant answer(s) kept as incomplete');
+  // Persisted word counts (derived data): documents without a fresh count (first start after the upgrade, or a counting-rules change) are recounted in the
+  // background, a batch at a time. Until then those documents read as stale; reading and writing are not affected.
+  void store.counts.catchUp().catch((err: unknown) => console.warn('[nocturne] background word count rebuild failed', String(err)));
+  // Persisted lore mention index (derived data): the same catch-up for documents without a fresh index (first start after the upgrade, a mention
+  // contract version change, or lore edited while the app was closed).
+  void store.mentions.catchUp().catch((err: unknown) => console.warn('[nocturne] background mention index rebuild failed', String(err)));
+  commands = createCommands({ store, appInfo, imports, grove, knowledge, chat, epub: epubService, docx: docxService, exports: new ExportService({ load: (id) => loadExportManuscript(store.projects, store.documents, id, store.acts) }), pickExportPath: (f, n) => exportPicker.pick(f, n), pdf: { runner: pdfRunner, assets: pdfAssets }, epubSearch: { search: (a, r, q) => epubSearch!.search(a, r, q), cancel: () => epubSearch?.cancel() }, pickImportFiles: () => importPicker.pick(), staging, pickStagingPath: (m) => stagingPicker.pick(m) });
   hardenSession();
   registerIpc();
   const win = await createWindow();
@@ -196,6 +252,8 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  staging?.discardAll();
+  knowledge?.dispose();
   epubSearch?.dispose();
   pdfRunner?.dispose();
   try {

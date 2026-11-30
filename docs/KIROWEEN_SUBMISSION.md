@@ -28,3 +28,27 @@ The [event overview](https://kiroween.devpost.com/) describes Costume Contest as
 - [ ] Prepare original sample text and a tested grounded question. A canned response must not stand in for real RAG. Provide a clear local/online setup path and document judge access without exposing personal API keys.
 - [ ] Prepare English submission description, actual feature limitations and working demo. Owner handles legal declarations, final submissions and any public posts.
 - [ ] Keep a final checklist with real repo URL, release URL, demo URL, version/commit and outstanding issues. Never mark these complete using placeholders.
+
+## Build-prep status (factual, 2026-11-24; Task 15 first slice)
+
+Nothing below is a publication, submission or legal declaration. Every checkbox above stays unchecked. Details and evidence: `docs/VALIDATION_LOG.md` ("Task 15: Windows build preparation"), `docs/ALPHA_EVALUATION.md`.
+
+Done locally (not published):
+- An unsigned Windows alpha (0.1.0-alpha.1) can be built with `npm run package`: per-user installer, portable zip and SHA-256 sums in the git-ignored `release/`. The packaged executable passed the full smoke suite and a live run against LM Studio in a temp profile.
+- Dependency license inventory generated from the real production dependency tree (`THIRD_PARTY_NOTICES.md`, `THIRD_PARTY_LICENSES.txt` inside the package).
+- `.gitignore` covers `release/`, `out/`, `.preview-tools/`, databases and env files (checked with `git check-ignore`); `.kiro` is not ignored and 8 files are tracked.
+
+| Item | Status | Needs |
+| --- | --- | --- |
+| Eligibility, start date, category | Not done | Owner |
+| Public GitHub repository, signed-out visibility check | Not done; no repository was created or pushed | Owner |
+| LICENSE copyright holder, third-party compatibility | Not done | Owner |
+| Tracked `.kiro` committed | 8 files tracked; current edits uncommitted | Owner (commit) |
+| README install/build/test steps | Written; real release-download links do not exist | Owner (after publishing) |
+| Installer tested on a clean profile | **Not done.** Installer built; its install/uninstall was not run. The same files were tested as a portable folder in an isolated profile, not on a clean machine | Owner or a later session with permission to install |
+| Repository audit for keys, personal files, raw references | Scan done (no key patterns, no databases tracked); many source folders are still untracked and some experiments/art are tracked (see the log); asset provenance not resolved | Owner decisions |
+| `docs/KIRO_USAGE.md` with dated real work | Not done in this slice | Owner/Kiro record |
+| Original sample text and tested grounded question | A grounded question on a repository fixture was verified live; no judge-facing sample set prepared | Owner |
+| Judge access to a test build for the required period | Not done | Owner |
+| English description, demo video (public YouTube, under 3 minutes), final submission, legal declarations | Not done | Owner |
+| Final checklist with real repository, release and demo URLs | Not done; no URLs exist | Owner |

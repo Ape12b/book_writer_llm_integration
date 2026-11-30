@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import {
-  AppError, EXPORT_FORMATS, LIBRARY_SORTS, MAX_BODY, REMOVAL_MODES, assertSetting, countWords, extractText, isEditorDoc, isLinkEndpointType, isLoreType, isRecordDraftKind, isUuid, toSafeError,
-  type ExportFormat, type RecordDraftKind, type AppInfo, type CommandName, type LibrarySort, type RemovalMode, type DocumentKind, type EditorDoc, type LinkEndpointType, type LoreDraft, type LoreType, type NoteDraft,
-  type EpubFindResult, type RecoveryDraftInfo, type Result, type SaveReceipt
+  AppError, EXPORT_FORMATS, parseEvidenceRequest, parseChatPlace, LIBRARY_SORTS, MAX_BODY, REMOVAL_MODES, assertSetting, countWords, extractText, isEditorDoc, isLinkEndpointType, isLoreType, isRecordDraftKind, isUuid, normalizeSourceRef, toSafeError,
+  MAX_SELECTION_QUOTE, type ReplaceMode, type SelectionSource, type DiscoverRequest, type ExportFormat, type RecordDraftKind, type AppInfo, type CommandName, type LibrarySort, type RemovalMode, type DocumentKind, type EditorDoc, type LinkEndpointType, type LoreDraft, type LoreType, type NoteDraft,
+  type AssistantView, type EpubFindResult, type RecoveryDraftInfo, type Result, type SaveReceipt
 } from '@nocturne/domain';
-import { docxToManuscript, readPdfBytes, type DocxService, type EpubService, type EpubSourceRef, type ExportService, type ImportService, type PdfAssets, type PdfRunner } from '@nocturne/documents';
+import { docxToManuscript, readPdfBytes, type StagingService, type DocxService, type EpubService, type EpubSourceRef, type ExportService, type ImportService, type PdfAssets, type PdfRunner } from '@nocturne/documents';
+import type { ChatService, KnowledgeService } from '@nocturne/ai';
 import { createDemoProject, type Store } from '@nocturne/storage';
+import type { GroveRuntime } from './grove';
 
 type Payload = Record<string, unknown>;
 
@@ -69,6 +71,10 @@ function draftKind(p: Payload): RecordDraftKind {
   if (!isRecordDraftKind(p.kind)) throw new AppError('VALIDATION', 'Invalid kind');
   return p.kind;
 }
+function selectionSource(raw: unknown): SelectionSource {
+  const s = obj(raw);
+  return { documentId: uuid(s, 'documentId'), expectedRevision: int(s, 'expectedRevision', 1), blockId: optString(s, 'blockId', 100) ?? '', start: int(s, 'start', 0), end: int(s, 'end', 1), quote: optString(s, 'quote', MAX_SELECTION_QUOTE) ?? '' };
+}
 function endpointType(p: Payload, key: string): LinkEndpointType {
   const v = p[key];
   if (!isLinkEndpointType(v)) throw new AppError('VALIDATION', `Invalid ${key}`);
@@ -92,7 +98,17 @@ export interface CommandContext {
   pickExportPath: (format: ExportFormat, suggestedName: string) => Promise<string | null>;
   /** Shows the native file picker (main process) and returns the absolute paths the user chose. */
   pickImportFiles: () => Promise<string[]>;
+  /** Import staging: holds plans and applies them. */
+  staging: StagingService;
+  /** Shows the native folder or file picker for import staging (main process) and returns the absolute path chosen, or null. The renderer never supplies a path. */
+  pickStagingPath: (mode: 'folder' | 'file') => Promise<string | null>;
   appInfo: () => Omit<AppInfo, 'schemaVersion'>;
+  /** Connections, real connection tests and assistant profiles (Grove). */
+  grove: GroveRuntime;
+  /** Embedding settings, source indexing, retrieval and citations. */
+  knowledge: KnowledgeService;
+  /** Contextual assistance: requests, answers, citations and reviewed edit proposals. */
+  chat: ChatService;
 }
 
 /** Validated command handlers. All payloads come from an untrusted renderer. */
@@ -170,6 +186,24 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
         status: patch.status as never
       });
     },
+    'analytics:wordCounts': (raw) => store.counts.wordCounts(uuid(obj(raw), 'projectId')),
+    'analytics:rebuildCounts': (raw) => { const projectId = uuid(obj(raw), 'projectId'); return { projectId, status: store.counts.startRebuild(projectId, 'all') }; },
+    'analytics:cancelRebuild': (raw) => ({ cancelled: store.counts.cancelRebuild(uuid(obj(raw), 'projectId')) }),
+    'analytics:loreMentions': (raw) => store.mentions.loreMentions(uuid(obj(raw), 'projectId')),
+    'analytics:loreMentionList': (raw) => {
+      const p = obj(raw);
+      const kind = p.kind;
+      if (kind !== undefined && kind !== 'all' && kind !== 'explicit' && kind !== 'derived') throw new AppError('VALIDATION', 'Invalid kind');
+      const loreId = p.loreId;
+      if (typeof loreId !== 'string' || !/^[A-Za-z0-9_.-]{1,100}$/.test(loreId)) throw new AppError('VALIDATION', 'Invalid loreId');
+      return store.mentions.loreMentionList({
+        projectId: uuid(p, 'projectId'), loreId, kind,
+        offset: p.offset === undefined ? undefined : int(p, 'offset', 0), limit: p.limit === undefined ? undefined : int(p, 'limit', 1)
+      });
+    },
+    'analytics:mentionEvidence': (raw) => store.mentionEvidence.resolve(parseEvidenceRequest(raw)),
+    'analytics:rebuildMentions': (raw) => { const projectId = uuid(obj(raw), 'projectId'); return { projectId, status: store.mentions.startRebuild(projectId, 'all') }; },
+    'analytics:cancelMentionRebuild': (raw) => ({ cancelled: store.mentions.cancelRebuild(uuid(obj(raw), 'projectId')) }),
     'document:outline': (raw) => store.documents.outline(uuid(obj(raw), 'projectId')),
     'document:get': (raw) => store.documents.get(uuid(obj(raw), 'id')),
     'document:create': (raw) => {
@@ -179,7 +213,7 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
       const title = optString(p, 'title', 300)?.trim();
       if (!title) throw new AppError('VALIDATION', 'Title is required');
       const d = store.documents.create({
-        projectId: uuid(p, 'projectId'), kind: kind as DocumentKind, parentId: nullableUuid(p, 'parentId'), title,
+        projectId: uuid(p, 'projectId'), kind: kind as DocumentKind, parentId: nullableUuid(p, 'parentId'), actId: nullableUuid(p, 'actId'), title,
         editorJson: { type: 'doc', content: [{ type: 'paragraph', attrs: { id: randomUUID() } }] }
       });
       return store.documents.outlineItem(d.id);
@@ -199,8 +233,16 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     },
     'document:move': (raw) => {
       const p = obj(raw);
-      return store.documents.move(uuid(p, 'id'), nullableUuid(p, 'parentId'), int(p, 'index', 0));
+      // ctId left out keeps the chapter's act; null takes it out of its act; an id puts it into that act.
+      return store.documents.move(uuid(p, 'id'), nullableUuid(p, 'parentId'), p.index === undefined ? undefined : int(p, 'index', 0), p.actId === undefined ? undefined : nullableUuid(p, 'actId'));
     },
+    'act:list': (raw) => store.acts.list(uuid(obj(raw), 'projectId')),
+    'act:listDeleted': (raw) => store.acts.listDeleted(uuid(obj(raw), 'projectId')),
+    'act:create': (raw) => { const p = obj(raw); return store.acts.create(uuid(p, 'projectId'), p.title as string); },
+    'act:rename': (raw) => { const p = obj(raw); return store.acts.rename(uuid(p, 'id'), int(p, 'expectedRevision', 1), p.title as string); },
+    'act:delete': (raw) => { const p = obj(raw); return store.acts.delete(uuid(p, 'id'), int(p, 'expectedRevision', 1)); },
+    'act:restore': (raw) => { const p = obj(raw); return store.acts.restore(uuid(p, 'id'), int(p, 'expectedRevision', 1)); },
+    'act:reorder': (raw) => { const p = obj(raw); return store.acts.reorder(uuid(p, 'id'), int(p, 'expectedRevision', 1), int(p, 'index', 0)); },
     'document:delete': (raw) => ({ deletedIds: store.documents.softDelete(uuid(obj(raw), 'id')) }),
     'document:restore': (raw) => ({ restoredIds: store.documents.restore(uuid(obj(raw), 'id')) }),
     'document:listDeleted': (raw) => store.documents.listDeleted(uuid(obj(raw), 'projectId')),
@@ -323,6 +365,37 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     },
     'lore:delete': (raw) => { store.lore.softDelete(uuid(obj(raw), 'id')); return null; },
     'lore:restore': (raw) => store.lore.restore(uuid(obj(raw), 'id')),
+    // NF-09 selection actions and replace-all. Fields are picked one by one; the repositories re-validate and re-check everything against the stored data.
+    'lore:createFromSelection': (raw) => {
+      const p = obj(raw);
+      const d = obj(p.draft);
+      return store.evidence.create({
+        requestId: uuid(p, 'requestId'), projectId: uuid(p, 'projectId'), source: selectionSource(p.source),
+        draft: { type: d.type as LoreType, customType: optString(d, 'customType', 60), title: optString(d, 'title', 300) ?? '', aliases: optStringList(d, 'aliases'), body: optString(d, 'body', MAX_BODY) }
+      });
+    },
+    'lore:appendFromSelection': (raw) => {
+      const p = obj(raw);
+      return store.evidence.append({
+        requestId: uuid(p, 'requestId'), loreId: uuid(p, 'loreId'), expectedRevision: int(p, 'expectedRevision', 1),
+        text: optString(p, 'text', MAX_BODY) ?? '', source: selectionSource(p.source)
+      });
+    },
+    'lore:evidence': (raw) => store.evidence.list(uuid(obj(raw), 'loreId')),
+    'replace:preview': (raw) => {
+      const p = obj(raw);
+      return store.replace.preview({ projectId: uuid(p, 'projectId'), loreId: uuid(p, 'loreId'), mode: p.mode as ReplaceMode, ...(p.to === undefined ? {} : { to: optString(p, 'to', 1000) }) });
+    },
+    'replace:apply': (raw) => {
+      const p = obj(raw);
+      if (!Array.isArray(p.itemIds) || !Array.isArray(p.documents)) throw new AppError('VALIDATION', 'Invalid request');
+      return store.replace.apply({
+        requestId: uuid(p, 'requestId'), projectId: uuid(p, 'projectId'), loreId: uuid(p, 'loreId'), mode: p.mode as ReplaceMode, to: optString(p, 'to', 1000) ?? '',
+        itemIds: p.itemIds as string[], documents: (p.documents as unknown[]).map((d) => { const o = obj(d); return { documentId: uuid(o, 'documentId'), expectedRevision: int(o, 'expectedRevision', 1) }; })
+      });
+    },
+    'replace:undo': (raw) => store.replace.undo(uuid(obj(raw), 'batchId')),
+    'replace:latest': (raw) => store.replace.latest(uuid(obj(raw), 'projectId')),
     'note:list': (raw) => {
       const p = obj(raw);
       return store.notes.list(uuid(p, 'projectId'), { query: optString(p, 'query', 200), tag: optString(p, 'tag', 80) });
@@ -339,6 +412,10 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     },
     'note:delete': (raw) => { store.notes.softDelete(uuid(obj(raw), 'id')); return null; },
     'note:restore': (raw) => store.notes.restore(uuid(obj(raw), 'id')),
+    // NF-10 capture. Validation (every field, size and id) is in the domain parser and is repeated by the repository; the book and the
+    // assistant answer are read from the catalog, never trusted from the payload. No network access: this only writes the local catalog.
+    'capture:saveIdea': (raw) => store.capture.saveIdea(obj(raw)),
+    'capture:provenance': (raw) => store.capture.provenance(uuid(obj(raw), 'noteId')),
     'note:promote': (raw) => {
       const p = obj(raw);
       const t = obj(p.target);
@@ -433,6 +510,22 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
         report: conv.report, editableNotices: plan.notices, clientRequestId: optString(p, 'clientRequestId', 100)
       });
     },
+    'staging:choose': async (raw) => {
+      const p = obj(raw);
+      if (p.mode !== 'folder' && p.mode !== 'file') throw new AppError('VALIDATION', 'Choose a folder or a file');
+      const projectId = nullableUuid(p, 'projectId');
+      if (projectId !== null) store.projects.get(projectId);
+      const path = await ctx.pickStagingPath(p.mode);
+      if (typeof path !== 'string' || !isAbsolute(path)) return null;
+      return ctx.staging.start(path, projectId);
+    },
+    'staging:poll': (raw) => ctx.staging.poll(uuid(obj(raw), 'id')),
+    'staging:cancel': (raw) => ctx.staging.cancel(uuid(obj(raw), 'id')),
+    'staging:apply': (raw) => {
+      const p = obj(raw);
+      const np = p.newProject === undefined ? undefined : obj(p.newProject);
+      return ctx.staging.apply({ id: uuid(p, 'id'), edits: p.edits as never, ...(np ? { newProject: { title: optString(np, 'title', 300) ?? '' } } : {}) });
+    },
     'project:conversionReport': (raw) => store.conversions.reportFor(uuid(obj(raw), 'projectId')),
     'export:start': async (raw) => {
       const p = obj(raw);
@@ -460,6 +553,129 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     'bookmark:rename': (raw) => { const p = obj(raw); return store.reader.renameBookmark(uuid(p, 'id'), p.label); },
     'bookmark:remove': (raw) => { store.reader.removeBookmark(uuid(obj(raw), 'id')); return null; },
     'bookmark:restore': (raw) => store.reader.restoreBookmark(uuid(obj(raw), 'id')),
+    'grove:credentialStore': () => ctx.grove.credentialStore(),
+    'connection:list': () => ctx.grove.listConnections(),
+    'connection:save': (raw) => {
+      const p = obj(raw);
+      return ctx.grove.saveConnection({
+        id: p.id === undefined ? undefined : uuid(p, 'id'),
+        expectedRevision: p.expectedRevision === undefined ? undefined : int(p, 'expectedRevision', 1),
+        name: p.name, adapterType: p.adapterType, provider: p.provider, endpoint: p.endpoint, modelId: p.modelId,
+        apiKey: p.apiKey, removeCredential: p.removeCredential as boolean | undefined
+      });
+    },
+    'connection:delete': (raw) => ctx.grove.deleteConnection(uuid(obj(raw), 'id')),
+    'connection:test': (raw) => ctx.grove.testConnection(uuid(obj(raw), 'id')),
+    'connection:cancelTest': (raw) => ctx.grove.cancelTest(uuid(obj(raw), 'id')),
+    'connection:discover': (raw) => {
+      const p = obj(raw);
+      const draft = p.draft === undefined ? undefined : obj(p.draft);
+      if (p.connectionId !== undefined && draft !== undefined) throw new AppError('VALIDATION', 'Give either a saved connection or the address to check.');
+      return ctx.grove.discover({
+        requestId: p.requestId === undefined ? undefined : uuid(p, 'requestId'),
+        connectionId: p.connectionId === undefined ? undefined : uuid(p, 'connectionId'),
+        // Field validation (address rules, key over plain http) happens in the runtime; only the shape is checked here.
+        draft: draft === undefined ? undefined : { adapterType: draft.adapterType, endpoint: draft.endpoint, apiKey: optString(draft, 'apiKey', 1024) } as DiscoverRequest['draft'],
+        presetId: optString(p, 'presetId', 40)
+      });
+    },
+    'connection:cancelDiscover': (raw) => ctx.grove.cancelDiscover(uuid(obj(raw), 'requestId')),
+    'connection:testGeneration': (raw) => ctx.grove.testGeneration(uuid(obj(raw), 'id')),
+    'connection:testEmbedding': (raw) => { const p = obj(raw); return ctx.grove.testEmbedding(uuid(p, 'id'), p.modelId as string); },
+    'embedding:get': () => ctx.knowledge.embeddingView(),
+    'embedding:save': async (raw) => {
+      const p = obj(raw);
+      store.knowledge.saveEmbeddingConfig({ connectionId: p.connectionId, modelId: p.modelId }, int(p, 'expectedRevision', 1));
+      ctx.knowledge.reassess(); // a request in flight to the previous embedding model is stopped and its result discarded
+      return ctx.knowledge.embeddingView();
+    },
+    'embedding:confirmDestination': async (raw) => {
+      const p = obj(raw);
+      const t = await ctx.knowledge.target();
+      const profile = store.assistants.confirmEmbeddingDestination(uuid(p, 'profileId'), p.destination, t ? t.destination : null);
+      return ctx.grove.assistant(profile.id);
+    },
+    'knowledge:units': (raw) => ctx.knowledge.units(uuid(obj(raw), 'profileId')),
+    'knowledge:index': async (raw) => {
+      const p = obj(raw);
+      if (p.rebuild !== undefined && typeof p.rebuild !== 'boolean') throw new AppError('VALIDATION', 'Invalid rebuild');
+      return ctx.knowledge.startIndex(uuid(p, 'profileId'), normalizeSourceRef({ kind: p.kind, targetId: p.targetId, part: p.part }), { rebuild: p.rebuild === true });
+    },
+    'knowledge:cancel': (raw) => { const p = obj(raw); ctx.knowledge.cancelIndex(normalizeSourceRef({ kind: p.kind, targetId: p.targetId, part: p.part })); return null; },
+    'knowledge:removeIndex': (raw) => { const p = obj(raw); ctx.knowledge.removeIndex(normalizeSourceRef({ kind: p.kind, targetId: p.targetId, part: p.part })); return null; },
+    'knowledge:retrieve': (raw) => {
+      const p = obj(raw);
+      if (typeof p.query !== 'string') throw new AppError('VALIDATION', 'Type a question first.');
+      if (p.topK !== undefined && (typeof p.topK !== 'number' || !Number.isInteger(p.topK))) throw new AppError('VALIDATION', 'Invalid topK');
+      return ctx.knowledge.retrieve(uuid(p, 'profileId'), p.query, { topK: p.topK as number | undefined });
+    },
+    'knowledge:openCitation': (raw) => ctx.knowledge.openCitation(uuid(obj(raw), 'chunkId')),
+    'chat:status': (raw) => ctx.chat.status(uuid(obj(raw), 'profileId'), ctx.grove.tester),
+    'chat:send': (raw) => ctx.chat.start(raw),
+    'chat:poll': (raw) => ctx.chat.poll(uuid(obj(raw), 'runId')),
+    'chat:cancel': (raw) => ctx.chat.cancel(uuid(obj(raw), 'runId')),
+    'chat:thread': (raw) => { const p = obj(raw); return ctx.chat.thread(uuid(p, 'profileId'), parseChatPlace(p.place)); },
+    'chat:threads': (raw) => { const p = obj(raw); return store.chat.listThreads(p.profileId === undefined ? undefined : uuid(p, 'profileId')); },
+    'chat:sent': (raw) => store.chat.sent(uuid(obj(raw), 'messageId')),
+    'chat:deleteThread': (raw) => { store.chat.deleteThread(uuid(obj(raw), 'threadId')); return null; },
+    'chat:clearAll': (raw) => { const p = obj(raw); return { deleted: store.chat.clearAll(p.profileId === undefined ? undefined : uuid(p, 'profileId')) }; },
+    'proposal:list': (raw) => { const p = obj(raw); return store.proposals.list(uuid(p, 'projectId'), p.documentId === undefined ? undefined : uuid(p, 'documentId')); },
+    'proposal:accept': (raw) => {
+      const p = obj(raw);
+      return store.proposals.accept(uuid(p, 'id'), { expectedDocumentRevision: int(p, 'expectedDocumentRevision', 1), editedText: optString(p, 'editedText', 20_000) });
+    },
+    'proposal:reject': (raw) => store.proposals.reject(uuid(obj(raw), 'id')),
+    'proposal:undo': (raw) => { const p = obj(raw); return store.proposals.undo(uuid(p, 'id'), { expectedDocumentRevision: int(p, 'expectedDocumentRevision', 1) }); },
+    'assistant:list': () => ctx.grove.listAssistants(),
+    'assistant:save': (raw) => {
+      const p = obj(raw);
+      if (p.id === undefined) return ctx.grove.assistant(store.assistants.create(p as never).id);
+      const done = (id: string): AssistantView => { ctx.knowledge.reassess(); return ctx.grove.assistant(id); };
+      const id = uuid(p, 'id');
+      const cur = store.assistants.get(id);
+      // Fields the request leaves out keep their stored value.
+      const merged = {
+        name: p.name ?? cur.name, role: p.role ?? cur.role, instructions: p.instructions ?? cur.instructions,
+        connectionId: p.connectionId === undefined ? cur.connectionId : p.connectionId, modelId: p.modelId ?? cur.modelId,
+        temperature: p.temperature === undefined ? cur.temperature : p.temperature,
+        maxOutputTokens: p.maxOutputTokens === undefined ? cur.maxOutputTokens : p.maxOutputTokens
+      };
+      return done(store.assistants.update(id, int(p, 'expectedRevision', 1), merged as never).id);
+    },
+    'assistant:duplicate': (raw) => ctx.grove.assistant(store.assistants.duplicate(uuid(obj(raw), 'id')).id),
+    'assistant:delete': (raw) => { store.assistants.delete(uuid(obj(raw), 'id')); ctx.knowledge.reassess(); ctx.knowledge.sweep(); return null; },
+    'assistant:addStarters': () => { store.assistants.addStarters(); return ctx.grove.listAssistants(); },
+    'assistant:grant': (raw) => {
+      const p = obj(raw);
+      const g = store.assistants.grant({ profileId: uuid(p, 'profileId'), kind: p.kind, targetId: p.targetId, parts: p.parts, confirmDestination: p.confirmDestination });
+      ctx.knowledge.reassess();
+      return ctx.grove.assistant(g.id);
+    },
+    'assistant:revoke': (raw) => {
+      const gid = uuid(obj(raw), 'grantId');
+      const g = store.assistants.list().flatMap((x) => x.grants).find((x) => x.id === gid);
+      const a = store.assistants.revoke(gid);
+      if (g) store.chat.purgeSourceText(a.id, g.kind, g.targetId); // stored copies of what was sent from this source are removed
+      // Takes effect at once: requests in flight are re-checked and stopped, and indexes nobody is approved for any more are removed.
+      ctx.knowledge.reassess();
+      ctx.knowledge.sweep();
+      return ctx.grove.assistant(a.id);
+    },
+    'assistant:forgetGrant': (raw) => {
+      const gid = uuid(obj(raw), 'grantId');
+      const g = store.assistants.list().flatMap((x) => x.grants).find((x) => x.id === gid);
+      const a = store.assistants.forgetGrant(gid);
+      if (g) store.chat.purgeSourceText(a.id, g.kind, g.targetId);
+      ctx.knowledge.reassess();
+      ctx.knowledge.sweep();
+      return ctx.grove.assistant(a.id);
+    },
+    'assistant:confirmScope': (raw) => {
+      const p = obj(raw);
+      const a = store.assistants.confirmScope(uuid(p, 'profileId'), p.destination);
+      ctx.knowledge.reassess();
+      return ctx.grove.assistant(a.id);
+    },
     'recordRecovery:list': () => store.recordDrafts.list(),
     'recordRecovery:apply': (raw) => { const p = obj(raw); return store.recordDrafts.apply(draftKind(p), uuid(p, 'recordId')); },
     'recordRecovery:applyOverStored': (raw) => { const p = obj(raw); return store.recordDrafts.applyOverStored(draftKind(p), uuid(p, 'recordId')); },

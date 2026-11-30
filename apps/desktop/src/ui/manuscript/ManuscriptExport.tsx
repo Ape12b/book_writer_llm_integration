@@ -69,7 +69,7 @@ export function ManuscriptExport({ project }: { project: Project }) {
           {job?.state === 'failed' && <p role="alert" className="error small">The export failed: {job.error}</p>}
           {job?.state === 'succeeded' && job.report && (
             <div data-testid="export-report">
-              <p className="small">Saved “{job.fileName}” ({size(job.report.bytes)}): {job.report.chapters} chapter{job.report.chapters === 1 ? '' : 's'}, {job.report.scenes} scene{job.report.scenes === 1 ? '' : 's'}, {job.report.words.toLocaleString()} words{job.report.images ? `, ${job.report.images} picture${job.report.images === 1 ? '' : 's'}` : ''}.</p>
+              <p className="small">Saved “{job.fileName}” ({size(job.report.bytes)}): {job.report.acts ? `${job.report.acts} act${job.report.acts === 1 ? '' : 's'}, ` : ''}{job.report.chapters} chapter{job.report.chapters === 1 ? '' : 's'}, {job.report.scenes} scene{job.report.scenes === 1 ? '' : 's'}, {job.report.words.toLocaleString()} words{job.report.images ? `, ${job.report.images} picture${job.report.images === 1 ? '' : 's'}` : ''}.</p>
               <ul className="small" aria-label="Export notes">
                 {job.report.notices.map((n, i) => <li key={i} data-severity={n.severity}>{n.severity === 'warning' ? 'Not exported: ' : ''}{n.message}</li>)}
               </ul>

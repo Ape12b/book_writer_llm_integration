@@ -40,6 +40,12 @@ export function renderSpineItem(zip: ZipArchive, pkg: EpubPackage, ids: RenderId
   return renderInternal(zip, pkg, ids, index, true).chapter;
 }
 
+/** The sanitized HTML of one section without reading any image (for indexing). A section with a problem has empty HTML and `problem` set. */
+export function sectionHtml(zip: ZipArchive, pkg: EpubPackage, ids: RenderIds, index: number): { html: string; title: string; problem: ReaderProblem | null } {
+  const c = renderInternal(zip, pkg, ids, index, false).chapter;
+  return { html: c.html, title: c.title, problem: c.problem };
+}
+
 /** The plain text of one section for search. Images are not read. A section with a problem has no text. */
 export function sectionText(zip: ZipArchive, pkg: EpubPackage, ids: RenderIds, index: number): string {
   return renderInternal(zip, pkg, ids, index, false).text;

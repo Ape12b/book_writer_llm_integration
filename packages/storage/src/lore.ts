@@ -93,6 +93,16 @@ function cleanLore(input: Partial<LoreDraft>, base?: LoreEntry): LoreDraft {
 export class LoreRepository {
   constructor(private readonly db: Db) {}
 
+  /**
+   * Called after a lore entry was created, edited, deleted or restored (inside the writing transaction, so a caller must only SCHEDULE work from it).
+   * The mention index (NF-02) uses it to start the reindex; its correctness never depends on this call, because freshness is derived from the lore
+   * table itself (see mention-index.ts).
+   */
+  onChange: ((projectId: string) => void) | undefined;
+  private changed(projectId: string): void {
+    try { this.onChange?.(projectId); } catch { /* a listener must never fail a lore save */ }
+  }
+
   create(input: Partial<LoreDraft> & { projectId: string }): LoreEntry {
     const d = cleanLore(input);
     return transaction(this.db, () => {
@@ -104,6 +114,7 @@ export class LoreRepository {
          VALUES (?,?,?,?,?,?,?,?,?,?,1)`,
         id, input.projectId, d.type, d.customType, d.title, JSON.stringify(d.aliases), d.body, JSON.stringify(d.tags), ts, ts);
       run(this.db, 'UPDATE projects SET updated_at=? WHERE id=?', ts, input.projectId);
+      this.changed(input.projectId);
       return this.get(id);
     });
   }
@@ -146,6 +157,7 @@ export class LoreRepository {
         d.type, d.customType, d.title, JSON.stringify(d.aliases), d.body, JSON.stringify(d.tags), ts, id, cur.revision);
       if (changed !== 1) throw new AppError('CONFLICT', 'This lore entry changed during the save', { currentRevision: cur.revision });
       run(this.db, 'UPDATE projects SET updated_at=? WHERE id=?', ts, cur.projectId);
+      if (d.title !== cur.title || JSON.stringify(d.aliases) !== JSON.stringify(cur.aliases)) this.changed(cur.projectId);
       return this.get(id);
     });
   }
@@ -157,6 +169,7 @@ export class LoreRepository {
       const ts = now();
       run(this.db, 'UPDATE lore_entries SET deleted_at=?, updated_at=? WHERE id=?', ts, ts, id);
       run(this.db, 'UPDATE projects SET updated_at=? WHERE id=?', ts, cur.projectId);
+      this.changed(cur.projectId);
     });
   }
 
@@ -167,6 +180,7 @@ export class LoreRepository {
       const ts = now();
       run(this.db, 'UPDATE lore_entries SET deleted_at=NULL, updated_at=? WHERE id=?', ts, id);
       run(this.db, 'UPDATE projects SET updated_at=? WHERE id=?', ts, cur.projectId);
+      this.changed(cur.projectId);
       return this.get(id);
     });
   }

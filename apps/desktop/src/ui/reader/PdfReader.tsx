@@ -9,6 +9,7 @@ import {
   type Bookmark, type LibraryEntry, type PdfBookInfo, type PdfFindResult, type PdfLocator, type PdfZoom, type ReaderMode, type ReadingStatus
 } from '@nocturne/domain';
 import { call, CommandError } from '../app/api';
+import { jumpLocatorFor } from '../knowledge/jump';
 import { useApp } from '../app/AppState';
 import { BookmarksPanel, ContentsPanel, PdfFindPanel, type BookmarkRow, type ContentsRow } from './ReaderPanels';
 import { ReaderShell, type PanelName } from './ReaderShell';
@@ -16,6 +17,8 @@ import { PAGE_MARGIN, layoutPages, locateTop, scrollTopFor, visiblePages, type P
 import { openPdfDocument, pdfjs, type OpenedPdf, type PDFDocumentProxy } from './pdfjs';
 import { clearFindHighlights, findRanges, quoteAtTop, setFindHighlights } from './pdfText';
 import { readerFlush } from './registry';
+import { quoteProblem, type SelectionResult } from '../capture/captureLogic';
+import { clamp01, closestEl, selectionParts } from '../capture/selectionContext';
 
 interface Place { pageIndex: number; offset: number }
 interface Highlight { query: string; nth: number; pageIndex: number; token: number }
@@ -213,8 +216,10 @@ export function PdfReader({ entry, go }: { entry: LibraryEntry; go(path: string)
         if (!alive) { void d.destroy(); return; }
         if (d.doc.numPages !== b.pageCount) throw new Error('The document reported a different page count than the analysis. Reopen it.');
         let start: Place = { pageIndex: 0, offset: 0 };
-        if (st?.locator && st.locator.kind === 'pdf') {
-          const res = resolvePdfLocator(st.locator, b);
+        const jumped = jumpLocatorFor(itemId, 'pdf');
+        const want = jumped ?? st?.locator ?? null; // a just-opened citation wins over the saved place
+        if (want && want.kind === 'pdf') {
+          const res = resolvePdfLocator(want, b);
           if (res.status === 'ok') start = { pageIndex: res.pageIndex, offset: res.offset };
           else { start = { pageIndex: res.pageIndex, offset: 0 }; setMessage({ kind: 'status', text: res.reason }); }
         }
@@ -228,6 +233,10 @@ export function PdfReader({ entry, go }: { entry: LibraryEntry; go(path: string)
         setPageText(String(start.pageIndex + 1));
         setInfo(b);
         setOpened(d);
+        // Task 14 fix: the place was only saved after the reader scrolled. A PDF opened and never scrolled had no stored place (so
+        // the assistant's "Back to where you were reading" after a citation jump was missing), and a citation jump itself was not
+        // stored. Save the starting place when there was none or when it came from a jump, like the EPUB and DOCX readers do.
+        if (jumped || !st?.locator) scheduleSave();
       } catch (e) {
         if (alive) setLoadError(msg(e));
       }
@@ -364,6 +373,35 @@ export function PdfReader({ entry, go }: { entry: LibraryEntry; go(path: string)
     setMode(m);
     scheduleSave(50);
   }, [scheduleSave]);
+
+  // ---- NF-10: save a selection to brainstorm ------------------------------------------------------------------------------------
+  /** The passage selected in a page's text layer as a place in the PDF (page and how far down it) plus its words. */
+  const describeSelection = (): SelectionResult => {
+    const b = infoRef.current;
+    const sc = scrollerRef.current;
+    if (!b || !sc || b.pageCount < 1) return { ok: false, reason: 'Open the document first.' };
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return { ok: false, reason: 'Select some text in the document first.' };
+    const range = sel.getRangeAt(0);
+    if (!sc.contains(range.commonAncestorContainer)) return { ok: false, reason: 'Select some text in the document first.' };
+    const parts = selectionParts(range, document, (n) => closestEl(n, '.textLayer'), sel.toString());
+    const page = closestEl(range.startContainer, '.pdf-page');
+    if (!parts || !page) return { ok: false, reason: 'This selection is not in the page text. Select words on a page that has a text layer.' };
+    const problem = quoteProblem(parts.quote);
+    if (problem) return { ok: false, reason: problem };
+    const pageIndex = Number(page.dataset.page) - 1;
+    if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= b.pageCount) return { ok: false, reason: 'The page of this selection could not be determined.' };
+    const box = page.getBoundingClientRect();
+    const offset = clamp01(box.height > 0 ? (parts.rect.top - box.top) / box.height : 0);
+    const locator: PdfLocator = { v: 1, kind: 'pdf', sourceId: b.sourceId, sourceRevision: b.sourceRevision, pageIndex, pageCount: b.pageCount, offset, quote: parts.quote.slice(0, 60) };
+    return {
+      ok: true,
+      selection: {
+        bookTitle: b.title || entry.title, locationLabel: `Page ${pageIndex + 1} of ${b.pageCount}`,
+        reading: { bookId: itemId, bookRevision: b.sourceRevision, locator, quote: parts.quote, prefix: parts.prefix, suffix: parts.suffix }
+      }
+    };
+  };
 
   // ---- bookmarks -----------------------------------------------------------------------------------------------------------------
   const addBookmark = useCallback(async () => {
@@ -548,7 +586,7 @@ export function PdfReader({ entry, go }: { entry: LibraryEntry; go(path: string)
       prefs={app.settings['reader.prefs']} onPrefs={() => undefined} textControls={false}
       scrollNote="Scroll shows the pages one after another. Pages keep their original layout; they do not reflow."
       readingStatus={status} onReadingStatus={(s) => void changeStatus(s)}
-      onBookmark={() => void addBookmark()}
+      onBookmark={() => void addBookmark()} captureSelection={describeSelection}
       progress={overall} progressText={progressText}
       notices={notices} message={message} onDismissMessage={() => setMessage(null)} saveError={saveError} live={live}
       openPanel={openPanel} focusMode={focusMode} onFocusMode={setFocusMode} toolbarExtra={toolbarExtra}

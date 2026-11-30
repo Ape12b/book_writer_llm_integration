@@ -10,8 +10,12 @@
     "dev": "npm run dev -w @nocturne/desktop",
     "build": "npm run build -w @nocturne/desktop",
     "smoke": "npm run smoke -w @nocturne/desktop",
+    "package": "npm run package -w @nocturne/desktop",
+    "smoke:packaged": "npm run package:smoke -w @nocturne/desktop",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "live": "vitest run tests/live --reporter=verbose --disable-console-intercept",
+    "live:retrieval": "vitest run tests/live/retrieval.live.test.ts --reporter=verbose --disable-console-intercept",
     "check:repo": "node scripts/check-repo.mjs",
     "check": "npm run check:repo && npm run typecheck && npm run test"
   },

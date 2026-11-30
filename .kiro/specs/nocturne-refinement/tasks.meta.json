@@ -1,0 +1,244 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. NF-04 Provider registry and presets — Add the registry (LM Studio, Ollama, OpenAI, Custom) as data, preset selector, fill-empty-only rule with confirmation, tests for adapter shape per provider. Requirements R1.1, R1.4, R1.6.": [
+      {
+        "executionId": "a3f7b3de-0d03-4e3d-affe-0ca4a5615907",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795529264048
+      },
+      {
+        "executionId": "e65294cf-0f9d-4b67-8cf6-cbe45825e8d0",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795529539431
+      }
+    ],
+    "2. NF-04 Chat/embedding separation in the form — Keep chat and embedding model selection separate, preserve credentials/consent, update smoke phase g1/g2. Requirements R1.3, R1.4.": [
+      {
+        "executionId": "e65294cf-0f9d-4b67-8cf6-cbe45825e8d0",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795529828858
+      }
+    ],
+    "3. NF-05 Discovery command — `connection:discover` with timeout/cancel, loaded state where the runtime reports it (verify in current docs), typed errors, mock-server tests plus opt-in live test against LM Studio. Requirements R1.2, R1.3.": [
+      {
+        "executionId": "e65294cf-0f9d-4b67-8cf6-cbe45825e8d0",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795530106617
+      }
+    ],
+    "5. NF-06 Field help — FieldHelp component and per-provider content with verified official links; keyboard/screen-reader checks. Requirements R1.5.": [
+      {
+        "executionId": "e65294cf-0f9d-4b67-8cf6-cbe45825e8d0",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795530703700
+      }
+    ],
+    "4. NF-05 Model picker UI — Detect/Refresh button, listed/loaded/tested states shown separately, manual fallback, offline/auth/empty/not-loaded messages. Requirements R1.2, R1.3.": [
+      {
+        "executionId": "e65294cf-0f9d-4b67-8cf6-cbe45825e8d0",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795531277500
+      }
+    ],
+    "5.1 G1 follow-up: guarded connection switching — Switching between saved connections (and to New) with unsaved form changes uses the Save / Discard / Stay dialog; Stay keeps the form and selection unchanged; Save failure keeps the user on the form. Validate switching, cancelled switching, saving, reopening and restart. Requirements R1.7.": [
+      {
+        "executionId": "3c07b556-d9ad-4f53-bf36-a077674fd21e",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795534284354
+      }
+    ],
+    "5.2 G1 follow-up: persisted provider identity — Store provider id on saved connections (migration with upgrade test); existing connections stay Custom/unknown until the user explicitly assigns a provider; discovery loaded-state and field help use the stored provider after reopening and restart. Requirements R1.8.": [
+      {
+        "executionId": "3c07b556-d9ad-4f53-bf36-a077674fd21e",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795535956992
+      }
+    ],
+    "5.3 G1 follow-up: assistant Save-and-switch consent sequencing — From docs/G1_INDEPENDENT_REVIEW.md: when a dirty assistant is saved via the switch/leave guard and the save moves it to a farther destination, resolve destination confirmation before completing navigation (or defer it to a labelled pending state with no modal outliving its form). Cover switching to another assistant and leaving the page, each with Confirm and Not now; correct assistant identified; no stacked or orphaned dialogs; unconfirmed sources stay withheld. Keep the review's consent regression test. Correct the G1 manual checklist (unassigned OpenAI-compatible => Unknown; native Ollama may report loaded state). Requirements R1.9.": [
+      {
+        "executionId": "7a1ff1cf-fe98-4b40-a17c-b1f204d78b9e",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795541682449
+      }
+    ],
+    "5.4 G1 follow-up: separate consent write from refresh failure — From docs/G1_53_INDEPENDENT_REVIEW.md: in AssistantsPanel confirmDestination(), report an assistant:confirmScope failure (sources stay withheld, fail closed) separately from a refresh failure after a successful confirmation (confirmation saved, display could not refresh; never claim sources are withheld). Fault-injection coverage for both paths checking persisted grant state, message accuracy and navigation outcome. Requirements R1.10.": [
+      {
+        "executionId": "d3ca102c-b519-494f-bc7b-70275cadc18a",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795542698518
+      }
+    ],
+    "6. NF-07 Staging plan builder — Non-writing plan with classification, hierarchy, warnings, duplicate detection; unit tests with fixtures. Requirements R2.1.": [
+      {
+        "executionId": "a43388e8-be3d-4c17-9ef4-da8b92001581",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795544192852
+      }
+    ],
+    "7. NF-07 Staging UI and atomic apply — Preview/correct/exclude/cancel, one-transaction apply, provenance, original preserved, restart/failure tests. Requirements R2.1.": [
+      {
+        "executionId": "a43388e8-be3d-4c17-9ef4-da8b92001581",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795544984881
+      }
+    ],
+    "8. NF-08 Acts migration and commands — Migration 11 (migration 9 is provider identity, task 5.2; migration 10 is import staging, task 7), act CRUD, reorder commands, ordering function used by outline and exports, upgrade fixtures. Requirements R2.2.": [
+      {
+        "executionId": "a43388e8-be3d-4c17-9ef4-da8b92001581",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795546965607
+      },
+      {
+        "executionId": "f9698615-abcf-4b8d-bb71-351838e03e60",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795549305690
+      }
+    ],
+    "7.1 NF-07 follow-up: durable import rollback cleanup — From docs/G2_IMPORT_INDEPENDENT_REVIEW.md: when apply rolls back, keep a durable cleanup record for every temporary copy and renamed original not yet removed; forget it only after cleanup succeeds; recovery retries unowned files, preserves originals referenced by committed source rows, and a failed deletion neither aborts startup nor drops remaining cleanup work. Regression: inject failure after rename, simulate a deletion failure, clear the lock, restart/recover, verify cleanup completes and database records stay rolled back. Requirements R2.5.": [
+      {
+        "executionId": "f1b58c39-fcfa-4d9f-9646-29facbaf0b0d",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795547832852
+      }
+    ],
+    "8.1 NF-08 amendment: one manuscript-level order (APPROVED 2026-11-25 with clarifications in design.md) — Acts and unassigned chapters share one top-level sequence (e.g. Prologue, Act I, Interlude, Act II, Epilogue); chapters inside acts keep their own order; scenes unchanged. Migration 12 preserves existing order. Predictable move/delete/restore rules, same ordering contract for outline, preview, exports, retrieval and future analytics, and regression coverage as described in design.md \"Ordering amendment (proposed)\". Requirements R2.6.": [
+      {
+        "executionId": "1691fbe9-a886-4332-b7d7-8a358a24083d",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795552846013
+      }
+    ],
+    "9. NF-08 Drag reorder UI — Drag plus keyboard alternatives and announcements, autosave/recovery preserved, export order tests. Requirements R2.2.": [
+      {
+        "executionId": "1691fbe9-a886-4332-b7d7-8a358a24083d",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795554744123
+      }
+    ],
+    "10. NF-13 Mention contracts — Versioned types, matching rules, anchor resolution, contract tests, documentation in DATA_CONTRACTS.md. Requirements R2.3.": [
+      {
+        "executionId": "854e3f55-0416-461b-9a4e-465db504bd22",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795557130193
+      }
+    ],
+    "10.1 NF-13 amendment: preserved surface text and unambiguous anchors — Explicit mentions keep the author's written wording as surface text, separate from lore identity; renaming lore never changes manuscript text or exports; the current canonical name appears only in metadata/tooltips; explicit replacement needs preview and undo (task 12). Editor text, exports, word counts, retrieval text and anchor offsets all use the surface text. resolveAnchor() returns stale (ambiguous) when the quote plus context matches more than once in the same block, never the nearest occurrence; add repeated-passage and equal-distance tests and keep unique-match relocation tests. Update the contract version, DATA_CONTRACTS.md, design, requirements and validation evidence. Requirements R2.7.": [
+      {
+        "executionId": "0f71e21d-b40a-4718-8855-580f60e50e30",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795559570455
+      },
+      {
+        "executionId": "0f71e21d-b40a-4718-8855-580f60e50e30",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795559589490
+      },
+      {
+        "executionId": "0f71e21d-b40a-4718-8855-580f60e50e30",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795559596269
+      }
+    ],
+    "11. NF-09 Inline @ mentions — Editor extension, mention node bound to lore ids, rename and alias behavior, draft recovery round-trip. Requirements R2.4.": [
+      {
+        "executionId": "ed0403ae-1010-4a40-be54-dfb8f9138144",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795560872995
+      }
+    ],
+    "12. NF-09 Selection actions and replace-all — Confirmed create/append lore with provenance, preview planner, single-action undo. Requirements R2.4.": [
+      {
+        "executionId": "49ed829d-5215-47e7-85e2-e0b5b009ae3b",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795564114172
+      }
+    ],
+    "13. NF-10 Capture command and provenance storage — Migration, idempotent save, provenance record, tests for duplicates and failure. Requirements R3.1.": [
+      {
+        "executionId": "4f9b4e35-78bd-4c94-adac-29917208fd6f",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795566850757
+      }
+    ],
+    "14. NF-10 Reader and assistant capture UI — Editable confirm dialog from reader selection and assistant answers, project chooser, no-AI path, consent checks, smoke phase. Requirements R3.1.": [
+      {
+        "executionId": "4f9b4e35-78bd-4c94-adac-29917208fd6f",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795567781871
+      }
+    ],
+    "15. NF-01 Counting service — Tokenization rules, exclusions, per-act/chapter/scene/project aggregation without double counting, fixtures. Requirements R4.": [
+      {
+        "executionId": "b98522a7-8210-4824-b922-6c7f0e10600a",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795570140783
+      },
+      {
+        "executionId": "b98522a7-8210-4824-b922-6c7f0e10600a",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795570160513
+      }
+    ],
+    "16. NF-01 Persisted counts and updates — Versioned derived table with source revisions, incremental updates, delete/restore, rebuild, large-project benchmark. Requirements R4.": [
+      {
+        "executionId": "b98522a7-8210-4824-b922-6c7f0e10600a",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795571001790
+      }
+    ],
+    "17. NF-02 Mention indexer — Consume NF-13 contracts, explicit vs alias/name matches, zero-mention entries, incremental reindex, rebuild. Requirements R4.": [
+      {
+        "executionId": "b98522a7-8210-4824-b922-6c7f0e10600a",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795572178578
+      }
+    ],
+    "18. NF-02 Evidence resolver — Count-to-passage drill-down, stale anchor states, navigation with a way back. Requirements R4.": [
+      {
+        "executionId": "b98522a7-8210-4824-b922-6c7f0e10600a",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795574207127
+      }
+    ],
+    "19. NF-03 Analytics workspace — Accessible tables, charts, filters, totals, loading/empty/stale/error states, module registry for future graph/temporal tabs. Requirements R4.": [
+      {
+        "executionId": "b98522a7-8210-4824-b922-6c7f0e10600a",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795576112575
+      },
+      {
+        "executionId": "51f0b779-75aa-4ac4-9777-4ac0d7d034bb",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795578299944
+      },
+      {
+        "executionId": "51f0b779-75aa-4ac4-9777-4ac0d7d034bb",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795578303579
+      }
+    ],
+    "20. NF-03 Integrated QA — Real Electron run, keyboard and scaling, packaged smoke, docs and board evidence. Requirements R4.": [
+      {
+        "executionId": "51f0b779-75aa-4ac4-9777-4ac0d7d034bb",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795579892242
+      },
+      {
+        "executionId": "cfc9c0f6-da96-4e2d-960d-530ebb897813",
+        "chatSessionId": "sess_df762fd0-66ca-48ee-8104-71ce9c707ca9",
+        "timestamp": 1795580502330
+      },
+      {
+        "executionId": "7b3860c0-4234-4466-b19a-74df28087d50",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795583146120
+      },
+      {
+        "executionId": "7b3860c0-4234-4466-b19a-74df28087d50",
+        "chatSessionId": "sess_38261a96-0567-4e21-b307-97ce6dcb1255",
+        "timestamp": 1795583149627
+      }
+    ]
+  }
+}

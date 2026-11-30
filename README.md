@@ -1,6 +1,6 @@
 # Nocturne — enchanted reading and writing academy
 
-**Status:** Tasks 1–3 are complete: foundation, durable local storage, and the academy shell with real routes. The workspace interiors (manuscript editor, readers, graph, AI) are not implemented yet and say so in the app. See [tasks](.kiro/specs/nocturne/tasks.md) and the [validation log](docs/VALIDATION_LOG.md).
+**Status:** alpha. Library, readers (EPUB/PDF/DOCX), Writing Hall, lore and notes, Grove (model connections, assistants, retrieval with citations) and exports work; the Astronomy Tower graph (Tasks 10 and 13b) is deferred and not built. An unsigned Windows alpha build can be produced with `npm run package` (see below and [docs/ALPHA_EVALUATION.md](docs/ALPHA_EVALUATION.md)). Nothing has been published or submitted. See [tasks](.kiro/specs/nocturne/tasks.md) and the [validation log](docs/VALIDATION_LOG.md).
 
 Start with [KIRO_START_HERE.md](KIRO_START_HERE.md). Open the entire repository in Kiro to access specs, source artwork and animation modules.
 
@@ -27,7 +27,17 @@ npm run smoke      # build, then drive the real app (several restarts) with inpu
 npm run build      # production bundles in apps/desktop/out
 ```
 
-`npm run smoke` opens and focuses windows on your desktop for about a minute. Data lives in `%APPDATA%\Nocturne\NocturneData` (development runs use the Electron default `userData` folder); set `NOCTURNE_DATA_DIR` to use another folder. Decisions and dependency licenses are in [docs/TECH_DECISIONS.md](docs/TECH_DECISIONS.md). No Windows installer exists yet.
+`npm run smoke` opens and focuses windows on your desktop for about a minute. Data of an installed or portable build lives in `%APPDATA%\Nocturne\NocturneData`; development runs use the Electron default `userData` folder (`%APPDATA%\@nocturne\desktop`). Set `NOCTURNE_DATA_DIR` to use another folder. Decisions and dependency licenses are in [docs/TECH_DECISIONS.md](docs/TECH_DECISIONS.md).
+
+## Windows alpha build (unsigned)
+
+```
+npm run package         # build, installer + portable zip + SHA256SUMS.txt in release/ (git-ignored)
+npm run smoke:packaged  # full smoke suite against the packaged exe, in a temp profile
+npm run licenses        # refresh the generated dependency table in THIRD_PARTY_NOTICES.md
+```
+
+How to install, SmartScreen notes, data location, AI setup, known limitations and a manual checklist: [docs/ALPHA_EVALUATION.md](docs/ALPHA_EVALUATION.md). Packaging decisions: [docs/TECH_DECISIONS.md](docs/TECH_DECISIONS.md) ("Packaging decisions"). No release has been published; the installer's install/uninstall has not been tested yet.
 
 ## Reading EPUBs (Task 7)
 Import an EPUB in the Library and choose Read. What to expect:
@@ -50,7 +60,7 @@ node --check design/layers/sky/sky.js
 node design/layers/water/verify.cjs
 ```
 
-These checks do not validate the future application or provide visual sign-off. Full app setup/build/test/package commands must be added as Kiro implements it. No Windows installer exists yet.
+These checks do not validate the future application or provide visual sign-off. App setup, build, test and package commands are in the sections above.
 
 ## Portable handoff
 

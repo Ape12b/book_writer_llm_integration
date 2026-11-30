@@ -3,13 +3,23 @@ import { BrowserWindow, session } from 'electron';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ExportFormat } from '@nocturne/domain';
-import type { ImportService, PdfRunner } from '@nocturne/documents';
+import type { ImportService, PdfRunner, StagingService } from '@nocturne/documents';
+import type { ChatService, KnowledgeService } from '@nocturne/ai';
 import type { Store } from '@nocturne/storage';
 import type { CloseGuard } from './close-guard';
+import type { createCommands } from './commands';
+import { runAssistantSmoke } from './smoke-assistant';
+import { runCaptureSmoke } from './smoke-capture';
 import { runDocxSmoke } from './smoke-docx';
+import { runGroveSmoke } from './smoke-grove';
+import { runKnowledgeSmoke } from './smoke-knowledge';
+import type { GroveRuntime } from './grove';
+import type { ExternalLinkGate } from './external-links';
 import { runLibrarySmoke } from './smoke-library';
 import { runManuscriptSmoke } from './smoke-manuscript';
 import { runPdfSmoke } from './smoke-pdf';
+import { runStagingSmoke } from './smoke-staging';
+import { runTowerSmoke } from './smoke-tower';
 import { runReaderSmoke } from './smoke-reader';
 import { ensureWindowFocus } from './smoke-diag';
 
@@ -24,10 +34,23 @@ export interface SmokeContext {
   imports: ImportService;
   /** The smoke test sets pick to return fixed file paths in place of the native picker. */
   importPicker: { pick: () => Promise<string[]> };
+  /** The smoke test sets pick to return a fixed folder or file in place of the native import-staging picker. */
+  stagingPicker: { pick: (mode: 'folder' | 'file') => Promise<string | null> };
+  /** The import-staging service, so the smoke phases can check what is held in memory and what survives a restart. */
+  staging: StagingService;
   /** The smoke test sets pick to return a fixed destination in place of the native Save dialog. */
   exportPicker: { pick: (format: ExportFormat, suggestedName: string) => Promise<string | null> };
   /** The PDF worker supervisor, so the PDF phases can check that cancelled work leaves no worker thread behind. */
   pdfRunner: PdfRunner;
+  /** The command table behind IPC. Smoke phases may wrap one entry to inject a failure, only after assertSmokeDataDir (see smoke-grove.ts); nothing in a normal run touches it. */
+  commands: ReturnType<typeof createCommands>;
+  /** Connections, assistants and the connection tester (the smoke phases g1/g2 read what the UI stored and check the service rules directly). */
+  grove: GroveRuntime;
+  /** Assistance (Task 13a) and retrieval, for the smoke phases that check what the UI stored and what the services refused. */
+  chat: ChatService;
+  knowledge: KnowledgeService;
+  /** The gate behind every "open in browser" request. Smoke phases swap its opener for a recorder, so no browser is opened. */
+  externalLinks: ExternalLinkGate;
 }
 
 /** An exception inside a phase must not hide the checks that already ran (an earlier version lost them, so a failure report said nothing about what had passed). */
@@ -138,6 +161,24 @@ async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeCont
   check('academy ready', await until(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 30000), await js(`document.querySelector('.statusbar')?.textContent`));
   await sleep(400);
 
+  if (phase === 's1' || phase === 's2') {
+    try { return await runAssistantSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+  if (phase === 't1' || phase === 't2') {
+    try { return await runTowerSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+  if (phase === 'k1' || phase === 'k2') {
+    try { return await runCaptureSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+  if (phase === 'g3') {
+    try { return await runKnowledgeSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+  if (phase === 'g1' || phase === 'g2') {
+    try { return await runGroveSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
+  if (phase === 'n1' || phase === 'n2') {
+    try { return await runStagingSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
+  }
   if (phase === 'd1' || phase === 'd2') {
     try { return await runDocxSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
   }

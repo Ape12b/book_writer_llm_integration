@@ -4,7 +4,7 @@ import {
   type ProjectOrigin, type ProjectStatus, type RemovalMode, type RemovedEntry, type SourceInfo, type SourceMetadata
 } from '@nocturne/domain';
 import { type Db, type Row, all, get, now, run, transaction } from './db';
-import { type DocumentRepository, orderTree } from './documents';
+import { type DocumentRepository } from './documents';
 import { type ManagedFiles } from './managed-files';
 import { type ProjectRepository } from './projects';
 
@@ -372,11 +372,14 @@ export class LibraryRepository {
       throw new AppError('UNSUPPORTED_FORMAT', 'This item is not an authored work');
     }
     const project = this.projects.get(item.projectId);
-    const docs = this.documents.listByProject(project.id);
-    const sorted = orderTree(docs);
-    const sections: PreviewSection[] = sorted.map((d) => ({
-      documentId: d.id, kind: d.kind, title: d.title, revision: d.revision, editorJson: d.editorJson
-    }));
+    // The same ordering function as the outline and the exports. Acts that hold no chapter have no text and are left out of the preview.
+    const acts = new Map(all(this.db, 'SELECT id, title FROM acts WHERE project_id = ? AND deleted_at IS NULL', project.id).map((a) => [a.id as string, a.title as string]));
+    const sorted = this.documents.inOrder(project.id);
+    const actOf = new Map(sorted.filter((d) => d.kind === 'chapter').map((d) => [d.id, d.actId && acts.has(d.actId) ? d.actId : null]));
+    const sections: PreviewSection[] = sorted.map((d) => {
+      const actId = (d.kind === 'chapter' ? actOf.get(d.id) : actOf.get(d.parentId ?? '')) ?? null;
+      return { documentId: d.id, kind: d.kind, actId, actTitle: actId ? acts.get(actId) ?? null : null, title: d.title, revision: d.revision, editorJson: d.editorJson };
+    });
     return {
       item, project, sections,
       wordCount: sorted.reduce((n, d) => n + d.wordCount, 0),

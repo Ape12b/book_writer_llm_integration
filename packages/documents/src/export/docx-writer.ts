@@ -79,7 +79,7 @@ export async function writeDocx(m: ExportManuscript, signal?: AbortSignal, onCha
   if (model.author) body.push(para('Subtitle', [{ text: model.author }]));
   let picN = 0;
   for (const b of model.blocks as XBlock[]) {
-    if (b.t === 'heading') body.push(para(`Heading${b.level}`, b.inl));
+    if (b.t === 'heading') body.push(para(`Heading${b.level}`, b.inl, b.pageBreak ? '<w:pageBreakBefore/>' : ''));
     else if (b.t === 'p') body.push(para(null, b.inl));
     else if (b.t === 'quote') body.push(para('Quote', b.inl));
     else if (b.t === 'li') {

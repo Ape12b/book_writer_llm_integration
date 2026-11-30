@@ -1,0 +1,66 @@
+STORYSUTRA — INTERACTIVE WINDOWS DIORAMA
+
+FIRST IMPLEMENTED STEP
+The portable Windows preview is now in ../../release/storysutra-windmill-preview/.
+Double-click StorySutra Windmill.exe in that folder. It includes its own runtime;
+keep the folder together. Launch Windmill.cmd now prefers that executable and falls
+back to the repository runtime only if the portable build is absent. This is a
+development demo, not an installer or a replacement for the existing application.
+
+Choose Interactive windmill. Click the model or Start blades; the rotor turns around
+its axle while the tower stays intact. Click again to stop. Drag to turn the model.
+The shared pause, reverse and speed slider control the whole-model orbit separately
+from the blade animation. Enter on the focused 3D canvas toggles the blades; Space
+pauses the orbit; arrows turn it. Workspace dialogs temporarily pause the 3D scene.
+Island preview retains the previously approved rendered diorama and menu mockups.
+
+WINDOWS COMPATIBILITY
+The existing application uses Electron 45 and React. This prototype runs in that same
+Electron/Chromium runtime on Windows; it is not dependent on opening a website.
+- Local GLB assets, local Three.js 0.187.0 modules and local CSS/JS. No CDN or API.
+- A registered local storysutra:// application protocol loads files without a server.
+- The renderer is sandboxed, with context isolation and Node integration disabled.
+- The main process serves approved local file types within this folder, rejects
+  traversal/outside navigation and denies permission requests and new windows.
+- CSP allows self resources and embedded local texture blobs, with no remote origins.
+- WebGL2 through Chromium uses Windows graphics drivers; CUDA is not required.
+- Device-pixel-ratio-aware drawing up to 2x replaces the old bitmap-size limitation.
+- The old rendered island remains available when live 3D is unsuitable.
+- No project data, original Blender scenes, or existing app source files were changed.
+
+CURRENT LIMITS
+This is the first interactive asset test. The full island and monk are not converted
+to live 3D yet. The tower uses a repaired continuous surface and a projected Blender
+appearance atlas. Its lighting is baked; projection seams and some lost fine detail
+still need a material/LOD polish pass. The original textured blades, transforms and
+object picking are real-time 3D. There is no claim of final material parity or
+60fps on every Windows machine. verification/checks.json records the measured test
+environment. Software-GPU offscreen results do not predict hardware-GPU performance.
+
+NEXT STEPS, IN ORDER
+1. Review the windmill's appearance and animation in this Windows demo.
+2. Move the framework-neutral windmill-scene.js into a React component, mount it in
+   useEffect and call the returned dispose() during cleanup. Pass orbit state from
+   the existing app and connect menu actions to its real workspace routes.
+3. Convert the island into separate optimized terrain, vegetation, water and props.
+   Set per-asset triangle/texture budgets and measure RAM, VRAM and frame time on the
+   target Windows machine before increasing detail.
+4. Give the monk a small named animation clip and pickable interaction target.
+   Keep object interactions independent of world rotation and respect occlusion.
+5. Recreate water/mist with runtime-friendly materials, sprites or simple shaders;
+   Blender volumes and Geometry Nodes do not transfer automatically into GLB.
+6. Package the reviewed module using the existing electron-vite/electron-builder
+   pipeline, include local assets in the release, then test installed/offline builds,
+   high-DPI monitors, resize, reduced motion and GPU-unavailable fallback.
+
+SOURCE AND VALIDATION
+The runtime GLB and manifest are in assets/. Runtime Blender copies remain separate.
+vendor/THREE-LICENSE.txt retains the Three.js MIT notice. No new executable downloaded.
+The launcher uses ../../node_modules/electron/dist/electron.exe; a ZIP of this study
+alone is source/assets, not a standalone Windows installation.
+
+Official references:
+https://www.electronjs.org/docs/latest/tutorial/security
+https://threejs.org/docs/pages/GLTFLoader.html
+https://threejs.org/manual/pages/picking.html
+https://threejs.org/manual/pages/animation-system.html

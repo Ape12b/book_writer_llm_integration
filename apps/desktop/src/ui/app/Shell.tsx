@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROOMS, formatRoute, resolveEntry, roomOf, type Project, type RecordRecoveryList, type RecoveryDraftInfo, type RoomId } from '@nocturne/domain';
+import { ROOMS, formatRoute, resolveEntry, roomOf, summarizeConnections, type Project, type RecordRecoveryList, type RecoveryDraftInfo, type RoomId } from '@nocturne/domain';
 import { AcademyHome } from '../academy/AcademyScene';
+import { CaptureHost } from '../capture/CaptureDialog';
 import { combinedSaves } from './combinedSaves';
+import { dirtyForms } from './navGuard';
 import { call } from './api';
 import { useApp } from './AppState';
 import { PreferencesDialog } from './PreferencesDialog';
@@ -9,6 +11,8 @@ import { ProjectPicker } from './ProjectPicker';
 import { RecoveryDialog } from './RecoveryDialog';
 import { RecordRecoveryDialog } from './RecordRecoveryDialog';
 import { SaveStatus } from './SaveStatus';
+import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+import { ReturnBar } from '../knowledge/ReturnBar';
 import { Workspace } from './Workspaces';
 import { useRoute } from './useRoute';
 
@@ -31,6 +35,8 @@ export function Shell() {
   const [picker, setPicker] = useState<PickerMode>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [sceneStatus, setSceneStatus] = useState<string>('loading');
+  // What the Grove portal says: derived from saved connections and this session's test results, never assumed.
+  const [groveStatus, setGroveStatus] = useState('not configured');
   const [recovery, setRecovery] = useState<RecoveryDraftInfo[] | null>(null);
   const closeRecovery = useCallback(() => setRecovery(null), []);
   const [recordRecovery, setRecordRecovery] = useState<RecordRecoveryList | null>(null);
@@ -45,7 +51,9 @@ export function Shell() {
   // Closing the window: save everything first, then report what is still unsaved (the main process asks the user).
   useEffect(() => {
     window.nocturne.onCloseRequest(async () => {
-      return { unresolved: await combinedSaves.flushAllAndCount() };
+      // Task 14 fix: unsaved forms (Grove connection, assistant, embedding and relevance settings) were lost without a word when the
+      // window was closed, although in-app navigation asked first. They are now reported too, so the user is asked.
+      return { unresolved: await combinedSaves.flushAllAndCount(), forms: dirtyForms().map((f) => f.label) };
     });
   }, []);
 
@@ -56,6 +64,15 @@ export function Shell() {
     // Same for lore entries, notes and scene notes. Shown after the manuscript dialog, never on top of it.
     void call('recordRecovery:list').then((l) => { if (l.items.length > 0 || l.corrupt.length > 0) setRecordRecovery(l); }).catch(() => undefined);
   }, [app.status]);
+
+  // The Academy shows the Grove's real state whenever it is on screen.
+  const onAcademyNow = !route || route.name === 'academy';
+  useEffect(() => {
+    if (app.status !== 'ready' || !onAcademyNow) return;
+    let live = true;
+    void call('connection:list').then((v) => { if (live) setGroveStatus(summarizeConnections(v.map((c) => c.status))); }).catch(() => { if (live) setGroveStatus('unknown'); });
+    return () => { live = false; };
+  }, [app.status, onAcademyNow]);
 
   // Unknown or malformed deep links fall back to the Academy.
   useEffect(() => {
@@ -153,12 +170,13 @@ export function Shell() {
         </button>
         <button type="button" onClick={() => setPrefsOpen(true)}>Preferences</button>
       </header>
+      <ReturnBar path={path} go={go} />
       <main className="content">
         {onAcademy ? (
           <AcademyHome
             onEnter={enterRoom}
             prefs={{ paused: app.settings['ui.animationPaused'], reducedMotion: reduced, speed: app.settings['ui.animationSpeed'] }}
-            groveStatus="not configured"
+            groveStatus={groveStatus}
             onStatus={setSceneStatus}
           />
         ) : (
@@ -183,6 +201,8 @@ export function Shell() {
       {recovery && <RecoveryDialog drafts={recovery} onDone={closeRecovery} />}
       {!recovery && recordRecovery && <RecordRecoveryDialog list={recordRecovery} onDone={closeRecordRecovery} />}
       {prefsOpen && <PreferencesDialog onClose={() => setPrefsOpen(false)} />}
+      <CaptureHost go={go} />
+      <UnsavedChangesDialog />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 {
   "name": "@nocturne/desktop",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0-alpha.1",
   "description": "Nocturne desktop application",
   "author": "Nocturne contributors",
   "license": "MIT",
@@ -9,23 +9,27 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "smoke": "electron-vite build && node scripts/smoke.mjs"
+    "smoke": "electron-vite build && node scripts/smoke.mjs",
+    "package": "node scripts/package.mjs",
+    "licenses": "node scripts/licenses.mjs --notices",
+    "package:smoke": "node scripts/smoke.mjs --packaged"
   },
   "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
     "@tiptap/extension-unique-id": "3.35.0",
     "@tiptap/pm": "3.35.0",
     "@tiptap/react": "3.35.0",
     "@tiptap/starter-kit": "3.35.0",
-    "pdfjs-dist": "6.5.438",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
-  },
-  "devDependencies": {
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "electron": "45.4.1",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "vite": "8.3.8"
   }
 }

@@ -149,6 +149,18 @@ const nonSpace = (items: TextItem[]): number => {
   return n;
 };
 
+/** Longest text kept for one page when indexing (a sanity bound on a hostile or enormous page). */
+export const MAX_PAGE_TEXT_CHARS = 200_000;
+
+/** The text layer of one page for indexing. `hasText` is false for an image-only (scanned) page: its text is empty, never invented. */
+export async function extractPageText(doc: DocProxy, index: number): Promise<{ text: string; hasText: boolean }> {
+  const p = await pageItems(doc, index);
+  try {
+    const hasText = nonSpace(p.items) >= MIN_TEXT_CHARS;
+    return { hasText, text: hasText ? pageText(p.items).trim().slice(0, MAX_PAGE_TEXT_CHARS) : '' };
+  } finally { p.release(); }
+}
+
 /** Size and text-layer presence of one page. */
 export async function analyzePage(doc: DocProxy, index: number): Promise<{ w: number; h: number; hasText: boolean }> {
   const p = await pageItems(doc, index);

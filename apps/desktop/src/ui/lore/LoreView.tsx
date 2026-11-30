@@ -8,6 +8,9 @@ import { DraftState, FailureAlert, loadPrefs, message, patchPrefs, savePrefs, us
 import { LinksPanel, ProvenancePanel } from './LinksPanel';
 import { drafts } from './registry';
 import type { DraftController } from './drafts';
+import { CitationLanding } from '../knowledge/CitationLanding';
+import { LoreEvidencePanel } from './LoreEvidencePanel';
+import { ReplaceDialog, type ReplaceTarget } from '../manuscript/ReplaceDialog';
 
 interface Prefs { selectedId: string | null; query: string; type: string; tag: string }
 const DEFAULT_PREFS: Prefs = { selectedId: null, query: '', type: '', tag: '' };
@@ -221,6 +224,7 @@ export function LoreView({ project, go }: { project: Project; go(path: string): 
       </nav>
       <section className="lore-detail" aria-label="Lore entry">
         {error && <p role="alert" className="error">{error}</p>}
+        {selected && <CitationLanding key={'cite-' + selected.entry.id} recordId={selected.entry.id} kind="lore" />}
         {selected ? (
           <LoreEditor key={selected.entry.id} loaded={selected} onSaved={onSaved} onDelete={() => void remove(selected.entry)} busy={busy}
             autoFocus={focusTitle} project={project} go={go} onSelectLore={select} />
@@ -243,6 +247,17 @@ function LoreEditor({ loaded, onSaved, onDelete, busy, autoFocus, project, go, o
   const [aliases, setAliases] = useState(initial.aliases.join(', '));
   const [tags, setTags] = useState(initial.tags.join(', '));
   const [body, setBody] = useState(initial.body);
+  const [replace, setReplace] = useState<ReplaceTarget | null>(null);
+  const [replaceNote, setReplaceNote] = useState<string | null>(null);
+
+  /** The entry is saved first, so the preview uses the title that is stored (the canonical name), not text still being typed. */
+  const openReplace = async (mode: 'canonical' | 'text'): Promise<void> => {
+    setReplaceNote(null);
+    await controller.flush();
+    if (controller.state !== 'saved') { setReplaceNote('This entry has edits that are not saved yet. Resolve the save problem above first; nothing was changed.'); return; }
+    if (!title.trim()) { setReplaceNote('Give the entry a title first.'); return; }
+    setReplace({ projectId: project.id, loreId: entry.id, loreTitle: title.trim(), mode });
+  };
 
   const push = (next: { type?: LoreType; customType?: string; title?: string; aliases?: string; tags?: string; body?: string }) => {
     const v = { type, customType, title, aliases, tags, body, ...next };
@@ -295,6 +310,17 @@ function LoreEditor({ loaded, onSaved, onDelete, busy, autoFocus, project, go, o
         <button type="button" disabled={busy} onClick={onDelete}>Delete entry</button>
         <span className="muted">Deleting is recoverable from “Recently deleted”.</span>
       </div>
+      <section className="lore-replace" aria-label="Change wording in the manuscript">
+        <h3>Wording in the manuscript</h3>
+        <p className="muted small">Renaming this entry never changes your manuscript. These two actions do, only when you choose them, with a preview of every change and one Undo.</p>
+        <div className="dialog-actions">
+          <button type="button" data-action="lore-use-canonical" disabled={busy} onClick={() => void openReplace('canonical')}>Use canonical name in manuscript…</button>
+          <button type="button" data-action="lore-rename-text" disabled={busy} onClick={() => void openReplace('text')}>Rename text across manuscript…</button>
+        </div>
+        {replaceNote && <p role="status" className="muted" data-testid="lore-replace-note">{replaceNote}</p>}
+      </section>
+      <LoreEvidencePanel loreId={entry.id} projectId={project.id} openDocument={(documentId) => openInTab(project.id, 'manuscript', documentId, go)} />
+      {replace && <ReplaceDialog target={replace} onClose={() => setReplace(null)} />}
       <ProvenancePanel kind="lore" id={entry.id} onOpenNote={(noteId) => void openInTab(project.id, 'brainstorm', noteId, go).catch(() => undefined)} />
       <LinksPanel projectId={project.id} type="lore" id={entry.id} allow={LINK_KINDS} onOpen={openLink} />
     </div>

@@ -16,7 +16,7 @@ export interface PdfSourceRef {
 /** What the supervisor hands to the worker. Nothing here comes from the renderer except the validated query. */
 export interface PdfWorkerData {
   kind: 'nocturne-pdf-worker';
-  job: 'analyze' | 'find';
+  job: 'analyze' | 'find' | 'extract';
   absPath: string;
   assets: PdfAssetDirs;
   needle?: string;
@@ -28,7 +28,7 @@ export interface PdfWorkerData {
 export type PdfWorkerMessage =
   | { t: 'meta'; meta: PdfMeta; byteSize: number }
   | { t: 'start'; i: number }
-  | { t: 'page'; i: number; w?: number; h?: number; hasText?: boolean; hits: PdfFindHit[]; skipped: boolean }
+  | { t: 'page'; i: number; w?: number; h?: number; hasText?: boolean; text?: string; hits: PdfFindHit[]; skipped: boolean }
   | { t: 'done'; truncated: boolean }
   | { t: 'error'; code: ErrorCode; message: string; details: Record<string, unknown> };
 
@@ -44,9 +44,19 @@ export interface PdfLimits {
   maxHeapMb: number;
 }
 
+export interface PdfExtractedPage { pageIndex: number; text: string; hasText: boolean }
+export interface PdfExtraction {
+  pageCount: number;
+  pages: PdfExtractedPage[];
+  /** Pages that could not be read (a page that took too long or failed). */
+  skipped: number;
+  /** True when not every page was read in the time allowed. */
+  partial: boolean;
+}
+
 export const DEFAULT_PDF_LIMITS: PdfLimits = { pageMs: 5000, totalMs: 60_000, softBudgetMs: 30_000, maxHits: 300, maxHeapMb: 768 };
 
-export type PdfJob = 'analyze' | 'find';
+export type PdfJob = 'analyze' | 'find' | 'extract';
 export type PdfCancelReason = 'superseded' | 'cancelled';
 
 interface Active { token: number; stop: (err: AppError) => void }
@@ -63,7 +73,7 @@ interface Active { token: number; stop: (err: AppError) => void }
  */
 export class PdfRunner {
   private readonly limits: PdfLimits;
-  private readonly active: Record<PdfJob, Active | null> = { analyze: null, find: null };
+  private readonly active: Record<PdfJob, Active | null> = { analyze: null, find: null, extract: null };
   private live = 0;
   private counter = 0;
   /** Completed analyses, by stored revision. A replaced original has a new revision, so a stale entry is never used. */
@@ -78,7 +88,7 @@ export class PdfRunner {
   busy(job: PdfJob): boolean { return this.active[job] !== null; }
 
   cancel(job: PdfJob | 'all' = 'all', reason: PdfCancelReason = 'cancelled'): void {
-    const jobs: PdfJob[] = job === 'all' ? ['analyze', 'find'] : [job];
+    const jobs: PdfJob[] = job === 'all' ? ['analyze', 'find', 'extract'] : [job];
     for (const j of jobs) {
       this.active[j]?.stop(new AppError('CANCELLED', reason === 'superseded' ? 'This request was replaced by a newer one.' : 'The request was cancelled.', { kind: 'pdf_cancelled', job: j, reason }));
     }
@@ -146,16 +156,40 @@ export class PdfRunner {
     });
   }
 
+  /**
+   * The text layer of every page, for indexing. Pages without a text layer come back with hasText: false and no text (a scanned
+   * page is reported, never guessed at). Runs in the same cancellable, bounded worker as search; it gets a longer time budget than a
+   * search because it reads every page, and partial says when that budget ran out before the last page.
+   */
+  extract(absPath: string): Promise<PdfExtraction> {
+    const pages: PdfExtractedPage[] = [];
+    let pageCount = 0;
+    let skipped = 0;
+    return this.run<PdfExtraction>('extract', absPath, { needle: undefined }, {
+      needsMeta: true,
+      onMessage: (m) => {
+        if (m.t === 'meta') pageCount = m.meta.pageCount;
+        else if (m.t === 'page') {
+          if (m.skipped) { skipped++; return; }
+          pages.push({ pageIndex: m.i, text: m.text ?? '', hasText: m.hasText === true });
+        }
+      },
+      hitCount: () => 0,
+      onSlow: () => { skipped++; },
+      result: (truncated) => ({ pageCount, pages, skipped, partial: truncated || pages.length + skipped < pageCount })
+    }, { pageMs: 15_000, softBudgetMs: 240_000, totalMs: 270_000 });
+  }
+
   private run<R>(job: PdfJob, absPath: string, extra: { needle: string | undefined }, h: {
     needsMeta: boolean;
     onMessage(m: PdfWorkerMessage): void;
     hitCount(): number;
     onSlow?(): void;
     result(truncated: boolean): R;
-  }): Promise<R> {
+  }, override: Partial<PdfLimits> = {}): Promise<R> {
     this.cancel(job, 'superseded');
     const token = ++this.counter;
-    const L = this.limits;
+    const L = { ...this.limits, ...override };
     const started = Date.now();
 
     return new Promise<R>((resolve, reject) => {
@@ -165,6 +199,15 @@ export class PdfRunner {
       let current = -1;
       let finished = false;
       let metaSeen = false;
+      let messages = 0;
+      let spawns = 0;
+      // Task 14: timing facts attached to every TIMEOUT (no paths, no content) and written to the log, so a recurrence of the
+      // unexplained smoke failure says which limit fired and whether the worker had answered at all.
+      const timeoutError = (message: string, phase: string, timer: string): AppError => {
+        const details = { kind: 'pdf_timeout', phase, job, timer, elapsedMs: Date.now() - started, workerMessages: messages, workerStarts: spawns, metaSeen, pageMs: L.pageMs };
+        console.warn('[nocturne] pdf timeout ' + JSON.stringify(details));
+        return new AppError('TIMEOUT', message, details);
+      };
 
       const cleanup = (): void => {
         if (pageTimer) clearTimeout(pageTimer);
@@ -196,7 +239,7 @@ export class PdfRunner {
 
       const spawn = (startIndex: number): void => {
         const remainingSoft = L.softBudgetMs - (Date.now() - started);
-        if (remainingSoft <= 0) { if (h.needsMeta && !metaSeen) fail(new AppError('TIMEOUT', 'This PDF took too long to open.', { kind: 'pdf_timeout', phase: 'open' })); else succeed(true); return; }
+        if (remainingSoft <= 0) { if (h.needsMeta && !metaSeen) fail(timeoutError('This PDF took too long to open.', 'open', 'soft_budget')); else succeed(true); return; }
         const data: PdfWorkerData = { kind: 'nocturne-pdf-worker', job, absPath, assets: this.assets, needle: extra.needle, startIndex, budgetMs: remainingSoft, maxHits: L.maxHits - h.hitCount() };
         let w: Worker;
         try {
@@ -206,12 +249,14 @@ export class PdfRunner {
           return;
         }
         worker = w;
+        spawns++;
         this.live++;
         w.once('exit', () => { this.live--; });
         current = -1;
         armPage();
         w.on('message', (m: PdfWorkerMessage) => {
           if (finished || worker !== w) return;
+          messages++;
           switch (m.t) {
             case 'meta': metaSeen = true; h.onMessage(m); armPage(); break;
             case 'start': current = m.i; armPage(); break;
@@ -236,7 +281,7 @@ export class PdfRunner {
         if (w) { w.removeAllListeners('message'); w.removeAllListeners('error'); w.on('error', () => undefined); void w.terminate().catch(() => undefined); }
         if (stuck < 0) {
           if (h.needsMeta && metaSeen) { succeed(true); return; }
-          fail(new AppError('TIMEOUT', job === 'analyze' ? 'This PDF took too long to open.' : 'The search could not read this document in time.', { kind: 'pdf_timeout', phase: 'open' }));
+          fail(timeoutError(job === 'analyze' ? 'This PDF took too long to open.' : 'The search could not read this document in time.', 'open', 'first_message'));
           return;
         }
         // Abandon the one slow page and carry on after it. For an analysis the page simply stays unchecked ('?').
@@ -246,7 +291,7 @@ export class PdfRunner {
 
       totalTimer = setTimeout(() => {
         if (h.needsMeta && metaSeen) { succeed(true); return; }
-        fail(new AppError('TIMEOUT', job === 'analyze' ? 'This PDF took too long to open.' : 'The search took too long and was stopped. Try a more specific search.', { kind: 'pdf_timeout', phase: 'total', job }));
+        fail(timeoutError(job === 'analyze' ? 'This PDF took too long to open.' : 'The search took too long and was stopped. Try a more specific search.', 'total', 'total'));
       }, L.totalMs);
       spawn(0);
     });

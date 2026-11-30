@@ -1,0 +1,60 @@
+# Windows packaging for the Nocturne alpha (Task 15, first slice). See docs/TECH_DECISIONS.md ("Packaging decisions").
+# Run through `npm run package` (scripts/package.mjs), which builds first and writes build-info.json and the notices.
+appId: com.nocturne.academy
+productName: Nocturne
+copyright: Copyright (c) 2026 Nocturne contributors
+directories:
+  output: ../../release
+  buildResources: resources
+# Only the built bundles ship (never out/smoke-*, out/qa-shots, sources, tests or design/). Production dependencies are
+# collected by electron-builder from apps/desktop/package.json "dependencies" (pdfjs-dist and its optional @napi-rs/canvas).
+files:
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+  - package.json
+  - "!**/*.map"
+  - "!node_modules/pdfjs-dist/{build,web,types,image_decoders}/**"
+  - "!node_modules/pdfjs-dist/{README.md,CODE_OF_CONDUCT.md,webpack.mjs}"
+asar: true
+# Native Skia binding used by pdf.js in the PDF worker thread: a .node file cannot be loaded from inside an asar archive.
+asarUnpack:
+  - node_modules/@napi-rs/**
+npmRebuild: false
+extraResources:
+  - from: out/build-info.json
+    to: build-info.json
+  - from: out/THIRD_PARTY_LICENSES.txt
+    to: THIRD_PARTY_LICENSES.txt
+  - from: ../../THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
+  - from: ../../LICENSE
+    to: LICENSE.nocturne.txt
+# No update feed: there is no electron-updater dependency and no publish provider, so the app cannot update itself.
+publish: null
+win:
+  icon: resources/icon.ico
+  target:
+    - { target: nsis, arch: x64 }
+    - { target: zip, arch: x64 }
+  requestedExecutionLevel: asInvoker
+  artifactName: Nocturne-Portable-${version}-x64.${ext}   # the zip; the NSIS installer sets its own name below
+  # No code-signing certificate is available: the build is UNSIGNED and Windows SmartScreen will warn.
+  signExecutable: false
+nsis:
+  oneClick: true          # one-click installers are always per-user (no administrator prompt)
+  perMachine: false
+  allowElevation: false
+  runAfterFinish: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false   # books and manuscripts are never removed by the uninstaller
+  artifactName: Nocturne-Setup-${version}-x64.${ext}
+# Electron fuses: no Node-as-runtime, no inspector flags, only the integrity-checked app.asar loads.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true

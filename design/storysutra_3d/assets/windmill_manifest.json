@@ -1,0 +1,91 @@
+{
+  "source": "C:\\Users\\apri4\\OneDrive\\Documents\\ChatGPT\\book_writer_llm_integration\\design/academy_world/storysutra_gui_turntable/StorySutra_GUI_Localized_Mist_v3_visible.blend",
+  "source_sha256": "d7e6cb0d678c5d89a1a63b4fca98c698676942cbdff0cd3179030d13e01c579e",
+  "source_unchanged": true,
+  "output": "C:\\Users\\apri4\\OneDrive\\Documents\\ChatGPT\\book_writer_llm_integration\\design\\storysutra_3d/assets/windmill.glb",
+  "output_bytes": 11869616,
+  "geometry": [
+    {
+      "name": "Windmill_Tower",
+      "source_faces": 4892818,
+      "runtime_faces": 79896,
+      "runtime_vertices": 67696
+    },
+    {
+      "name": "Windmill_Blades",
+      "source_faces": 19529,
+      "runtime_faces": 12000,
+      "runtime_vertices": 20750
+    }
+  ],
+  "rotor_pivot_blender": [
+    0.6701102256774902,
+    -0.37405848503112793,
+    2.2171058654785156
+  ],
+  "spin_axis_gltf": [
+    0.8957383370837081,
+    -0.008651467808830405,
+    0.4444974505925384
+  ],
+  "memory": {
+    "working_set_bytes": 490631168,
+    "peak_working_set_bytes": 5410451456,
+    "private_commit_bytes": 501026816,
+    "peak_private_commit_bytes": 5605388288
+  },
+  "system": {
+    "total_gib": 31.734722137451172,
+    "available_gib": 10.52450942993164,
+    "load_percent": 66
+  },
+  "uncompressed_runtime_bytes": 21292872,
+  "embedded_texture_optimization": [
+    {
+      "name": "tripo_image_96953517-93b2-4f94-b031-d2bbe550044b_2",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "before_bytes": 5300064,
+      "after_bytes": 1982917,
+      "mimeType": "image/png"
+    },
+    {
+      "name": "tripo_image_96953517-93b2-4f94-b031-d2bbe550044b_0_0",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "before_bytes": 5729789,
+      "after_bytes": 2294917,
+      "mimeType": "image/jpeg"
+    },
+    {
+      "name": "tripo_node_3f354e15-ee7f-40e4-bab3-1e6d66566dec_Metallic-tripo_node_3f354e15-ee7f-40e4-bab3-1e6d66566dec_Roughness",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "before_bytes": 2990532,
+      "after_bytes": 1589384,
+      "mimeType": "image/png"
+    },
+    {
+      "name": "Windmill_ProjectedBaseColor",
+      "dimensions": [
+        3072,
+        2048
+      ],
+      "before_bytes": 2672518,
+      "after_bytes": 1402436,
+      "mimeType": "image/jpeg"
+    }
+  ],
+  "appearance_method": "Continuous remeshed tower with six-view projected Blender appearance atlas, unlit tower; real-time blades",
+  "projected_atlas": [
+    3072,
+    2048
+  ],
+  "runtime_blend": "C:\\Users\\apri4\\OneDrive\\Documents\\ChatGPT\\book_writer_llm_integration\\design\\storysutra_3d/Windmill_Runtime_Projected.blend"
+}

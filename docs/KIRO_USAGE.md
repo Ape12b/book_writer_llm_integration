@@ -20,6 +20,12 @@ pm run smoke (68 UI checks), screenshot review | Uncommitted. Files: pps/deskto
 | 2026-12-02 | Kiro Crew worker agent (dispatched session), following design/plunder_and_prose/BRIEF.md | Plunder & Prose phase 3 (cover decay, goals, emblem) | Presentation helpers in the haunting model, test-only clock (apps/desktop/src/main/test-clock.ts), goal creation on the injectable clock, cover decay overlays on the project picker, Writing Hall panel, hub and Library cards, goal editor, short session timer and Complete session, hold/resume, focused-minutes meter, decay settings in Preferences, and design/plunder_and_prose/phase3_qa.cjs. | typecheck, npm test (1365 passed, 20 skipped), npm run build, phase3_qa.cjs real-Electron run (88 checks). Screenshots were captured but NOT viewed (no image viewer): visual review UNPERFORMED. | Uncommitted. |
 | 2026-12-01 | Kiro Crew worker agent (dispatched session), following design/plunder_and_prose/BRIEF.md | Plunder & Prose phase 4 (Read before the bell, Take a breath, delivery) | Pure challenge rules with tests (`ui/pp/readChallenge.ts`), one managed tick wired to the shared `challengeReducer` (`ui/pp/ReadBeforeBell.tsx`, mounted in `ReaderShell` so EPUB, PDF and DOCX share it), a Shell-level Take a breath entry with a refuge overlay that restores route, scroll, selection and focus (`ui/pp/RefugeLayer.tsx`, `refuge.ts`), a registry that stops librarian audio, `lantern` art request, `package.mjs --out=<folder in release/>` with a guard and test so a candidate cannot delete other release folders, QA runner, stale hub QA expectations updated, a separate candidate in `release/plunder-prose-candidate-1`. The GUI, art, meditation recordings and whale game were made with Codex and were only integrated and left unchanged here. | `design/plunder_and_prose/phase4_qa.cjs` (126 checks in the real app), phases 1 to 3 (18, 51, 88), hub integration (29), meditation (34), whale swim (46); unit tests in `npm test`; what stays open is listed in the Plunder & Prose section of `.kiro/specs/nocturne-refinement/tasks.md` | Uncommitted. Files: `apps/desktop/src/ui/pp/*`, `ui/reader/ReaderShell.tsx`, `ui/app/Shell.tsx`, `apps/desktop/scripts/*`, `design/plunder_and_prose/*` |
 
+## Attribution summary
+
+- **Kiro implementation (earlier):** the rows in the table above, including Tasks 1 to 3 and the Kiro Crew Plunder & Prose phases 1 to 4. Their "Uncommitted" commit column reflects when they were written and was not re-checked in the review below.
+- **Codex (recent):** the December 3 and December 4 entries below (readability and Lookout, Cursed Crew gallery, reading and brainstorming, journal and Banshee spirit), plus the original handoff, specs and art.
+- **Kiro file review (this session):** the final entry at the end of this file. It performed no implementation.
+
 ## December 3, 2026 — Codex-assisted readability and Lookout refinement
 
 This entry records Codex-assisted UI work, not Kiro implementation. The existing Kiro evidence and specifications above were preserved.
@@ -57,3 +63,23 @@ The owner explicitly approved implementation of the journal card workflow and on
 This is a Codex-assisted amendment, not work attributed to Kiro. The existing Kiro specifications were inspected and extended without changing earlier acceptance records. Scope excludes a geographical map, new autonomous agents, voice, character rigging and curse-breaking mechanics. Summary generation and reference discussion use existing configured providers with explicit opt-in/source approvals; no live model loading was used for validation.
 
 Actual screenshots, validation logs and remaining native/provider/accessibility limits are recorded in [the journal and spirit review](../design/plunder_and_prose/journal_spirit_review/README.md). Browser checks use isolated fixtures and do not import sample content into the owner's real library. These implementation notes do not claim public release, submission or packaged installer acceptance.
+
+## Final bounded documentation review — Kiro IDE, file-reading and editing only
+
+This is a new review following `.kiro/specs/submission-release/tasks.md`, not a continuation of the earlier NF-03 task. It is dated by the session, not backdated. Kiro implemented no application features here.
+
+**Files read:** `README.md`, `KIRO_START_HERE.md`, `docs/DEMO_GUIDE.md`, `docs/KIRO_USAGE.md`, `docs/KIROWEEN_SUBMISSION.md`, `apps/desktop/package.json`, `apps/desktop/electron-builder.yml`, `apps/desktop/scripts/package.mjs`, `apps/desktop/scripts/release-clean.mjs`, `package.json`, `.gitignore`, the first lines of `LICENSE`, `sample-books/README.md`, `scripts/demo/install-bloodforger.mjs` (first 80 lines), and the review task file.
+
+**Not read:** `.kiro/steering/`, `.kiro/specs/nocturne-refinement/`, `docs/ALPHA_EVALUATION.md`, `smoke.mjs`, `release-clean.test.ts`, `package-lock.json`, `THIRD_PARTY_NOTICES.md`, the rest of `scripts/demo/`, and all personal profiles, credentials, transcripts, databases and logs.
+
+**Findings:** README, the Kiro start guide and the demo guide agree on the rooms, the Bloodforger figures (3 chapters, 9 scenes, 2,958 words, 19 lore entries, 197 references), the packaging command and the unsigned, non-updating build. The electron-builder file list ships only `out/main`, `out/preload` and `out/renderer`, excludes source maps and keeps notices as extra resources. The package script confines `--out` to `release/` and deletes only known build outputs.
+
+**Edits (documentation and metadata only):**
+- `docs/DEMO_GUIDE.md`: documented that the demo installer bundles with `rolldown` into the ignored `.preview-tools/bloodforger-installer/` folder.
+- `docs/KIROWEEN_SUBMISSION.md`: added a review note marking the 2026-11-24 status table as out of date. The original table was preserved.
+- `package.json`: replaced the stale "enchanted reading and writing academy" description. Package names, IPC names, migrations and data paths were not changed.
+- `docs/KIRO_USAGE.md`: added an attribution summary and this entry.
+
+**Not run or not verified:** no terminal build, tests, type check, packaging, smoke test, installer or portable run, checksum, sensitive-data scan, file manifest or public-visibility check. One no-op `echo` was run in the terminal by mistake before switching to file tools. It read and changed nothing. I did not confirm that bundled OCR assets and runtime art end up under `out/renderer` (the `prepare-ocr-assets.mjs` script and build configuration were not read). I did not confirm that `rolldown` resolves from the lockfile. The README's "npm 11+" is not enforced by `engines` and was not checked.
+
+**Remaining issues:** the "Uncommitted" entries in the Kiro rows above were not rechecked against git history. Three early table rows contain damaged characters (for example `pm run check`, `pps/desktop`) from an earlier edit. They were kept as found. The comments in `electron-builder.yml` and `package.mjs` still say "Nocturne alpha". The package-time checks, public-repository checks, the sensitive-data scan, a clean-machine installer test and the submission steps all remain with the packaging pass and the owner.

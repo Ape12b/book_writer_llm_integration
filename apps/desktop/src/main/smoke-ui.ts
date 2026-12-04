@@ -168,7 +168,10 @@ async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeCont
   await sleep(400);
   // Follow the visible Board the ship button and real room hotspot; no old animation API or legacy top-bar navigation.
   const startedAtOpening=await js<boolean>(`!!document.querySelector('.opening-board, .opening-entry button')`);
-  if (startedAtOpening || await js<boolean>(`!!document.querySelector('.story-hub')`)) {
+  // Recovery deliberately blocks the opening/hub until the user chooses. Let
+  // its dedicated phase inspect and resolve that modal before any navigation.
+  const recovering=await js<boolean>(`!!document.querySelector('dialog.recovery[open], dialog.record-recovery[open]')`);
+  if (!recovering && (startedAtOpening || await js<boolean>(`!!document.querySelector('.story-hub')`))) {
     await navigateSmoke(win, 'library');
     const opened=await until(`!!document.querySelector('.hold-topbar .academy-button')`, 10000);
     if(startedAtOpening)check('the visible opening entry leads through the ship into a workspace',opened);

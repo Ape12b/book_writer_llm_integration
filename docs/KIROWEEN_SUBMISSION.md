@@ -52,3 +52,7 @@ Done locally (not published):
 | Judge access to a test build for the required period | Not done | Owner |
 | English description, demo video (public YouTube, under 3 minutes), final submission, legal declarations | Not done | Owner |
 | Final checklist with real repository, release and demo URLs | Not done; no URLs exist | Owner |
+
+## Review note (file-based, after the table above was written)
+
+The table above is the 2026-11-24 record and is kept as written. Several of its statements are now out of date: the owner reports the repository is public, the product is now named Prose & Plunder, and `docs/KIRO_USAGE.md` now has entries. A later file-only review did not verify the repository's visibility, the tracked `.kiro` file count, any installer, or any URL, so none of the checkboxes above are ticked here. The owner must re-verify each item against the live repository and the official rules before submission.

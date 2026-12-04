@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "license": "MIT",
-  "description": "Nocturne: enchanted reading and writing academy (Windows desktop).",
+  "description": "Prose & Plunder (internal name: Nocturne): haunted-ship reading and writing desktop app for Windows.",
   "engines": { "node": ">=24.0.0" },
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {

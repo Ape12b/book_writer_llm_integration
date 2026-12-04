@@ -14,7 +14,7 @@ npm run dev
 
 The installer uses the app's real project, document, lore and mention repositories. It validates input before writing, creates the project transactionally, checks all mention anchors and rebuilds real counts. Repeating it identifies the existing demo instead of duplicating or overwriting author edits. For an existing catalogue it saves a catalog snapshot first and checks that existing project bodies/lore remain unchanged. Prefer the fresh isolated directory above when demonstrating or testing.
 
-The installer script bundles its runner with `rolldown` into the Git-ignored `.preview-tools/bloodforger-installer/` folder before it runs. `rolldown` is not listed in the root `package.json`, so it must be present in `node_modules` after `npm ci` (it is not verified here which package supplies it). That temporary folder is a local generated artefact and must not be packaged or committed.
+The installer script bundles its runner with `rolldown` into the Git-ignored `.preview-tools/bloodforger-installer/` folder before it runs. The locked Vite/electron-vite build dependency tree supplies `rolldown`; the release preparation verified that resolution with `npm ls rolldown`. That temporary folder is a local generated artefact and must not be packaged or committed. This dependency check was performed by the Codex-assisted release pass, after Kiro's file review.
 
 `app-data` and the generated report are ignored by Git. Do not upload a personal catalogue. The source story is [voyage-of-the-bloodforger.json](../scripts/demo/voyage-of-the-bloodforger.json).
 

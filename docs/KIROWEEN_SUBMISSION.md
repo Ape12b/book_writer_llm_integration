@@ -1,5 +1,20 @@
 # Kiroween 2026 release gate
 
+## Current release preparation — December 4, 2026
+
+The historical checklist and November status table below are preserved. This update records the later Codex-assisted release pass, separate from Kiro's file-based review in `docs/KIRO_USAGE.md`.
+
+- The [source repository](https://github.com/Ape12b/book_writer_llm_integration) is public. Unauthenticated GitHub access and the published `master` commit were verified after the owner's explicit visibility approval.
+- Root `.kiro` remains tracked, including the original specs/steering and the bounded submission review. The current source and all three pre-existing commits were scanned for common credential patterns and private profile/database/environment paths; no matches were found. This does not certify binary-media rights.
+- TypeScript, production compilation, repository hygiene and safe release-output checks passed. The full source suite had 1,599 passes, 20 skips and two Windows sandbox junction-creation failures; all 30 staging tests, including those two, then passed outside the sandbox.
+- The rebuilt Windows package passed **69 native packaged manuscript checks**, including typing/autosave, structure, focus, project switching, simulated failed-save retry and explicit recovery after restart. A stale picker-text selector and recovery-modal bootstrap in the test harness were corrected without changing runtime app behavior.
+- Installer and portable ZIP artifacts and `SHA256SUMS.txt` were produced in the separate `release/kiroween-submission` folder. The archive contains required ship/crew/OCR resources and excludes personal catalogues, environment files, source maps and QA captures. Download publication is tracked separately from a successful local build.
+- Kiro completed a genuine new documentation/metadata review and recorded the files read, edits made and limits in its own usage record. It did not run the build, tests, package, sensitive-data scan or publication.
+- Clean-machine installer installation/uninstallation remains **untested**. This is an unsigned evaluation build with no automatic updater. Native packaged checks use isolated local profiles, not another PC.
+- The narrated demo is a local **2 minute 50 second** first cut for owner review. Public YouTube upload, final Devpost submission and legal/eligibility declarations are not completed by preparing this release.
+
+## Official requirements and historical checklist
+
 Verified November 21, 2026. Recheck official pages before submission; this checklist is not an eligibility ruling.
 
 ## Official requirements

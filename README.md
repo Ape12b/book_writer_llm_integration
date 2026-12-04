@@ -2,6 +2,8 @@
 
 A haunted pirate ship for reading, writing and building fictional worlds. Cinematic rooms lead into practical desktop workspaces, with local storage and optional, permission-scoped AI assistance.
 
+**[Download the Windows evaluation build](https://github.com/Ape12b/book_writer_llm_integration/releases/tag/kiroween-2026)** — installer, portable ZIP and verified SHA-256 checksums.
+
 Built for **Kiroween 2026** using Kiro's spec-driven implementation, steering and later Codex-assisted integration and visual refinement. [Actual development evidence](docs/KIRO_USAGE.md) distinguishes these contributions. The original internal package name is Nocturne; it remains in storage paths and package identifiers for compatibility.
 
 ## Explore the ship

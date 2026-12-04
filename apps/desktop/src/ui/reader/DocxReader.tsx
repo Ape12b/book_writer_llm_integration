@@ -563,7 +563,7 @@ export function DocxReader({ entry, go }: { entry: LibraryEntry; go(path: string
           )}
           {create.state !== 'idle' && (
             <span role="group" aria-label="Create editable project" className="docx-create-confirm" data-testid="docx-create-confirm">
-              <span className="small">Creates a new project in the Writing Hall from this document’s text. The original DOCX stays as it is.</span>
+              <span className="small">Creates a new project in Captain’s Quarters from this document’s text. The original DOCX stays as it is.</span>
               <button type="button" data-action="docx-create-confirm" disabled={create.state === 'busy'} onClick={() => void confirmCreate()}>{create.state === 'busy' ? 'Creating…' : 'Create project'}</button>
               <button type="button" className="secondary" data-action="docx-create-cancel" disabled={create.state === 'busy'} onClick={() => setCreate({ state: 'idle', done: null })}>Cancel</button>
             </span>
@@ -571,7 +571,7 @@ export function DocxReader({ entry, go }: { entry: LibraryEntry; go(path: string
           {create.done && (
             <span role="status" className="small docx-created" data-testid="docx-created">
               Created an editable project with {create.done.chapters} chapter{create.done.chapters === 1 ? '' : 's'}.
-              <button type="button" data-action="docx-open-project" onClick={() => { app.selectProject(create.done!.projectId); go(`/writing/${create.done!.projectId}/manuscript`); }}>Open in Writing Hall</button>
+              <button type="button" data-action="docx-open-project" onClick={() => { app.selectProject(create.done!.projectId); go(`/writing/${create.done!.projectId}/manuscript`); }}>Open in Captain’s Quarters</button>
             </span>
           )}
         </>

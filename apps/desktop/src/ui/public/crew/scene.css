@@ -1,0 +1,32 @@
+/* Shared by the React canvas and the optional standalone viewer; no global application resets. */
+.crew-standalone-page{width:100vw;height:100svh;margin:0;overflow:hidden;background:#07171b}
+.crew-viewer{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;isolation:isolate;container-type:inline-size;background:transparent;color:#e2ebe8;font:14px/1.4 var(--pp-font-ui,'Segoe UI',sans-serif);color-scheme:dark}
+.crew-viewer *{box-sizing:border-box}
+.crew-viewer .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.crew-viewer #crew-canvas{position:absolute;inset:34px 0 78px;display:block;width:100%;height:calc(100% - 112px);opacity:0;pointer-events:none;cursor:grab;touch-action:none;outline-offset:-3px;transition:none}
+.crew-viewer #crew-canvas.dragging{cursor:grabbing}
+.crew-viewer[data-status=ready] #crew-canvas{opacity:1;pointer-events:auto}
+.crew-viewer .crew-atmosphere{position:absolute;inset:0;overflow:hidden;z-index:1;pointer-events:none;opacity:1;background:transparent;transition:opacity .2s ease}
+.crew-viewer .crew-mist{position:absolute;left:12%;width:76%;height:45%;background:radial-gradient(ellipse at 35% 55%,#79c4b91c,transparent 52%),radial-gradient(ellipse at 65% 58%,#9cbdac20,transparent 52%);animation:crew-mist-drift 7s ease-in-out infinite alternate}
+.crew-viewer .crew-mist-far{top:18%;opacity:.45}
+.crew-viewer .crew-mist-near{top:37%;animation-delay:-3s;animation-direction:alternate-reverse}
+.crew-viewer .crew-loading-seal{position:absolute;top:45%;left:50%;width:42px;height:42px;margin-left:-21px;border:1px solid #d6b87980;border-right-color:transparent;border-radius:50%;box-shadow:0 0 18px #83cfc11c;animation:crew-seal-turn 2s linear infinite}
+.crew-viewer[data-status=ready] .crew-atmosphere{opacity:0}
+.crew-viewer[data-status=error] .crew-loading-seal{display:none}
+.crew-viewer[data-status=ready] .crew-mist,.crew-viewer[data-status=ready] .crew-loading-seal,.crew-viewer[data-status=error] .crew-mist,.crew-viewer[data-paused=true] .crew-mist,.crew-viewer[data-paused=true] .crew-loading-seal,.crew-viewer[data-hidden=true] .crew-mist,.crew-viewer[data-hidden=true] .crew-loading-seal{animation-play-state:paused}
+@keyframes crew-mist-drift{from{transform:translate(-2%,3%)}to{transform:translate(5%,-3%)}}
+@keyframes crew-seal-turn{to{transform:rotate(360deg)}}
+.crew-viewer .view-hint{position:absolute;top:14px;left:16px;right:16px;z-index:2;margin:0;text-align:center;color:#b5c8c7;font-size:12px;pointer-events:none;text-shadow:0 1px 5px #061419}
+.crew-viewer .viewer-status{position:absolute;left:20px;right:20px;bottom:86px;z-index:2;display:grid;justify-items:center;gap:8px;text-align:center}
+.crew-viewer .viewer-status p{max-width:44ch;margin:0;padding:8px 12px;border-radius:6px;background:#061419c9;color:#e2ebe8;font-size:13px}
+.crew-viewer[data-status=ready] .viewer-status{display:none}
+.crew-viewer .view-controls{position:absolute;left:12px;right:12px;bottom:14px;z-index:4;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:8px;border:1px solid #30484d;border-radius:9px;background:#0a1d23ed}
+.crew-viewer button{min-height:32px;padding:6px 10px;border:1px solid #68878b;border-radius:6px;background:#183239;color:#e2ebe8;font:500 13px/1.35 var(--pp-font-ui,'Segoe UI',sans-serif);cursor:pointer}
+.crew-viewer button:hover{background:#24434a;border-color:#c8aa72}
+.crew-viewer button:disabled{opacity:.45;cursor:default}
+.crew-viewer :focus-visible{outline:2px solid #65d8cd;outline-offset:3px}
+.crew-viewer .crew-boot-error{position:absolute;inset:30% 20% auto;z-index:5;text-align:center;font-size:13px}
+@container(max-width:460px){.crew-viewer .view-controls{gap:5px;padding:7px;bottom:10px}.crew-viewer button{padding:5px 8px;font-size:12px}.crew-viewer .viewer-status{bottom:115px}.crew-viewer .view-hint{font-size:11px}.crew-viewer #crew-canvas{bottom:108px;height:calc(100% - 142px)}}
+.crew-viewer[data-reduced=true] *{animation:none!important;transition:none!important}
+.crew-viewer[data-paused=true] *,.crew-viewer[data-hidden=true] *{transition:none!important}
+@media(prefers-reduced-motion:reduce){.crew-viewer *{animation:none!important;transition:none!important}}

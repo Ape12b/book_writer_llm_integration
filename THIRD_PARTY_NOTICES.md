@@ -24,7 +24,7 @@ No publication or comprehensive rights clearance has been performed by creating 
 
 <!-- BEGIN GENERATED: production dependencies (apps/desktop/scripts/licenses.mjs) -->
 
-Generated from the installed dependency tree; do not edit by hand. Includes everything bundled into the renderer or loaded at run time (not dev tooling).
+Generated from the installed dependency tree and the explicit vendored Crew-codec inventory; do not edit by hand. Includes everything bundled into the renderer or loaded at run time (not dev tooling).
 
 | Package | Version | License |
 | --- | --- | --- |
@@ -33,6 +33,8 @@ Generated from the installed dependency tree; do not edit by hand. Includes ever
 | @floating-ui/utils | 0.2.12 | MIT |
 | @napi-rs/canvas | 1.2.0 | MIT |
 | @napi-rs/canvas-win32-x64-msvc | 1.2.0 | MIT |
+| @rive-app/react-webgl2 | 4.42.0 | MIT |
+| @rive-app/webgl2 | 2.57.0 | MIT |
 | @tiptap/core | 3.35.0 | MIT |
 | @tiptap/extension-blockquote | 3.35.0 | MIT |
 | @tiptap/extension-bold | 3.35.0 | MIT |
@@ -87,4 +89,29 @@ Generated from the installed dependency tree; do not edit by hand. Includes ever
 | uuid | 14.0.3 | MIT |
 | w3c-keyname | 2.2.8 | MIT |
 
+### Vendored Crew geometry codecs
+
+These static modules are outside the npm scan. They are bundled locally, loaded only when a GLB declares compression, and require no runtime CDN. Their full license texts are also included in the generated packaged `THIRD_PARTY_LICENSES.txt`.
+
+- **Three.js Crew Draco loader and static worker — r187 (MIT).** [Official source](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/DRACOLoader.js). Three.js authors. The loader import points to the existing local Three runtime; the worker body uses local importScripts instead of a blob wrapper and forwards initialization failures.
+  Files: `apps/desktop/src/ui/public/crew/vendor/DRACOLoader.js`, `apps/desktop/src/ui/public/crew/vendor/draco/draco-worker.js`. Local license: [THREE-LICENSE.txt](apps/desktop/src/ui/public/crew/vendor/THREE-LICENSE.txt).
+- **Meshopt / meshoptimizer geometry decoder — 1.1 (Three.js r187 distribution) (MIT).** [Official source](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/libs/meshopt_decoder.module.js). Copyright (c) 2016-2026 Arseny Kapoulkine. The upstream module is unmodified and used without its optional blob-worker path.
+  Files: `apps/desktop/src/ui/public/crew/vendor/meshopt_decoder.module.js`. Local license: [MESHOPT-LICENSE.txt](apps/desktop/src/ui/public/crew/vendor/MESHOPT-LICENSE.txt).
+- **Draco glTF geometry decoder — glTF build distributed with Three.js r187 (Apache-2.0).** [Official source](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/libs/draco/gltf). Google Draco authors. The JavaScript wrapper and WebAssembly decoder are unmodified. The application adapter uses one same-origin static worker, released after decoding.
+  Files: `apps/desktop/src/ui/public/crew/vendor/draco/draco_wasm_wrapper.js`, `apps/desktop/src/ui/public/crew/vendor/draco/draco_decoder.wasm`. Local license: [draco/LICENSE.txt](apps/desktop/src/ui/public/crew/vendor/draco/LICENSE.txt).
+
+Additional provenance and the CPU-only test-vector attribution are in [the vendor README](apps/desktop/src/ui/public/crew/vendor/README.md).
+
 <!-- END GENERATED -->
+
+## Plunder & Prose GUI art and vendored modules (formerly StorySutra)
+
+The luminous whale renderer bundles Three.js under the MIT license (`apps/desktop/src/ui/public/whale/vendor/THREE-LICENSE.txt`) and Outfit under the SIL Open Font License (`apps/desktop/src/ui/public/whale/assets/Outfit-OFL.txt`). These static modules are outside npm's production dependency scan; their original notices ship with the renderer.
+
+The user-provided animated whale and existing Blender island art were reused from their local projects. Whale-call audio is credited to NOAA Fisheries, Sounds in the Ocean: Mammals (Meno-song NOAA PAGroup 13 humpback clip). Introduction music comes from the user's supplied reference video, as recorded in the bundled `whale/assets/audio/credits.json`; this is provenance, not a separate commercial music license. Meditation guidance is original prose generated with ElevenLabs' Brian voice and Eleven Multilingual v2 through the user's account, approved on 30 November 2026. The runtime contains the exported audio, with no ElevenLabs credentials or cloud calls; its production metadata is in `meditation/voice_provenance.json`. The gong and ocean ambience are synthesized locally. See `docs/STORYSUTRA_GUI_INTEGRATION.md` for art and canonical-text sources.
+
+Plunder & Prose integration additions (phases 1 to 4) add no npm dependency and no third-party asset. The lantern, shadow, librarian, doorway and decay visuals are original temporary CSS/SVG placeholders (`data-art="temporary"`) until the artwork in `design/plunder_and_prose/asset_requests.json` is produced; no raw stock reference is shipped. The shriek is synthesized in the browser (Web Audio), nothing is fetched. The ElevenLabs recordings (voice "Brian", model Eleven Multilingual v2; see `apps/desktop/src/ui/public/meditation/voice_provenance.json`) were generated by the owner and are bundled as approved by the owner; the owner must confirm that the ElevenLabs plan used permits public redistribution before any public release (UNVERIFIED here). The reflection verses carry their own attribution in the app and were not re-audited in this integration.
+
+## Local selected-region OCR
+
+Selected PDF regions use **Tesseract.js 7.0.0** and **tesseract.js-core 7.0.0**, both Apache-2.0, with the English LSTM data from **@tesseract.js-data/eng 1.0.0** (package metadata: MIT; upstream data repository https://github.com/naptha/tessdata). The renderer bundles a single-worker CPU runtime and English data; it downloads no code or language model at runtime and uses no LLM service or GPU OCR. The unmodified upstream worker and embedded-WASM core, generated local language wrapper, license copies and SHA-256 manifest are in `apps/desktop/src/ui/public/ocr/`. The thin application bridge is pinned to the worker's version and supports cancellation during initialization.

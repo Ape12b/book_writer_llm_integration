@@ -112,6 +112,41 @@ async function world(models?: Record<string, number>) {
 }
 type World = Awaited<ReturnType<typeof world>>;
 
+describe('structured brainstorming retrieval', () => {
+  it('indexes authored adaptations and assignments while withholding immutable source quotations', async () => {
+    const w = await world();
+    const source = w.scene('Private reference', 'The hidden reference passage stays behind its own source permission.');
+    const act = w.store.acts.create(w.projectId, 'The homecoming');
+    const captured = w.store.capture.saveIdea({ projectId: w.projectId, title: 'A return after failure', body: 'Interpret the arrival as reconciliation.',
+      adaptation: 'Adapt the shipwreck into a hopeful reunion.', tags: ['reconciliation'], idempotencyKey: randomUUID(),
+      placements: [{ kind: 'act', id: act.id }], source: { kind: 'manuscript', documentId: source.id, documentRevision: source.revision,
+        blockId: String(source.editorJson.content[0]!.attrs!.id), quote: 'The hidden reference passage stays behind its own source permission.', prefix: '', suffix: '' } });
+    const character = w.store.lore.create({projectId:w.projectId,type:'character',title:'Lenora the navigator',body:'Her private biography must not be sent under a notes grant.'});
+    w.store.links.add({type:'note',id:captured.note.id},{type:'lore',id:character.id},'reunion motivation');
+    const ref: IndexSourceRef = { kind: 'project', targetId: w.projectId, part: 'notes' };
+    w.useEmbedding();
+    await rejects(w.k.startIndex(w.profile.id, ref), 'PERMISSION');
+    expect(w.mock.calls).toHaveLength(0);
+    w.approve(['notes']);
+    await w.k.startIndex(w.profile.id, ref); await w.k.whenIdle();
+    expect(w.mock.sentText()).toContain('hopeful reunion');
+    expect(w.mock.sentText()).toContain('The homecoming');
+    expect(w.mock.sentText()).toContain('Lenora the navigator');
+    expect(w.mock.sentText()).toContain('reunion motivation');
+    expect(w.mock.sentText()).not.toContain('private biography');
+    expect(w.mock.sentText()).not.toContain('hidden reference passage');
+    expect(w.store.knowledge.currentText({ kind: 'note', id: captured.note.id, revision: captured.note.revision })).toContain('hopeful reunion');
+    const before = w.store.notes.get(captured.note.id).revision;
+    w.store.acts.rename(act.id, act.revision, 'The difficult homecoming');
+    expect(w.store.knowledge.refState({ kind: 'note', id: captured.note.id, revision: before }).state).toBe('stale');
+    expect(w.store.notes.searchText(captured.note.id)).toContain('The difficult homecoming');
+    const linkedRevision = w.store.notes.get(captured.note.id).revision;
+    w.store.lore.update(character.id,character.revision,{title:'Lenora the cartographer'});
+    expect(w.store.knowledge.refState({kind:'note',id:captured.note.id,revision:linkedRevision}).state).toBe('stale');
+    expect(w.store.notes.searchText(captured.note.id)).toContain('Lenora the cartographer');
+  });
+});
+
 const rejects = async (p: Promise<unknown>, code: string, kind?: string): Promise<Record<string, unknown>> => {
   try { await p; } catch (e) {
     const err = e as { code?: string; details?: Record<string, unknown>; message?: string };
@@ -411,7 +446,7 @@ describe('extraction per format reuses the real adapters', () => {
     expect(locs.every((l) => l.kind === 'pdf' && l.pageCount === 6)).toBe(true);
   });
 
-  it('scanned PDF: reported as unindexable (no text layer, no OCR) and nothing is sent', async () => {
+  it('scanned PDF: indexing does not perform whole-document OCR and sends nothing', async () => {
     const w = await world();
     w.useEmbedding();
     const pdf = await w.importFile(join(FIX, 'pdf/lantern-almanac-scanned.pdf'));
@@ -422,7 +457,7 @@ describe('extraction per format reuses the real adapters', () => {
     const [u] = await w.k.units(w.profile.id);
     expect(u).toMatchObject({ state: 'failed', limitation: 'no_text_layer', hasIndex: false });
     expect(u!.limitationMessage).toMatch(/no text layer/);
-    expect(u!.limitationMessage).toMatch(/does not provide OCR/);
+    expect(u!.limitationMessage).toMatch(/Whole-document OCR is not performed during indexing/);
     expect(w.mock.calls).toHaveLength(0);
     expect(chunkRows(w, ref)).toBe(0);
   });

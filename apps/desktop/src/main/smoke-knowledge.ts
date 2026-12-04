@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { SmokeContext } from './smoke-ui';
 import { ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke } from './smoke-navigation';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -102,8 +103,8 @@ export async function runKnowledgeSmoke(win: BrowserWindow, phase: string, ctx: 
   const text = (sel: string) => js<string>(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? ''`);
   const dialogOpen = () => js<boolean>(`!!document.querySelector('[data-testid="unsaved-dialog"]')`);
   const openGrove = async () => {
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Grove').click()`);
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Grove' && document.querySelector('[data-grove-summary]')`, 'the Grove workspace');
+    await navigateSmoke(win, 'grove');
+    await must(`document.getElementById('workspace-heading')?.textContent?.endsWith('Grove') && document.querySelector('[data-grove-summary]')`, 'the Grove workspace');
     await must(`document.querySelector('.grove .grove-list')`, 'the Grove lists to load');
   };
   const tab = async (name: string) => {
@@ -142,7 +143,7 @@ export async function runKnowledgeSmoke(win: BrowserWindow, phase: string, ctx: 
     await ctx.imports.whenIdle();
     const book = store.library.list({ kind: 'imported' })[0]!;
     await wc.reload();
-    await must(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 'the Academy', 30000);
+    await must(`!!document.querySelector('.sections button, .hold-topbar, .story-hub')`, 'the Academy', 30000);
 
     // ---- 1. Capabilities are separate and honest ----
     await openGrove();
@@ -215,10 +216,10 @@ export async function runKnowledgeSmoke(win: BrowserWindow, phase: string, ctx: 
       check('closing the window with an unsaved Grove form asks first and names the form; "Keep editing" keeps the window and the text',
         got.some((f) => f.includes('Chat mock')) && !win.isDestroyed() && (await js<string>(`document.getElementById('conn-name').value`)) === 'Chat mock edited', got);
     }
-    await realClick('.sections button', 'Library');
+    await navigateSmoke(win, 'library');
     await must(`document.querySelector('[data-testid="unsaved-dialog"]')`, 'the dialog on a section change');
     await realClick('[data-action="unsaved-discard"]');
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Library'`, 'the Library after discarding');
+    await must(`document.getElementById('workspace-heading')?.textContent?.endsWith('Library')`, 'the Library after discarding');
     check('"Discard" leaves, and the stored connection was not changed', store.connections.get(chatConn.id).name === 'Chat mock');
     await openGrove();
     await selectConnection('Chat mock');
@@ -239,10 +240,10 @@ export async function runKnowledgeSmoke(win: BrowserWindow, phase: string, ctx: 
     check('a form that cannot be saved explains why and keeps the user on the page', (await text('[data-unsaved-error]')).includes('Half done') || (await text('[data-unsaved-error]')).includes('New connection'), await text('[data-unsaved-error]'));
     check('nothing was created from the incomplete form', !store.connections.list().some((c) => c.name === 'Half done') && (await hash()) === '#/grove/connections');
     await realClick('[data-action="unsaved-stay"]');
-    await realClick('.sections button', 'Library');
+    await navigateSmoke(win, 'library');
     await must(`document.querySelector('[data-testid="unsaved-dialog"]')`, 'the dialog again');
     await realClick('[data-action="unsaved-discard"]');
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Library'`, 'the Library after discarding');
+    await must(`document.getElementById('workspace-heading')?.textContent?.endsWith('Library')`, 'the Library after discarding');
     await js(`history.back()`);
     await sleep(400);
     check('the Back button does not bypass the check (no dirty form now, so it just goes back)', !(await dialogOpen()));

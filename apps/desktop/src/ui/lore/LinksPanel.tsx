@@ -16,7 +16,7 @@ const GROUP_ORDER: LinkEndpointType[] = ['document', 'lore', 'note'];
  * Links of one record, as stored once and visible from both sides (so a backlink is the same row).
  * Adding and removing links are explicit actions; deleted targets stay listed and marked.
  */
-export function LinksPanel({ projectId, type, id, allow, onOpen, compact }: {
+export function LinksPanel({ projectId, type, id, allow, onOpen, compact, disabled = false, beforeChange, afterChange, onBusyChange }: {
   projectId: string;
   type: LinkEndpointType;
   id: string;
@@ -24,6 +24,10 @@ export function LinksPanel({ projectId, type, id, allow, onOpen, compact }: {
   allow: LinkEndpointType[];
   onOpen(link: LinkView): void;
   compact?: boolean;
+  disabled?: boolean;
+  beforeChange?(other:{type:LinkEndpointType;id:string}):Promise<void>;
+  afterChange?():Promise<void>;
+  onBusyChange?(busy:boolean):void;
 }) {
   const [links, setLinks] = useState<LinkView[] | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -62,23 +66,35 @@ export function LinksPanel({ projectId, type, id, allow, onOpen, compact }: {
 
   async function add() {
     const c = candidates.find((x) => `${x.type}:${x.id}` === target);
-    if (!c || busy) return;
-    setBusy(true);
+    if (!c || busy || disabled) return;
+    setBusy(true); onBusyChange?.(true);
+    let changed = false;
     try {
+      await beforeChange?.({type:c.type,id:c.id});
       setLinks(await call('link:add', { type, id, otherType: c.type, otherId: c.id, label }));
+      changed = true;
       setTarget('');
       setLabel('');
       setError(null);
-    } catch (e) { setError(message(e)); } finally { setBusy(false); }
+    } catch (e) { setError(message(e)); } finally {
+      if (changed) await afterChange?.().catch(e => setError(message(e)));
+      setBusy(false); onBusyChange?.(false);
+    }
   }
   async function remove(l: LinkView) {
-    if (busy) return;
-    setBusy(true);
+    if (busy || disabled) return;
+    setBusy(true); onBusyChange?.(true);
+    let changed = false;
     try {
+      await beforeChange?.({type:l.otherType,id:l.otherId});
       await call('link:remove', { linkId: l.id });
+      changed = true;
       setLinks(await call('link:list', { type, id }));
       setError(null);
-    } catch (e) { setError(message(e)); } finally { setBusy(false); }
+    } catch (e) { setError(message(e)); } finally {
+      if (changed) await afterChange?.().catch(e => setError(message(e)));
+      setBusy(false); onBusyChange?.(false);
+    }
   }
 
   const sel = `link-target-${type}`;
@@ -100,7 +116,7 @@ export function LinksPanel({ projectId, type, id, allow, onOpen, compact }: {
                   )}
                   {!l.otherDeleted && <span className="muted"> {l.otherKind}</span>}
                   {l.label && <span className="muted"> · {l.label}</span>}
-                  <button type="button" className="secondary" disabled={busy} aria-label={`Remove link to ${l.otherTitle}`} onClick={() => void remove(l)}>Remove</button>
+                  <button type="button" className="secondary" disabled={busy || disabled} aria-label={`Remove link to ${l.otherTitle}`} onClick={() => void remove(l)}>Remove</button>
                 </li>
               ))}
             </ul>
@@ -109,7 +125,7 @@ export function LinksPanel({ projectId, type, id, allow, onOpen, compact }: {
       )}
       <div className="link-add">
         <label htmlFor={sel}>Link to</label>
-        <select id={sel} value={target} onChange={(e) => setTarget(e.target.value)}>
+        <select id={sel} disabled={busy || disabled} value={target} onChange={(e) => setTarget(e.target.value)}>
           <option value="">Choose…</option>
           {GROUP_ORDER.filter((g) => options.some((o) => o.type === g)).map((g) => (
             <optgroup key={g} label={g === 'document' ? 'Chapters and scenes' : g === 'lore' ? 'Lore' : 'Notes'}>
@@ -118,8 +134,8 @@ export function LinksPanel({ projectId, type, id, allow, onOpen, compact }: {
           ))}
         </select>
         <label htmlFor={`${sel}-label`}>Note about this link (optional)</label>
-        <input id={`${sel}-label`} type="text" maxLength={200} value={label} onChange={(e) => setLabel(e.target.value)} />
-        <button type="button" className="link-add-button" disabled={!target || busy} onClick={() => void add()}>Add link</button>
+        <input id={`${sel}-label`} type="text" disabled={busy || disabled} maxLength={200} value={label} onChange={(e) => setLabel(e.target.value)} />
+        <button type="button" className="link-add-button" disabled={!target || busy || disabled} onClick={() => void add()}>Add link</button>
       </div>
     </section>
   );

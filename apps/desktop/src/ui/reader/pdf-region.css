@@ -1,0 +1,21 @@
+.pdf-region-toggle[aria-pressed='true'] { color: var(--pp-brass); border-color: var(--pp-brass); background:var(--pp-panel-2); }
+.pdf-region-overlay { position:absolute;inset:0;z-index:4;cursor:crosshair;touch-action:none;user-select:none;box-shadow:inset 0 0 0 2px var(--pp-brass); }
+.pdf-region-outline { position:absolute;display:block;pointer-events:none;border:2px solid #e3c582;background:#67c8b133;box-shadow:0 0 0 9999px #04101540; }
+.pdf-region-tools { flex:none;padding:10px 18px;border-bottom:1px solid var(--pp-line-soft);background:var(--pp-panel);color:var(--pp-ivory); }
+.pdf-region-instruction {display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:.84rem;}
+.pdf-region-instruction span {color:var(--pp-ivory-muted);flex:1;}
+.pdf-region-coordinates {display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:8px;}
+.pdf-region-coordinates label {display:grid;gap:3px;font-size:.74rem;color:var(--pp-ivory-muted);}
+.pdf-region-coordinates input {width:6.2em;min-height:30px;padding:4px 6px;}
+.pdf-region-coordinates p {flex-basis:100%;margin:0;font-size:.82rem;}
+.pdf-region-preview {width:min(760px,calc(100vw - 32px));max-width:760px;}
+.pdf-region-preview .pp-drawer-body {display:block;padding:20px;overflow:auto;}
+.pdf-region-source {margin:0 0 12px;color:var(--pp-ivory-muted);font-size:.86rem;overflow-wrap:anywhere;}
+.pdf-region-image {padding:8px;background:var(--pp-input);border:1px solid var(--pp-line-soft);border-radius:var(--pp-radius-md,8px);text-align:center;}
+.pdf-region-image img {max-width:100%;height:auto;max-height:30vh;object-fit:contain;display:block;margin:auto;}
+.pdf-region-ocr-actions,.pdf-region-save-actions {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;}
+.pdf-region-text-label {display:block;margin:16px 0 6px;font-size:.86rem;}
+.pdf-region-preview textarea {box-sizing:border-box;width:100%;resize:vertical;min-height:100px;max-height:30vh;background:var(--pp-input);color:var(--pp-ivory);font:inherit;line-height:1.5;}
+.pdf-region-progress {display:flex;align-items:center;gap:10px;font-size:.84rem;margin:12px 0;color:var(--pp-ivory-muted);}
+.pdf-region-progress progress {flex:1;max-width:200px;accent-color:var(--pp-teal);}
+@media(max-height:760px){.pdf-region-preview .pp-drawer-body{padding:14px;}.pdf-region-image img{max-height:23vh;}.pdf-region-preview textarea{max-height:22vh;}}

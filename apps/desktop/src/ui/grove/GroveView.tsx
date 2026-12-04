@@ -6,6 +6,7 @@ import { ChatPanel } from './ChatPanel';
 import { ConnectionsPanel } from './ConnectionsPanel';
 import { KnowledgePanel } from './KnowledgePanel';
 import { errText } from './shared';
+import './grove-polish.css';
 
 const WORKSPACE = 'grove';
 type Selection = string | 'new' | null;
@@ -73,13 +74,12 @@ export function GroveView({ tab, go }: { tab: GroveTab; go(path: string): void }
 
   return (
     <div className="grove" data-grove-tab={tab}>
-      <p role="status" data-grove-summary>
-        Model connection: <strong>{summary}</strong>.
-        {connections && connections.length === 0 && ' AI help is unavailable until a connection exists.'}
-        {connections && connections.length > 0 && !connections.some((c) => c.status.capabilities.generation.state === 'verified') && ' No connection has been shown to generate text yet: a model list does not prove that. Use Test generation on a connection.'}
-        {' '}Reading and writing are not affected.
-      </p>
-      {loadError && <p role="alert" className="error">The Grove settings could not be read: {loadError}. Your books and writing are not affected.</p>}
+      <div className="grove-connection-summary" role="status" data-grove-summary>
+        <span>Model connection <strong>{summary}</strong></span>
+        <span className="muted small">{connections?.length === 0 ? 'Add a connection to enable AI help. ' : ''}Reading and writing work independently.</span>
+      </div>
+      {connections && connections.length > 0 && !connections.some((c) => c.status.capabilities.generation.state === 'verified') && <p className="muted small">Generation has not been verified. Open a connection’s tests to check its chat model.</p>}
+      {loadError && <p role="alert" className="error">Main Deck settings could not be read: {loadError}. Your books and writing are not affected.</p>}
 
       <div hidden={tab !== 'connections'} role="presentation">
         {connections && <ConnectionsPanel connections={connections} credentialStore={credentialStore} selected={selConn} onSelect={setSelConn} refresh={refreshConnections} openKnowledge={() => go(formatRoute({ name: 'grove', tab: 'knowledge' }))} />}

@@ -1,0 +1,63 @@
+/* Plunder & Prose theme for the hub: remaps the Codex hub's local variables onto the shared tokens (theme/tokens.css). Loaded after hub.css. */
+.story-hub {
+  --text: var(--pp-ivory); --muted: var(--pp-ivory-muted); --panel: var(--pp-panel); --gold: var(--pp-brass-light); --line: #7d95a645;
+  background:
+    radial-gradient(ellipse at 50% 76%, #5fd1c41f, transparent 52%),
+    radial-gradient(ellipse at 55% 18%, #1d3a4a88, transparent 62%),
+    var(--pp-navy-900);
+}
+.story-hub .pp-hub-backdrop { position: absolute; inset: 0; z-index: -1; opacity: .9; pointer-events: none; }
+.story-hub .pp-hub-backdrop > svg, .story-hub .pp-hub-backdrop > img { width: 100%; height: 100%; object-fit: cover; }
+.story-hub .pp-art svg, .story-hub .pp-emblem > svg { width: 100%; height: 100%; fill: initial; stroke: none; stroke-width: 1; }
+.story-hub .pp-emblem { width: 1.35em; height: 1.35em; margin-right: 8px; }
+.hub-header { background: linear-gradient(110deg, #101c2ae6, #172433cc); border-bottom-color: var(--pp-brass); }
+.hub-brand { font-family: var(--pp-font-display) !important; letter-spacing: .02em; }
+.hub-header nav button[aria-current='page'] { color: var(--pp-ivory); box-shadow: inset 0 -2px 0 var(--pp-teal); }
+.hub-eyebrow { color: var(--pp-brass-light); }
+.hub-card { border-color: #4b647966; background-color: #172433cc; }
+.hub-card:hover, .hub-card:focus-visible { border-color: var(--pp-teal); }
+.hub-dialog { background: linear-gradient(145deg, var(--pp-panel-5), var(--pp-navy-900)); border-color: var(--pp-line); color: var(--pp-ivory); }
+.hub-gold { background: var(--pp-brass); color: #1a1204; border-color: var(--pp-brass-light); }
+.hub-gold:hover { background: var(--pp-brass-light); }
+.hub-utilities { display: flex; align-items: center; gap: 8px; }
+.pp-breath { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; border-radius: 999px; background: #172433cc; border: 1px solid var(--pp-teal); color: var(--pp-ivory); }
+.pp-breath:hover { background: var(--pp-hover); }
+.pp-breath .pp-breath-art { width: 26px; height: 34px; }
+.pp-breath-choices { display: grid; gap: 10px; margin-top: 14px; }
+@media (max-width: 1150px) { .pp-breath-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .pp-breath { padding: 4px 8px; } }
+@media (prefers-reduced-motion: reduce) { .story-hub * { animation-duration: .001s !important; } }
+
+/* ---- Plunder & Prose hub surfaces (candidate 2): charcoal/navy panels, antique brass borders, ivory serif headings. Art (island, whale) is unchanged. ---- */
+.hub-header { background: linear-gradient(180deg, var(--pp-bar), #0d1824f2); border-bottom: 1px solid var(--pp-brass); box-shadow: 0 1px 0 #00000066; }
+.hub-header nav button { color: var(--pp-ivory-muted); font-family: var(--pp-font-display); letter-spacing: .02em; border-radius: 4px; }
+.hub-header nav button:hover { color: var(--pp-ivory); background: var(--pp-hover); border-color: var(--pp-brass); }
+.hub-header nav button[aria-current='page'] { color: var(--pp-brass-light); background: transparent; border-color: transparent; box-shadow: inset 0 -2px 0 var(--pp-brass); }
+.hub-utilities button { border-radius: 4px; }
+.hub-utilities button:hover { border-color: var(--pp-brass); background: var(--pp-hover); }
+.hub-utilities .hub-avatar { background: var(--pp-charcoal-2); color: var(--pp-brass-light); border: 1px solid var(--pp-brass); }
+.hub-utilities .pp-breath { width: auto; height: 36px; flex: none; white-space: nowrap; border-radius: 999px; border: 1px solid var(--pp-brass); background: var(--pp-charcoal); padding: 2px 14px 2px 8px; gap: 8px; }
+.hub-utilities .pp-breath .pp-breath-label { white-space: nowrap; }
+.hub-utilities .pp-breath .pp-breath-art { width: 22px; height: 30px; flex: none; }
+@media (max-width: 1279px) { .hub-utilities .pp-breath { padding: 2px 8px; } .hub-utilities .pp-breath .pp-breath-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+.hub-welcome h1 { color: var(--pp-ivory); font-family: var(--pp-font-display); }
+.hub-card { background: linear-gradient(160deg, var(--pp-panel), var(--pp-charcoal)) !important; border: 1px solid var(--pp-brass) !important; border-radius: 8px !important; box-shadow: 0 12px 30px #0006, inset 0 0 0 1px #00000055 !important; color: var(--pp-ivory); }
+.hub-card:hover, .hub-card:focus-visible { border-color: var(--pp-brass-light) !important; box-shadow: 0 14px 34px #000a, 0 0 0 1px var(--pp-brass-light) !important; }
+.hub-card-heading strong { font-family: var(--pp-font-display); font-weight: 700; color: var(--pp-ivory); letter-spacing: .01em; }
+.hub-card-heading small { color: var(--pp-ivory-muted); }
+.hub-card-icon { background: var(--pp-navy-900); border: 1px solid var(--pp-brass); color: var(--pp-brass-light); border-radius: 6px; }
+.hub-card-arrow { color: var(--pp-brass-light); }
+.hub-card-art { border-color: var(--pp-line-soft); border-radius: 6px; }
+.hub-card-footer { color: var(--pp-ivory); }
+.hub-card-footer > span { color: var(--pp-brass-light); }
+.hub-world-actions { background: var(--pp-charcoal); border-color: var(--pp-brass); border-radius: 8px; }
+.hub-world-actions button { color: var(--pp-ivory); }
+.hub-world-actions svg { color: var(--pp-brass-light); }
+.hub-world-caption { color: var(--pp-ivory-muted); }
+.hub-dock { background: var(--pp-charcoal); border: 1px solid var(--pp-brass); border-radius: 10px; }
+.hub-dock button { color: var(--pp-ivory); border-radius: 6px; }
+.hub-dock button[aria-current='page'] { background: var(--pp-hover); border-color: var(--pp-brass); color: var(--pp-brass-light); }
+.hub-footer-note, .hub-footer-right button { color: var(--pp-ivory-muted) !important; }
+.hub-footer-note > span { color: var(--pp-ivory-muted); }
+.hub-dialog h2, .hub-dialog h3 { color: var(--pp-ivory); font-family: var(--pp-font-display); }
+.hub-gold { border-color: var(--pp-brass-light) !important; background: var(--pp-brass) !important; color: #140e03 !important; font-weight: 600; }
+.hub-gold:hover { background: var(--pp-brass-light) !important; filter: none; }

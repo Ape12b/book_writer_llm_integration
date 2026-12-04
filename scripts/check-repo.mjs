@@ -20,8 +20,11 @@ for (const p of ['.kiro/steering/product.md', '.kiro/specs/nocturne/tasks.md']) 
 for (const f of ['package-lock.json', 'LICENSE']) if (!existsSync(f)) fail(`missing ${f}`);
 
 // 3. Production code must not depend on forbidden locations or absolute author paths.
-const forbidden = [/Downloads/i, /\.codex/i, /\.preview-tools/i, /C:\\Users\\/i, /C:\/Users\//i, /\bcat_model\b/, /\bfrog_(2d|scene)\b/];
-const secretPatterns = [/sk-[A-Za-z0-9]{20,}/, /AKIA[0-9A-Z]{16}/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
+const forbidden = [/Downloads/i, /\.codex/i, /C:\\Users\\/i, /C:\/Users\//i, /\bcat_model\b/, /\bfrog_(2d|scene)\b/];
+// Match a complete access-key identifier, not a coincidental substring inside
+// the pinned OCR runtime's embedded WASM/base64. Real quoted or assigned keys
+// still match; vendored source is not excluded from the credential scan.
+const secretPatterns = [/sk-[A-Za-z0-9]{20,}/, /\bAKIA[0-9A-Z]{16}\b/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/];
 const textExt = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs', '.json', '.html', '.css', '.md']);
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -39,6 +42,9 @@ for (const root of ['apps', 'packages', 'tests', 'scripts']) {
     // Web addresses are not local paths (the EPUB fixture manifest cites download URLs), so they are removed before the path checks.
     const withoutUrls = text.replace(/https?:\/\/\S+/g, '');
     for (const re of forbidden) if (re.test(withoutUrls)) fail(`${f}: forbidden reference ${re}`);
+    // Authoring/QA scripts may use ignored scratch folders. Application and
+    // shared package code must never depend on those development-only files.
+    if ((root === 'apps' || root === 'packages') && /\.preview-tools/i.test(withoutUrls)) fail(`${f}: production dependency on development-only scratch files`);
     for (const re of secretPatterns) if (re.test(text)) fail(`${f}: possible secret ${re}`);
   }
 }

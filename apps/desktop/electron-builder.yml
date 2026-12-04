@@ -1,8 +1,8 @@
 # Windows packaging for the Nocturne alpha (Task 15, first slice). See docs/TECH_DECISIONS.md ("Packaging decisions").
 # Run through `npm run package` (scripts/package.mjs), which builds first and writes build-info.json and the notices.
 appId: com.nocturne.academy
-productName: Nocturne
-copyright: Copyright (c) 2026 Nocturne contributors
+productName: Prose & Plunder
+copyright: Copyright (c) 2026 Apratim Bajpai
 directories:
   output: ../../release
   buildResources: resources
@@ -33,12 +33,13 @@ extraResources:
 # No update feed: there is no electron-updater dependency and no publish provider, so the app cannot update itself.
 publish: null
 win:
+  executableName: ProseAndPlunder
   icon: resources/icon.ico
   target:
     - { target: nsis, arch: x64 }
     - { target: zip, arch: x64 }
   requestedExecutionLevel: asInvoker
-  artifactName: Nocturne-Portable-${version}-x64.${ext}   # the zip; the NSIS installer sets its own name below
+  artifactName: Prose-and-Plunder-Portable-${version}-x64.${ext}   # the zip; the NSIS installer sets its own name below
   # No code-signing certificate is available: the build is UNSIGNED and Windows SmartScreen will warn.
   signExecutable: false
 nsis:
@@ -49,7 +50,7 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   deleteAppDataOnUninstall: false   # books and manuscripts are never removed by the uninstaller
-  artifactName: Nocturne-Setup-${version}-x64.${ext}
+  artifactName: Prose-and-Plunder-Setup-${version}-x64.${ext}
 # Electron fuses: no Node-as-runtime, no inspector flags, only the integrity-checked app.asar loads.
 electronFuses:
   runAsNode: false

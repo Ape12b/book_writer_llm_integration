@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  AppError, DESTINATION_RANK, MAX_CONNECTIONS, MAX_GRANTS_PER_PROFILE, MAX_PROFILES, MAX_PROFILE_NAME, STARTER_PROFILES, checkEndpoint, cleanApiKey,
+  AppError, DEFAULT_ASSISTANT_ID, DESTINATION_RANK, MAX_CONNECTIONS, MAX_GRANTS_PER_PROFILE, MAX_PROFILES, MAX_PROFILE_NAME, STARTER_PROFILES, checkEndpoint, cleanApiKey,
   UNASSIGNED_PROVIDER, isStoredProvider, providerFitsAdapter, cleanGrantParts, credentialProblem, isDestination, isGrantKind, isUuid, leavesThisComputer, resolveScope, validateConnectionInput, validateProfileInput,
   type AdapterType, type AssistantProfile, type AssistantView, type Connection, type CredentialState, type Destination, type GrantKind, type GrantPart,
   type ProfileInput, type ScopeResolution, type SourceGrant
@@ -265,10 +265,42 @@ export class AssistantRepository {
     return this.list().map((p) => this.view(p));
   }
 
+  /** A stable app-wide assistant, independent of optional reusable instruction presets.
+   * Static configuration only: never tests/starts models, reads secrets or grants source access.
+   */
+  ensureDefault(connections:readonly Connection[],preferredConnectionId:string|null=null,failedConnectionIds:readonly string[]=[]):AssistantView {
+    return transaction(this.db,()=>{
+      const row=get(this.db,'SELECT * FROM assistant_profiles WHERE id=?',DEFAULT_ASSISTANT_ID);
+      const current=row?this.rowToProfile(row):null;
+      const usable=(connection:Connection,override='')=>connection.credential!=='missing'&&(override||connection.modelId).trim()!==''&&checkEndpoint(connection.adapterType,connection.endpoint).ok;
+      const configured=this.list().filter(p=>p.id!==DEFAULT_ASSISTANT_ID&&p.modelId.trim()!=='').sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
+      const candidate=(connection:Connection)=>{
+        const modelId=connection.modelId.trim()!==''?'':configured.find(p=>p.connectionId===connection.id)?.modelId??(current?.connectionId===connection.id?current.modelId:'');
+        return usable(connection,modelId)?{connection,modelId}:null;
+      };
+      const candidates=connections.map(candidate).filter((c):c is NonNullable<typeof c>=>c!==null);
+      const preferred=candidates.find(c=>c.connection.id===preferredConnectionId);
+      const bound=candidates.find(c=>c.connection.id===current?.connectionId);
+      const ordered=[...candidates].sort((a,b)=>b.connection.updatedAt.localeCompare(a.connection.updatedAt)||b.connection.createdAt.localeCompare(a.connection.createdAt)||a.connection.id.localeCompare(b.connection.id));
+      const notFailed=(c:typeof ordered[number])=>!failedConnectionIds.includes(c.connection.id);
+      // An explicit choice is respected. Otherwise preserve a usable binding,
+      // favoring alternatives over a failure already observed in this session.
+      const chosen=preferred??(bound&&notFailed(bound)?bound:undefined)??ordered.find(notFailed)??bound??ordered[0];
+      if(!current){
+        const ts=now();
+        run(this.db,'INSERT INTO assistant_profiles (id,name,role,instructions,connection_id,model_id,temperature,max_output_tokens,created_at,updated_at,revision) VALUES (?,?,?,?,?,?,NULL,NULL,?,?,1)',DEFAULT_ASSISTANT_ID,'Banshee','','',chosen?.connection.id??null,chosen?.modelId??'',ts,ts);
+      }else if(chosen&&(chosen.connection.id!==current.connectionId||chosen.modelId!==current.modelId)){
+        // Keep instructions and source grants. Their existing destination checks still apply.
+        run(this.db,'UPDATE assistant_profiles SET connection_id=?,model_id=?,updated_at=?,revision=revision+1 WHERE id=?',chosen.connection.id,chosen.modelId,now(),current.id);
+      }
+      return this.viewById(DEFAULT_ASSISTANT_ID);
+    });
+  }
+
   create(raw: ProfileSaveInput): AssistantProfile {
     const v = validateProfileInput(raw as Record<string, unknown>);
     return transaction(this.db, () => {
-      if (Number(get(this.db, 'SELECT COUNT(*) AS n FROM assistant_profiles')!.n) >= MAX_PROFILES) throw new AppError('VALIDATION', `At most ${MAX_PROFILES} assistants can be saved.`);
+      if (Number(get(this.db, 'SELECT COUNT(*) AS n FROM assistant_profiles WHERE id<>?',DEFAULT_ASSISTANT_ID)!.n) >= MAX_PROFILES) throw new AppError('VALIDATION', `At most ${MAX_PROFILES} assistants can be saved.`);
       if (v.connectionId !== null && !this.connectionRow(v.connectionId)) throw new AppError('NOT_FOUND', 'The chosen connection no longer exists.', { field: 'connectionId' });
       const id = randomUUID();
       const ts = now();

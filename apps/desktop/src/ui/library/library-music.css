@@ -1,0 +1,4 @@
+.hold-voice-controls>label.hold-music-toggle{font:17px Georgia,serif;margin:0 0 10px;color:#b7c5b7}
+.hold-music-toggle input[type=checkbox]{transform:scale(.85);transform-origin:right center}
+.library-music-status{display:block;min-height:0;color:#9fb7ad;font-size:11px;line-height:1.4}
+.library-music-status:not(:empty){margin:0 0 8px}

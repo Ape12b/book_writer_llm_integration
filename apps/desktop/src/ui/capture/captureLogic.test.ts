@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAPTURE_LIMITS, parseCaptureRequest } from '@nocturne/domain';
 import {
-  IdempotencyKeys, chooseProject, cleanQuote, deriveTitle, hasProblems, initialForm, isEdited, quoteProblem, signature, sourceKey, toRequest, validateForm,
+  IdempotencyKeys, changeCaptureProject, chooseProject, cleanQuote, deriveTitle, hasProblems, initialForm, isEdited, quoteProblem, signature, sourceKey, toRequest, validateForm,
   type CaptureSeed, type ReadingSelection
 } from './captureLogic';
 
@@ -39,12 +39,47 @@ describe('deriveTitle', () => {
 
 describe('initial form', () => {
   it('a reading capture starts with the passage as the title and an empty body (the quote is kept as provenance)', () => {
-    expect(initialForm(reading(), U(9))).toEqual({ projectId: U(9), title: 'The gate stood open', body: '', tags: '' });
+    expect(initialForm(reading(), U(9))).toEqual({ projectId: U(9), title: 'The gate stood open', body: '', tags: '', purpose:'reference' });
   });
   it('an assistant capture starts with the answer as the editable body', () => {
     const f = initialForm(assistant(), U(9));
     expect(f.body).toBe('The orchard is a metaphor for patience. It also hides a door.');
     expect(f.title).toBe('The orchard is a metaphor for patience');
+    expect(f.purpose).toBe('idea');
+  });
+});
+
+describe('story destination and associations', () => {
+  it('switches stories without carrying another story’s lore or manuscript destinations', () => {
+    const form = {...initialForm(reading(),U(9)),body:'Keep the hesitation.',adaptation:'Use it at the sea gate.',
+      loreIds:[U(11),U(12)],placements:[{kind:'document' as const,id:U(13)}]};
+    const next = changeCaptureProject(form,U(20));
+    expect(next).toMatchObject({projectId:U(20),body:form.body,adaptation:form.adaptation,purpose:'reference',loreIds:[],placements:[]});
+    expect(next.title).toBe(form.title);
+    expect(form.loreIds).toEqual([U(11),U(12)]);
+    expect(changeCaptureProject(form,U(9))).toBe(form);
+  });
+  it('different purpose or lore associations require a new idempotency key; checkbox order does not', () => {
+    const seed=reading(), form=initialForm(seed,U(9));
+    expect(signature(seed,{...form,purpose:'idea'})).not.toBe(signature(seed,form));
+    expect(isEdited(form,{...form,purpose:'idea'})).toBe(true);
+    expect(signature(seed,{...form,loreIds:[U(11)]})).not.toBe(signature(seed,form));
+    expect(isEdited(form,{...form,loreIds:[U(11)]})).toBe(true);
+    expect(signature(seed,{...form,loreIds:[U(11),U(12),U(11)]})).toBe(signature(seed,{...form,loreIds:[U(12),U(11)]}));
+  });
+  it('keeps the reference source immutable when connecting existing lore in another story', () => {
+    const seed=reading(), form={...initialForm(seed,U(30)),loreIds:[U(12),U(11),U(12)]};
+    const request=parseCaptureRequest(toRequest(seed,form,U(52)));
+    expect(request).toMatchObject({projectId:U(30),purpose:'reference',loreIds:[U(11),U(12)],body:''});
+    expect(request.source.kind === 'reading' && request.source.quote).toBe(selection().reading.quote);
+    expect(request.placements).toBeUndefined();
+  });
+  it('omits new optional fields for a legacy form and refuses too many associations', () => {
+    const legacy={projectId:U(9),title:'Old note',body:'Own words',tags:''};
+    const request=toRequest(reading(),legacy,U(53));
+    expect(Object.hasOwn(request,'purpose')).toBe(false);
+    expect(Object.hasOwn(request,'loreIds')).toBe(false);
+    expect(validateForm({...legacy,loreIds:Array.from({length:51},(_,i)=>U(i+100))}).loreIds).toContain('50');
   });
 });
 
@@ -127,6 +162,47 @@ describe('requests', () => {
     const r = parseCaptureRequest(toRequest(s, initialForm(s, U(1)), U(51)));
     expect(r.source.kind === 'assistant' && r.source.messageId === U(5) && r.source.reading?.bookId === U(1) && r.source.citedChunkIds[0] === U(6)).toBe(true);
     expect(sourceKey(s)).toContain(U(5));
+  });
+  it('keeps personal adaptation and chosen placements separate from the original passage', () => {
+    const seed = reading();
+    const originalQuote = seed.kind === 'reading' ? seed.selection.reading.quote : '';
+    const form = { ...initialForm(seed, U(9)), body:'A moment of hesitation.', adaptation:'Use the open gate as a false invitation.', placements:[{kind:'act' as const,id:U(12)}] };
+    const request = parseCaptureRequest(toRequest(seed, form, U(55)));
+    expect(request.projectId).toBe(U(9));
+    expect(request.adaptation).toBe(form.adaptation);
+    expect(request.placements).toEqual(form.placements);
+    expect(request.source.kind === 'reading' && request.source.quote).toBe(originalQuote);
+    expect(signature(seed, form)).not.toBe(signature(seed, { ...form, adaptation:'' }));
+    expect(signature(seed, form)).not.toBe(signature(seed, { ...form, placements:[] }));
+    expect(isEdited(initialForm(seed, U(9)), form)).toBe(true);
+  });
+  it('keeps a manuscript source attached when the destination is a different project', () => {
+    const seed:CaptureSeed = { kind:'manuscript', sourceTitle:'The original chapter', locationLabel:'Paragraph 2',
+      source:{kind:'manuscript',documentId:U(20),documentRevision:4,blockId:'paragraph-two',quote:'She chose the sea.',prefix:'',suffix:''} };
+    const request = parseCaptureRequest(toRequest(seed, initialForm(seed, U(30)), U(56)));
+    expect(request.projectId).toBe(U(30));
+    expect(request.source).toEqual(seed.source);
+    expect(initialForm(seed, U(30)).body).toBe('');
+  });
+  it('allows an image-only PDF capture to stay unassigned and preserves its original crop', () => {
+    const seed:CaptureSeed = { kind:'pdf-region', sourceTitle:'Scanned letters', locationLabel:'Page 1', source:{
+      kind:'pdf-region',bookId:U(1),bookRevision:1,
+      locator:{v:1,kind:'pdf',sourceId:U(2),sourceRevision:1,pageIndex:0,pageCount:3,offset:0,quote:''},
+      rect:{x:.1,y:.2,width:.4,height:.3},rotation:0,
+      imageDataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+cL1sAAAAASUVORK5CYII=',
+      extraction:{status:'pending',rawText:'',correctedText:'',engine:null,language:null}
+    }};
+    const form = initialForm(seed, U(9));
+    expect(form.title).toBe('Reference from a selected region');
+    expect(form.purpose).toBe('reference');
+    const request = parseCaptureRequest(toRequest(seed, form, U(57)));
+    expect(request.source).toEqual(seed.source);
+    expect(request.placements).toBeUndefined();
+    expect(request.body).toBe('');
+  });
+  it('validates adaptation length without silently trimming the user’s intended use', () => {
+    const form = { ...initialForm(reading(), U(9)), adaptation:'a'.repeat(CAPTURE_LIMITS.maxBody + 1) };
+    expect(validateForm(form).adaptation).toContain('at most');
   });
 });
 

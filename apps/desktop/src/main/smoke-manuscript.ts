@@ -11,6 +11,7 @@ import { EpubService, convertDocx } from '@nocturne/documents';
 import type { SmokeContext } from './smoke-ui';
 import { assertSmokeDataDir } from './smoke-guard';
 import { ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke } from './smoke-navigation';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -47,12 +48,28 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     wc.sendInputEvent({ type: 'mouseUp', x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 });
     await sleep(120);
   };
-  const center = (sel: string) => js<{ x: number; y: number }>(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  /** Disclosures are real UI: open their summaries before interacting with a field or action inside them. */
+  const revealTarget = async (selector: string, text?: string) => {
+    for (let i = 0; i < 8; i++) {
+      const summary = await js<{ x: number; y: number } | null>(`(() => {
+        const candidates = [...document.querySelectorAll(${JSON.stringify(selector)})];
+        const target = ${text === undefined ? 'candidates[0]' : `candidates.find(e => e.textContent.trim() === ${JSON.stringify(text)} || e.getAttribute('aria-label') === ${JSON.stringify(text)})`};
+        const closed = []; for (let p = target?.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS' && !p.open) closed.push(p);
+        const control = closed.at(-1)?.querySelector('summary'); if (!control) return null;
+        control.scrollIntoView({ block: 'center' }); const r = control.getBoundingClientRect(); return { x:r.x+r.width/2,y:r.y+r.height/2 };
+      })()`);
+      if (!summary) return;
+      await mouseClick(summary.x, summary.y);
+    }
+    throw new Error('Could not reveal ' + selector);
+  };
+  const center = async (sel: string) => { await revealTarget(sel); return js<{ x: number; y: number }>(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); };
   const realClick = async (sel: string) => { const c = await center(sel); await mouseClick(c.x, c.y); };
   const clickText = (sel: string, text: string) =>
-    js(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.textContent.trim() === ${JSON.stringify(text)}); if (!b) throw new Error('no ' + ${JSON.stringify(text)}); b.click(); })()`);
+    js(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.textContent.trim() === ${JSON.stringify(text)} || x.getAttribute('aria-label') === ${JSON.stringify(text)}); if (!b) throw new Error('no ' + ${JSON.stringify(text)}); b.click(); })()`);
   const realClickText = async (sel: string, text: string) => {
-    const c = await js<{ x: number; y: number }>(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.textContent.trim() === ${JSON.stringify(text)}); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await revealTarget(sel, text);
+    const c = await js<{ x: number; y: number }>(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.textContent.trim() === ${JSON.stringify(text)} || x.getAttribute('aria-label') === ${JSON.stringify(text)}); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     await mouseClick(c.x, c.y);
   };
   const key = async (keyCode: string, modifiers: ('control' | 'shift')[] = []) => {
@@ -85,7 +102,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
   const docByTitle = (title: string) => store.documents.outline(project().id).find((o) => o.title === title)!;
   const dbText = (title: string) => store.documents.get(docByTitle(title).id).derivedText;
   const openWriting = async () => {
-    await clickText('.sections button', 'Writing Hall');
+    await navigateSmoke(win, 'writing');
     return until(`/^#\\/writing\\/[0-9a-f-]{36}\\/manuscript$/.test(location.hash) && document.getElementById('editor-body')`, 15000);
   };
   const academy = async () => { await js(`document.querySelector('.academy-button').click()`); await must(`location.hash === '#/academy'`, 'the Academy route after clicking the Academy button'); };
@@ -111,8 +128,8 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
   // The picker's own input inside an open dialog; a recovery or preferences dialog does not satisfy this.
   const PICKER_INPUT = `(() => { const i = document.querySelector('dialog[open] #new-project-title'); if (!i) return false; const r = i.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !i.disabled && !i.readOnly && getComputedStyle(i).visibility === 'visible'; })()`;
   /** Clicks the trigger, waits for the visible, enabled title input of the project picker, focuses it and checks it has focus. */
-  const openPicker = async (clickCode: string, label: string) => {
-    await js(clickCode);
+  const openPicker = async (clickCode: string | (() => Promise<void>), label: string) => {
+    if (typeof clickCode === 'string') await js(clickCode); else await clickCode();
     await must(PICKER_INPUT, 'the project picker title input (#new-project-title) to be visible and enabled after ' + label);
     await js(`document.getElementById('new-project-title').focus()`);
     if (!(await js<boolean>(`document.activeElement?.id === 'new-project-title'`))) throw new Error('#new-project-title did not take focus after ' + label);
@@ -127,16 +144,19 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     // ---- create a project and type with real key events ----
     // Required starting state: a fresh data directory on the Academy with no dialog open. Anything else is a broken precondition, not a picker problem.
     const startState = { projects: projects().map((p) => p.title), route: await hash(), openDialogs: await js<number>(`document.querySelectorAll('dialog[open]').length`), drafts: store.journal.list().length };
-    if (startState.projects.length !== 0 || startState.openDialogs !== 0 || startState.drafts !== 0 || !['', '#', '#/academy'].includes(startState.route)) {
+    if (startState.projects.length !== 0 || startState.openDialogs !== 0 || startState.drafts !== 0 || !['', '#', '#/academy', '#/library'].includes(startState.route)) {
       throw new Error('m1 needs a fresh data directory on the Academy with no dialog open, found ' + JSON.stringify(startState));
     }
-    await openPicker(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Writing Hall').click()`, 'clicking Writing Hall');
+    await openPicker(() => navigateSmoke(win, 'writing'), 'clicking Captain’s Quarters');
     await typeIntoPicker('Typing Novel');
     await realClick('dialog[open] button[type="submit"]');
     check('project creation opens the manuscript', await until(`/^#\\/writing\\/[0-9a-f-]{36}\\/manuscript$/.test(location.hash) && document.getElementById('editor-body')`, 15000), await hash());
     check('outline lists the first chapter', (await outlineTitles()).join('|') === '1. Chapter 1', await outlineTitles());
-    check('outline, editor and inspector panes are visible', await js<boolean>(`!!document.querySelector('.outline') && !!document.getElementById('editor-body') && !!document.querySelector('.inspector')`));
+    check('compact workspace shows outline and editor with document details closed', await js<boolean>(`!!document.querySelector('.outline') && !!document.getElementById('editor-body') && !document.querySelector('.inspector') && document.querySelector('.ms-bar [data-action="inspector"]')?.getAttribute('aria-expanded') === 'false'`));
     await shot('manuscript-empty');
+    // Document details is optional in the compact workspace. Open it explicitly before the focus/persistence checks below.
+    await clickText('.ms-bar button', 'Document details');
+    check('Document details opens the optional inspector', await until(`document.querySelector('#manuscript-inspector') && document.querySelector('.ms-bar [data-action="inspector"]')?.getAttribute('aria-expanded') === 'true'`));
 
     await focusEnd();
     await typeKeys('Hello');
@@ -178,10 +198,10 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     let persisted = false;
     for (let i = 0; i < 40 && !persisted; i++) { persisted = dbText('Chapter 1').includes('Last words before leaving.'); if (!persisted) await sleep(100); }
     check('text typed just before leaving is in the database', persisted, dbText('Chapter 1'));
-    check('top bar settles on Saved', await until(`document.getElementById('topbar-save-state')?.dataset.saveState === 'saved'`, 4000), await saveState());
+    check('the save indicator is not showing unsaved or failed (the hub has no top bar, so it may be absent)', await until(`(() => { const e = document.getElementById('topbar-save-state'); return !e || e.dataset.saveState === 'saved'; })()`, 4000), await saveState());
 
     // ---- Library: authored entry and read/edit routing from the same data ----
-    await clickText('.sections button', 'Library');
+    await navigateSmoke(win, 'library');
     check('Library lists the authored work', await until(`document.querySelector('.library-item')`), await js<string>('document.body.innerText.slice(0, 200)'));
     const libText = await js<string>(`document.querySelector('.library-item').textContent`);
     check('Library entry shows title, authored label and word count from the project', libText.includes('Typing Novel') && libText.includes('Your writing') && libText.includes(`${store.library.list()[0]!.wordCount.toLocaleString()} words`), libText);
@@ -255,7 +275,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     await js(`document.getElementById('focus-toggle').click()`);
     await must(`document.querySelector('.outline')`, 'condition: document.querySelector(.outline)');
     // Pane preference that must survive restart: inspector closed.
-    await clickText('.ms-bar button', 'Inspector');
+    await clickText('.ms-bar button', 'Document details');
     check('Inspector can be collapsed', await until(`!document.querySelector('.inspector')`));
 
     // ---- project switching without losing or racing a save (W08) ----
@@ -263,17 +283,17 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     await must(`document.getElementById('editor-body')?.innerText.includes('Last words')`, 'condition: document.getElementById(editor-body)?.innerText.includes(Last words)');
     await focusEnd();
     await insert(' SwitchMarker.');
-    await openPicker(`document.querySelector('.project-chip').click()`, 'clicking the project chip');
+    await openPicker(() => realClick('.captain-project-picker'), 'clicking Manage in the project selector');
     await typeIntoPicker('Second Book');
     const submit = await center('dialog[open] button[type="submit"]');
     await mouseClick(submit.x, submit.y);
-    check('project switch lands on the new project', await until(`document.querySelector('.project-chip')?.textContent.includes('Second Book') && document.getElementById('editor-body')`, 10000));
+    check('project switch lands on the new project', await until(`document.getElementById('captain-project-choice')?.selectedOptions[0]?.textContent.includes('Second Book') && document.getElementById('editor-body')`, 10000));
     check('the previous project text was saved by the switch', store.documents.get(docByTitle('Chapter 1').id).derivedText.includes('SwitchMarker.'));
     check('exactly one extra project exists', projects().length === 2, projects().map((p) => p.title));
-    await js(`document.querySelector('.project-chip').click()`);
+    await realClick('.captain-project-picker');
     await must(`document.querySelector('dialog[open] .picker-list button')`, 'the project picker list');
     await clickText('dialog[open] .picker-list button', 'Typing Novel · draft');
-    check('switching back shows the saved text', await until(`document.querySelector('.project-chip')?.textContent.includes('Typing Novel') && document.getElementById('editor-body')?.innerText.includes('SwitchMarker.')`, 10000), await editorText());
+    check('switching back shows the saved text', await until(`document.getElementById('captain-project-choice')?.selectedOptions[0]?.textContent.includes('Typing Novel') && document.getElementById('editor-body')?.innerText.includes('SwitchMarker.')`, 10000), await editorText());
 
     // ---- failed commit: no false Saved, retry works ----
     const target = docByTitle('Chapter 1');
@@ -313,7 +333,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     check('open Writing Hall restores selection and order', await openWriting());
     await must(`document.querySelector('.outline-item')`, 'condition: document.querySelector(.outline-item)');
     check('outline order survived restart', (await outlineTitles()).join('|') === '1. The Second|Scene 1|2. Chapter 1', await outlineTitles());
-    check('inspector collapse survived restart', await js<boolean>(`!document.querySelector('.inspector') && !!document.querySelector('.outline')`));
+    check('document details stays collapsed after restart', await js<boolean>(`!document.querySelector('.inspector') && !!document.querySelector('.outline') && document.querySelector('.ms-bar [data-action="inspector"]')?.getAttribute('aria-expanded') === 'false'`));
     await selectDoc('Chapter 1');
     check('chapter text including recovered text is shown', await until(`document.getElementById('editor-body')?.innerText.includes('RECOVER-ME') && document.getElementById('editor-body').innerText.includes('SwitchMarker')`), await editorText());
     check('bulleted list survived restart', await js<boolean>(`!!document.querySelector('#editor-body ul li')`));
@@ -366,7 +386,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     await selectDoc('Chapter 1');
     check('text saved by the close flush is shown', await until(`document.getElementById('editor-body')?.innerText.includes('CLOSE-ME')`), await editorText());
     await academy();
-    await clickText('.sections button', 'Library');
+    await navigateSmoke(win, 'library');
     // Re-entering the Library restores the last Library context, which was the reader (A05).
     check('Library re-entry restores the reader for the authored work', await until(`/^#\\/library\\/read\\/[0-9a-f-]{36}$/.test(location.hash)`), await hash());
     await shot('reader-after-restart');
@@ -863,7 +883,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
       const rows = () => js<{ id: string; state: string; index: string; kind: string; text: string; button: string }[]>(`[...document.querySelectorAll('[data-testid="evidence-list"] li')].map(li => ({ id: li.dataset.mentionId, state: li.dataset.state, index: li.dataset.index, kind: li.dataset.kind, text: li.innerText, button: li.querySelector('[data-action="open-evidence"]')?.textContent ?? '' }))`);
       const landed = (title: string) => until(`/\\/writing\\/${pid}\\/manuscript$/.test(location.hash) && document.querySelector('[data-testid="doc-title"]')?.textContent === ${JSON.stringify(title)} && document.querySelector('[data-testid="citation-landing"]')`, 15000);
       const toTower = async () => {
-        await clickText('.sections button', 'Astronomy Tower');
+        await navigateSmoke(win, 'tower');
         await must(`location.hash === '#/tower/${pid}' && document.querySelector('[data-testid="tower-workspace"]')`, 'the Tower', 10000);
         await realClick('#tower-tab-lore');
         await must(`document.querySelector('[data-testid="lore-table"]')`, 'the Lore usage table of the Tower', 10000);
@@ -1342,6 +1362,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     const topSave = () => js<string>(`document.getElementById('topbar-save-state')?.dataset.saveState ?? 'none'`);
     const waitSaved = (what: string) => must(`document.getElementById('topbar-save-state')?.dataset.saveState === 'saved'`, 'the top bar to show Saved after ' + what, 8000);
     const focusEl = async (s: string) => {
+      await revealTarget(s);
       await js(`(() => { const e = document.querySelector(${sel(s)}); if (!e) throw new Error('no element ${s}'); e.focus(); })()`);
       if (!(await js<boolean>(`document.activeElement === document.querySelector(${sel(s)})`))) throw new Error(s + ' did not take focus');
     };
@@ -1389,13 +1410,13 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     if (phase === 'l1') {
       // Required starting state: a fresh isolated data directory on the Academy, no dialog, no lore of any kind.
       const s0 = await startState();
-      if (s0.projects.length !== 0 || s0.openDialogs !== 0 || s0.drafts !== 0 || s0.lore + s0.notes + s0.links + s0.promotions + s0.sceneNotes !== 0 || s0.trigger || !['', '#', '#/academy'].includes(s0.route)) {
+      if (s0.projects.length !== 0 || s0.openDialogs !== 0 || s0.drafts !== 0 || s0.lore + s0.notes + s0.links + s0.promotions + s0.sceneNotes !== 0 || s0.trigger || !['', '#', '#/academy', '#/library'].includes(s0.route)) {
         throw new Error('l1 needs a fresh data directory on the Academy with no dialog and no lore records, found ' + JSON.stringify(s0));
       }
       assertSmokeDataDir(ctx.isolatedDataDir);
 
       // ---- project and a scene to link to ----
-      await openPicker(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Writing Hall').click()`, 'clicking Writing Hall');
+      await openPicker(() => navigateSmoke(win, 'writing'), 'clicking Captain’s Quarters');
       await typeIntoPicker('Lore Novel');
       await uiClick('dialog[open] button[type="submit"]');
       await must(`/^#\\/writing\\/[0-9a-f-]{36}\\/manuscript$/.test(location.hash) && document.getElementById('editor-body')`, 'the manuscript to open after creating the project', 15000);
@@ -1584,9 +1605,9 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
       let leftSaved = false;
       for (let i = 0; i < 50 && !leftSaved; i++) { leftSaved = store.notes.get(note0.id).body.includes('ACADEMY-LEAVE.'); if (!leftSaved) await sleep(100); }
       check('a note edit followed at once by the Academy is saved', leftSaved, store.notes.get(note0.id).body);
-      check('the top bar settles on Saved', await until(`document.getElementById('topbar-save-state')?.dataset.saveState === 'saved'`, 6000), await topSave());
+      check('the save indicator is not showing unsaved or failed (the hub has no top bar, so it may be absent)', await until(`(() => { const e = document.getElementById('topbar-save-state'); return !e || e.dataset.saveState === 'saved'; })()`, 6000), await topSave());
       check('the promotion kept the old note revision as provenance (the note changed after promoting)', store.promotions.forNote(note0.id)[0]!.noteRevision === note0.revision && store.notes.get(note0.id).revision > note0.revision);
-      await clickText('.sections button', 'Writing Hall');
+      await navigateSmoke(win, 'writing');
       await must(`/^#\\/writing\\/[0-9a-f-]{36}\\/brainstorm$/.test(location.hash) && document.getElementById('note-body')`, 'Writing Hall to reopen on the brainstorm tab', 10000);
       check('re-entering the Writing Hall restores the tab and the note', (await fieldValue('#note-body')).includes('ACADEMY-LEAVE.'), await fieldValue('#note-body'));
 
@@ -1624,7 +1645,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
         throw new Error('l2 needs the data written by l1, found ' + JSON.stringify(s0));
       }
       check('no recovery dialog appears after a normal end of the previous run', !(await js<boolean>(`!!document.querySelector('dialog.recovery')`)));
-      await clickText('.sections button', 'Writing Hall');
+      await navigateSmoke(win, 'writing');
       await must(`/^#\\/writing\\/[0-9a-f-]{36}\\/(manuscript|lore|brainstorm)$/.test(location.hash)`, 'the Writing Hall to open on a remembered tab', 15000);
       check('Writing Hall re-entry restores the tab used last (Lore)', /\/lore$/.test(await hash()), await hash());
       await must(`document.querySelector('[data-testid="lore-view"]') && document.getElementById('lore-title')`, 'the lore view to render with a selected entry', 10000);
@@ -1689,7 +1710,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
       const towerBefore = store.lore.get(towerId), namesBefore = store.notes.get(namesId), owlBefore = store.notes.get(owlNoteId), miraBefore = store.lore.get(miraId);
       const sceneNoteBefore = store.sceneNotes.get(scene1Id);
 
-      await clickText('.sections button', 'Writing Hall');
+      await navigateSmoke(win, 'writing');
       await must(`/^#\\/writing\\/[0-9a-f-]{36}\\/(manuscript|lore|brainstorm)$/.test(location.hash)`, 'the Writing Hall to open', 15000);
       await goTab('lore');
 
@@ -1820,7 +1841,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
       check('removing the damaged file deleted only that file', draftFiles().corrupt.length === 0 && draftFiles().drafts.length === 0 && !existsSync(join(store.dataDir, 'recovery', 'records', 'note-99999999-9999-4999-8999-999999999999.json')));
 
       // the UI shows the recovered data
-      await clickText('.sections button', 'Writing Hall');
+      await navigateSmoke(win, 'writing');
       await must(`/^#\\/writing\\/[0-9a-f-]{36}\\/(manuscript|lore|brainstorm)$/.test(location.hash)`, 'the Writing Hall to open', 15000);
       await goTab('lore');
       await uiClick(`.lore-item[data-lore-id="${miraId}"]`);

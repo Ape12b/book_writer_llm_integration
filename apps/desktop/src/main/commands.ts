@@ -2,14 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import {
-  AppError, EXPORT_FORMATS, parseEvidenceRequest, parseChatPlace, LIBRARY_SORTS, MAX_BODY, REMOVAL_MODES, assertSetting, countWords, extractText, isEditorDoc, isLinkEndpointType, isLoreType, isRecordDraftKind, isUuid, normalizeSourceRef, toSafeError,
+  AppError, buildBooksSearchUrl, EXPORT_FORMATS, ACTIVITY_KINDS, evaluateEmblem, isActivityKind, isGoalKind, type HauntingOverview, parseEvidenceRequest, parseChatPlace, LIBRARY_SORTS, MAX_BODY, REMOVAL_MODES, assertSetting, countWords, extractText, isEditorDoc, isLinkEndpointType, isLoreType, isRecordDraftKind, isUuid, normalizeSourceRef, toSafeError,
   MAX_SELECTION_QUOTE, type ReplaceMode, type SelectionSource, type DiscoverRequest, type ExportFormat, type RecordDraftKind, type AppInfo, type CommandName, type LibrarySort, type RemovalMode, type DocumentKind, type EditorDoc, type LinkEndpointType, type LoreDraft, type LoreType, type NoteDraft,
   type AssistantView, type EpubFindResult, type RecoveryDraftInfo, type Result, type SaveReceipt
 } from '@nocturne/domain';
 import { docxToManuscript, readPdfBytes, type StagingService, type DocxService, type EpubService, type EpubSourceRef, type ExportService, type ImportService, type PdfAssets, type PdfRunner } from '@nocturne/documents';
 import type { ChatService, KnowledgeService } from '@nocturne/ai';
+import {JournalSummaryService} from '@nocturne/ai';
+import {parseJournalSubject} from '@nocturne/domain';
 import { createDemoProject, type Store } from '@nocturne/storage';
 import type { GroveRuntime } from './grove';
+import type { BooksSearchAvailability } from '@nocturne/domain';
 
 type Payload = Record<string, unknown>;
 
@@ -65,7 +68,8 @@ function loreFields(p: Payload): Partial<LoreDraft> {
   };
 }
 function noteFields(p: Payload): Partial<NoteDraft> {
-  return { title: optString(p, 'title', 300), body: optString(p, 'body', MAX_BODY), tags: optStringList(p, 'tags') };
+  if(p.purpose!==undefined&&p.purpose!=='idea'&&p.purpose!=='reference')throw new AppError('VALIDATION','Choose idea or reference');
+  return { title: optString(p, 'title', 300), body: optString(p, 'body', MAX_BODY),adaptation:optString(p,'adaptation',MAX_BODY), tags: optStringList(p, 'tags'),...(p.purpose===undefined?{}:{purpose:p.purpose as 'idea'|'reference'}) };
 }
 function draftKind(p: Payload): RecordDraftKind {
   if (!isRecordDraftKind(p.kind)) throw new AppError('VALIDATION', 'Invalid kind');
@@ -109,11 +113,49 @@ export interface CommandContext {
   knowledge: KnowledgeService;
   /** Contextual assistance: requests, answers, citations and reviewed edit proposals. */
   chat: ChatService;
+  summaries?:JournalSummaryService;
+  /** Clock for the haunting model (epoch ms). Tests inject one; production uses Date.now. */
+  now?: () => number;
+  /** Opens an already validated Books search address in the user's browser. Resolves false when it could not be opened. */
+  openBooksSearch: (url: string) => Promise<boolean>;
+  /** OS connectivity signal. False prevents an external search; true does not guarantee the destination is reachable. */
+  isOnline?: () => boolean;
+  /** Query-free, bounded destination reachability check; called only after the library opt-in. */
+  checkBooksSearchReachable?: () => Promise<boolean>;
 }
 
 /** Validated command handlers. All payloads come from an untrusted renderer. */
 export function createCommands(ctx: CommandContext): Record<CommandName, (payload: unknown) => unknown> {
   const { store } = ctx;
+  const summaries=ctx.summaries??new JournalSummaryService({store,isForegroundBusy:()=>ctx.chat.hasActiveRuns?.()??false});
+  const clock = (): number => (ctx.now ? ctx.now() : Date.now());
+  const booksSearchAvailability = async (): Promise<BooksSearchAvailability> => {
+    const current = (): BooksSearchAvailability => {
+      const allowed = store.settings.get('library.internetSearchAllowed') === true;
+      const online = ctx.isOnline?.() === true;
+      if (!allowed) return { allowed, online, available: false, reason: 'permission_denied' };
+      if (!online) return { allowed, online, available: false, reason: 'offline' };
+      if (typeof ctx.openBooksSearch !== 'function') return { allowed, online, available: false, reason: 'browser_unavailable' };
+      return { allowed, online, available: false };
+    };
+    const before = current();
+    if (before.reason) return before;
+    let reachable = false;
+    try { reachable = await ctx.checkBooksSearchReachable?.() === true; } catch { /* Fail closed without leaking transport details. */ }
+    const after = current();
+    if (after.reason) return after;
+    return reachable ? { allowed: true, online: true, available: true } : { ...after, reason: 'unreachable' };
+  };
+  /** 'local' follows the computer; the zone is validated when saved, so anything else here is an IANA name. */
+  const zone = (): string => { const z = store.settings.get('haunting.timeZone'); return z === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : z; };
+  const overview = (): HauntingOverview => {
+    const now = clock();
+    return {
+      now: new Date(now).toISOString(), timeZone: zone(),
+      projects: store.haunting.evaluateAll(now, zone(), store.settings.get('haunting.thresholds')),
+      emblem: evaluateEmblem({ lastActiveAt: store.settings.get('haunting.lastActiveAt'), now, enabled: store.settings.get('atmosphere.emblemDecay') })
+    };
+  };
   /** Looks up the preserved EPUB of a Library item. The renderer only ever names an item id, never a path. */
   const epubSource = (itemId: string) => {
     const s = store.reader.source(itemId);
@@ -144,7 +186,14 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     }
     return { abs, ref: { itemId, sourceId: s.sourceId, sourceRevision: s.sourceRevision, title: s.title, author: s.author } };
   };
-  return {
+  const handlers:Record<CommandName,(payload:unknown)=>unknown> = {
+    'journal:context':raw=>{const p=obj(raw);return store.authorJournal.context(uuid(p,'projectId'),p.target);},
+    'journal:assign':raw=>{const p=obj(raw);return store.authorJournal.assign(uuid(p,'projectId'),parseJournalSubject(p.subjectType),uuid(p,'subjectId'),p.target);},
+    'journal:unassign':raw=>{const p=obj(raw);store.authorJournal.unassign(uuid(p,'projectId'),parseJournalSubject(p.subjectType),uuid(p,'assignmentId'));return null;},
+    'journal:summary':raw=>{const p=obj(raw);return summaries.summary(uuid(p,'projectId'),p.target);},
+    'journal:refreshSummary':raw=>{const p=obj(raw);if(p.force!==undefined&&typeof p.force!=='boolean')throw new AppError('VALIDATION','Invalid refresh option');return summaries.refresh(uuid(p,'projectId'),p.target,p.force===true);},
+    'journal:summaryStatus':raw=>summaries.status(uuid(obj(raw),'runId')),
+    'journal:cancelSummary':raw=>summaries.cancel(uuid(obj(raw),'runId')),
     'app:info': () => ({ ...ctx.appInfo(), schemaVersion: store.schemaVersion }),
     'project:list': (raw) => store.projects.list({ includeArchived: obj(raw).includeArchived === true }),
     'project:create': (raw) => {
@@ -163,7 +212,38 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     },
     'settings:getAll': () => store.settings.all(),
     'workspace:get': (raw) => store.settings.getWorkspace(obj(raw).workspace as string),
-    'workspace:set': (raw) => {
+    'haunting:overview': () => overview(),
+    'haunting:touch': () => {
+      const lastActiveAt = new Date(clock()).toISOString();
+      store.settings.set('haunting.lastActiveAt', lastActiveAt);
+      return { lastActiveAt };
+    },
+    'haunting:goals': (raw) => store.haunting.listGoals(uuid(obj(raw), 'projectId')),
+    'haunting:saveGoal': (raw) => {
+      const p = obj(raw);
+      if (!isGoalKind(p.kind) || !Array.isArray(p.daysOfWeek) || typeof p.target !== 'number' || typeof p.dueTime !== 'string') throw new AppError('VALIDATION', 'Invalid goal');
+      return store.haunting.saveGoal({
+        id: p.id === undefined ? undefined : uuid(p, 'id'), projectId: uuid(p, 'projectId'), kind: p.kind, target: p.target,
+        daysOfWeek: p.daysOfWeek as number[], dueTime: p.dueTime, expectedRevision: p.expectedRevision === undefined ? undefined : int(p, 'expectedRevision', 1), at: new Date(clock()).toISOString()
+      });
+    },
+    'haunting:archiveGoal': (raw) => {
+      const p = obj(raw);
+      store.haunting.archiveGoal(uuid(p, 'projectId'), uuid(p, 'goalId'));
+      return { ok: true };
+    },
+    'haunting:setPaused': (raw) => {
+      const p = obj(raw);
+      if (typeof p.paused !== 'boolean') throw new AppError('VALIDATION', 'Invalid paused');
+      store.haunting.setPaused(uuid(p, 'projectId'), p.paused, new Date(clock()).toISOString());
+      return overview();
+    },
+    'haunting:record': (raw) => {
+      const p = obj(raw);
+      if (!isActivityKind(p.kind)) throw new AppError('VALIDATION', `Invalid kind (one of ${ACTIVITY_KINDS.join(', ')})`);
+      store.haunting.recordActivity({ projectId: uuid(p, 'projectId'), kind: p.kind, amount: p.amount === undefined ? 0 : int(p, 'amount', 0), goalId: nullableUuid(p, 'goalId'), at: new Date(clock()).toISOString() });
+      return overview();
+    },    'workspace:set': (raw) => {
       const p = obj(raw);
       if (!p.state || typeof p.state !== 'object' || Array.isArray(p.state)) throw new AppError('VALIDATION', 'Invalid state');
       store.settings.setWorkspace(p.workspace as string, p.state as Record<string, unknown>);
@@ -173,6 +253,7 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
       const p = obj(raw);
       assertSetting(p.key, p.value);
       store.settings.set(p.key, p.value as never);
+      if(p.key.startsWith('journal.'))summaries.settingsChanged();
       return store.settings.all();
     },
     'project:update': (raw) => {
@@ -221,10 +302,18 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     'document:save': (raw) => {
       const p = obj(raw);
       if (!isEditorDoc(p.editorJson)) throw new AppError('VALIDATION', 'Invalid document');
+      const before = (() => { try { return store.documents.get(uuid(p, 'id')).wordCount; } catch { return null; } })();
       const d = store.documentService.save({
         id: uuid(p, 'id'), expectedRevision: int(p, 'expectedRevision', 1), editorJson: p.editorJson as EditorDoc
       });
+      // Meaningful activity for the haunting model. Best effort: a failure here must never fail or delay the user's save.
+      try {
+        const at = new Date(clock()).toISOString();
+        store.haunting.recordActivity({ projectId: d.projectId, kind: 'edit', amount: 1, at });
+        if (before !== null && d.wordCount > before) store.haunting.recordActivity({ projectId: d.projectId, kind: 'wordsAdded', amount: d.wordCount - before, at });
+      } catch { /* activity is a convenience */ }
       const receipt: SaveReceipt = { id: d.id, revision: d.revision, wordCount: d.wordCount, updatedAt: d.updatedAt, title: d.title };
+      summaries.onSaved(d.projectId);
       return receipt;
     },
     'document:rename': (raw) => {
@@ -260,6 +349,15 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
         kind: p.kind as 'imported' | 'authored' | undefined,
         collectionId: p.collectionId === undefined ? undefined : uuid(p, 'collectionId')
       });
+    },
+    'library:searchAvailability': async (raw) => { obj(raw); return booksSearchAvailability(); },
+    'library:searchBooks': async (raw) => {
+      const url = buildBooksSearchUrl(obj(raw).query);
+      const availability = await booksSearchAvailability();
+      if (!availability.available) return { opened: false, reason: availability.reason };
+      let opened = false;
+      try { opened = await ctx.openBooksSearch(url); } catch { /* A missing browser handler must not be mistaken for offline connectivity. */ }
+      return opened ? { opened: true } : { opened: false, reason: 'browser_unavailable' as const };
     },
     'library:get': (raw) => store.library.getEntry(uuid(obj(raw), 'itemId')),
     'library:update': (raw) => {
@@ -416,6 +514,10 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     // assistant answer are read from the catalog, never trusted from the payload. No network access: this only writes the local catalog.
     'capture:saveIdea': (raw) => store.capture.saveIdea(obj(raw)),
     'capture:provenance': (raw) => store.capture.provenance(uuid(obj(raw), 'noteId')),
+    'capture:attachment': (raw) => store.capture.attachment(uuid(obj(raw),'noteId')),
+    'note:placements': (raw) => store.notePlacements.list(uuid(obj(raw),'noteId')),
+    'note:place': (raw) => { const p = obj(raw); return store.notePlacements.add(uuid(p,'noteId'),p.target); },
+    'note:unplace': (raw) => { store.notePlacements.remove(uuid(obj(raw),'placementId')); return null; },
     'note:promote': (raw) => {
       const p = obj(raw);
       const t = obj(p.target);
@@ -611,7 +713,7 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     },
     'knowledge:openCitation': (raw) => ctx.knowledge.openCitation(uuid(obj(raw), 'chunkId')),
     'chat:status': (raw) => ctx.chat.status(uuid(obj(raw), 'profileId'), ctx.grove.tester),
-    'chat:send': (raw) => ctx.chat.start(raw),
+    'chat:send': (raw) => {summaries.interruptForChat();return ctx.chat.start(raw);},
     'chat:poll': (raw) => ctx.chat.poll(uuid(obj(raw), 'runId')),
     'chat:cancel': (raw) => ctx.chat.cancel(uuid(obj(raw), 'runId')),
     'chat:thread': (raw) => { const p = obj(raw); return ctx.chat.thread(uuid(p, 'profileId'), parseChatPlace(p.place)); },
@@ -627,6 +729,11 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
     'proposal:reject': (raw) => store.proposals.reject(uuid(obj(raw), 'id')),
     'proposal:undo': (raw) => { const p = obj(raw); return store.proposals.undo(uuid(p, 'id'), { expectedDocumentRevision: int(p, 'expectedDocumentRevision', 1) }); },
     'assistant:list': () => ctx.grove.listAssistants(),
+    'assistant:ensureDefault': () => {
+      const connections=store.connections.list();
+      const failed=connections.filter(c=>{const s=ctx.grove.tester.status(c);return s.capabilities.generation.state==='failed'||s.state==='error'||s.state==='model_missing';}).map(c=>c.id);
+      return store.assistants.ensureDefault(connections,store.settings.get('ai.defaultConnectionId'),failed);
+    },
     'assistant:save': (raw) => {
       const p = obj(raw);
       if (p.id === undefined) return ctx.grove.assistant(store.assistants.create(p as never).id);
@@ -690,6 +797,16 @@ export function createCommands(ctx: CommandContext): Record<CommandName, (payloa
       return null;
     }
   };
+  for(const name of ['document:create','document:rename','document:move','document:delete','document:restore','act:create','act:rename','act:delete','act:restore','act:reorder','proposal:accept','proposal:undo','replace:apply','replace:undo','recordRecovery:apply','recordRecovery:applyOverStored','recordRecovery:restoreAndApply','recordRecovery:saveAsNew','staging:apply','note:promote'] as const){
+    const original=handlers[name];handlers[name]=raw=>{
+      const p=obj(raw);let projectId=typeof p.projectId==='string'?p.projectId:null;
+      if(!projectId&&typeof p.id==='string'){try{projectId=name.startsWith('act:')?store.acts.get(p.id).projectId:name.startsWith('proposal:')?store.proposals.get(p.id).projectId:store.documents.outlineItem(p.id).projectId;}catch{/* The original command reports the typed validation/not-found error. */}}
+      if(!projectId&&name==='note:promote'&&typeof p.noteId==='string'){try{projectId=store.notes.get(p.noteId).projectId;}catch{/* Original validation follows. */}}
+      const result=original(raw);if(!projectId&&result&&typeof result==='object'&&'projectId' in result&&typeof result.projectId==='string')projectId=result.projectId;
+      if(projectId)summaries.onSaved(projectId);return result;
+    };
+  }
+  return handlers;
 }
 
 export async function dispatch(commands: ReturnType<typeof createCommands>, name: CommandName, payload: unknown): Promise<Result<unknown>> {

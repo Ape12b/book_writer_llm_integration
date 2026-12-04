@@ -1,72 +1,88 @@
-# Nocturne — enchanted reading and writing academy
+# Prose & Plunder
 
-**Status:** alpha. Library, readers (EPUB/PDF/DOCX), Writing Hall, lore and notes, Grove (model connections, assistants, retrieval with citations) and exports work; the Astronomy Tower graph (Tasks 10 and 13b) is deferred and not built. An unsigned Windows alpha build can be produced with `npm run package` (see below and [docs/ALPHA_EVALUATION.md](docs/ALPHA_EVALUATION.md)). Nothing has been published or submitted. See [tasks](.kiro/specs/nocturne/tasks.md) and the [validation log](docs/VALIDATION_LOG.md).
+A haunted pirate ship for reading, writing and building fictional worlds. Cinematic rooms lead into practical desktop workspaces, with local storage and optional, permission-scoped AI assistance.
 
-Start with [KIRO_START_HERE.md](KIRO_START_HERE.md). Open the entire repository in Kiro to access specs, source artwork and animation modules.
+Built for **Kiroween 2026** using Kiro's spec-driven implementation, steering and later Codex-assisted integration and visual refinement. [Actual development evidence](docs/KIRO_USAGE.md) distinguishes these contributions. The original internal package name is Nocturne; it remains in storage paths and package identifiers for compatibility.
 
-- [Requirements](.kiro/specs/nocturne/requirements.md), [architecture](.kiro/specs/nocturne/design.md), [implementation tasks](.kiro/specs/nocturne/tasks.md).
-- [GUI asset guide](docs/UI_ASSET_HANDOFF.md), [data contracts](docs/DATA_CONTRACTS.md), [acceptance tests](docs/ACCEPTANCE_TESTS.md).
-- [Kiroween release checklist](docs/KIROWEEN_SUBMISSION.md), [actual Kiro usage log](docs/KIRO_USAGE.md), [third-party notices](THIRD_PARTY_NOTICES.md).
+## Explore the ship
 
-## Preview without installation
+- **The Hold:** import EPUB, PDF and DOCX books, read with remembered positions, find and bookmarks, and capture passages or PDF regions with source provenance.
+- **Captain's Quarters:** write and autosave manuscripts with an act/chapter/scene outline, goals and writing sessions, DOCX/EPUB exports, lore and an interactive journal. References can stay unassigned or link to manuscript sections and lore without becoming canon automatically.
+- **The Lookout:** inspect real word counts, chapter structure, goals and indexed lore appearances. Follow entity references back into the manuscript. These are manuscript statistics, not invented historical analytics.
+- **Main Deck / AI Crew:** configure optional local or hosted model connections and reusable assistant presets. The text-only Banshee uses the existing connections; source access is explicit, and normal chat does not require an open book or a custom preset.
+- **The Brig:** meditate or reflect through the whale experience, with a verse and meaning after completion.
+- **The Cursed Crew:** inspect the Captain, Prisoner and Banshee in a shared 3D gallery and watch the supplied origin film. The Banshee's petrified body and surviving spirit are distinct.
 
-Open `design/navigation/index.html` in Edge or Chrome. Hover/focus each building, enter a workspace, switch layout tabs and return with Academy. All content is sample-only and the reference does not save data.
+Reading, writing, journal organization and manuscript analytics work without an LLM connection. Reduced motion, scene pause and readable dark document defaults are available. No cloud account is required.
 
-Open `design/layers/index.html` for the separate animated academy inspector. It contains aurora/clouds, owl flight/landing/return, same-color cat transformations and water shimmer. Window lights remain static. The older realistic prototype is under `prototype/`.
+## Run from source on Windows
 
-## Setup, run and test (Windows)
+Requires **Windows x64, Node.js 24+ and npm 11+**.
 
-Requires Node.js 24 or newer and npm 11.
-
-```
-npm install
-node node_modules/electron/install.js   # only if node_modules/electron/dist is missing
-npm run dev        # development window
-npm run check      # repo hygiene + typecheck + unit tests
-npm run smoke      # build, then drive the real app (several restarts) with input events; screenshots in apps/desktop/out/smoke-shots
-npm run build      # production bundles in apps/desktop/out
+```powershell
+npm ci
+node node_modules/electron/install.js  # only if Electron's runtime is missing
+npm run dev
 ```
 
-`npm run smoke` opens and focuses windows on your desktop for about a minute. Data of an installed or portable build lives in `%APPDATA%\Nocturne\NocturneData`; development runs use the Electron default `userData` folder (`%APPDATA%\@nocturne\desktop`). Set `NOCTURNE_DATA_DIR` to use another folder. Decisions and dependency licenses are in [docs/TECH_DECISIONS.md](docs/TECH_DECISIONS.md).
+The build prepares local English OCR assets from locked dependencies. There is no model download or GPU inference step. The ship and crew use bundled graphics assets; the app keeps one active 3D scene at a time.
 
-## Windows alpha build (unsigned)
-
-```
-npm run package         # build, installer + portable zip + SHA256SUMS.txt in release/ (git-ignored)
-npm run smoke:packaged  # full smoke suite against the packaged exe, in a temp profile
-npm run licenses        # refresh the generated dependency table in THIRD_PARTY_NOTICES.md
-```
-
-How to install, SmartScreen notes, data location, AI setup, known limitations and a manual checklist: [docs/ALPHA_EVALUATION.md](docs/ALPHA_EVALUATION.md). Packaging decisions: [docs/TECH_DECISIONS.md](docs/TECH_DECISIONS.md) ("Packaging decisions"). No release has been published; the installer's install/uninstall has not been tested yet.
-
-## Reading EPUBs (Task 7)
-Import an EPUB in the Library and choose Read. What to expect:
-- **Fixed-layout EPUBs are reflowed.** Page designs are not reproduced; the reader shows the text (or the page pictures) as flowing content and says so in a notice at the top: "This is a fixed-layout EPUB. Nocturne does not yet reproduce fixed page designs, so the text is shown reflowed and the original page layout is not preserved."
-- **Scroll mode shows one section at a time**, not the whole book: "Scroll shows one section at a time, not the whole book. Use Previous and Next section to move on." Pages mode pages within a section and moves on to the next one after the last page.
-- Book fonts, colours and scripts are never applied, remote images are blocked, and your original file is kept unchanged. Search runs in the background and can be cancelled.
-- Only a small set of EPUBs has been tested (see `tests/fixtures/epub/README.md`); manual acceptance and wider compatibility testing are still open.
-
-## Reading PDFs (Task 8)
-Import a PDF in the Library and choose Open. What to expect:
-- **Pages keep their layout.** Nothing reflows. Scroll shows the pages one after another; Pages shows one page at a time. Zoom: fit width, fit page, or 25% to 400% (your choice is remembered). Type a page number in the page box (1 to the page count), or use the contents (the PDF's own outline, when it has one), bookmarks and find.
-- **Scanned PDFs display normally, but their text cannot be searched or selected.** The reader says which pages have no text layer. Nocturne does not provide OCR.
-- **PDFs are treated as untrusted:** scripts, forms and links inside a PDF do nothing, nothing is fetched from the network, and your original file is kept unchanged. Search runs in the background and can be cancelled.
-- Only original test PDFs have been tested so far; manual acceptance and real-world PDFs (very large, JBIG2/JPEG 2000 scans, unusual fonts) are still open.
-## Existing checks
-
-```
-node --check design/navigation/app.js
-node --check design/layers/sky/sky.js
-node design/layers/water/verify.cjs
+```powershell
+npm run typecheck
+npm test -- --maxWorkers=2
+npm run build
+npm run check:repo
 ```
 
-These checks do not validate the future application or provide visual sign-off. App setup, build, test and package commands are in the sections above.
+`npm run smoke` opens the real Electron application in temporary profiles. It is a developer check and temporarily focuses application windows. Its reports do not substitute for installer testing or tests on another PC.
 
-## Portable handoff
+## Windows evaluation build
 
-`design/nocturne-kiro-handoff-v1.zip` contains selected GUI assets, navigation reference, animation source, specifications and documentation, including `.kiro`. Its embedded `HANDOFF_MANIFEST.json` lists file checksums. It excludes inspection tools, raw stock references, unrelated Blender experiments and Git history. It is a development handoff, not a runnable Windows release.
+Build an unsigned per-user installer and portable ZIP into a separate, ignored release folder:
 
-To regenerate the inventory/ZIP: `py tools/package_kiro_handoff.py` (Python + Pillow required only for this authoring helper; not a runtime app dependency).
+```powershell
+npm run package --workspace @nocturne/desktop -- --out=kiroween-submission
+```
 
-Project code uses [MIT](LICENSE). Review [third-party/asset notices](THIRD_PARTY_NOTICES.md) before public publication. No GitHub repository publication or hackathon submission has been performed by preparing this handoff.
+The package contains built application code, runtime assets and license notices. It excludes personal projects, books, credentials, development profiles and QA screenshots. `SHA256SUMS.txt` records generated distributable checksums.
+
+For a portable build, extract the entire ZIP before running the executable; keep its resources alongside it. The build is unsigned, so Windows may identify the publisher as unknown. There is no automatic updater. Current release and review status is recorded in [the submission checklist](docs/KIROWEEN_SUBMISSION.md); the older [alpha evaluation record](docs/ALPHA_EVALUATION.md) describes an earlier build and is retained as historical evidence.
+
+## Try the Bloodforger demo
+
+The original **Voyage of the Bloodforger** manuscript contains three chapters, nine scenes, 2,958 words, 19 lore entries and 197 explicit named references. The [demo guide](docs/DEMO_GUIDE.md) explains how to create an isolated catalogue using the same storage and indexing code as the app. It contains no personal project data or API keys.
+
+[Classic sample books](sample-books/README.md) provide three public-domain works in each supported reading format, with source and edition notices. They are optional imports, not a copy of the developer's personal library.
+
+## Your data and optional AI
+
+Local files are the working source of truth. Installed/portable builds retain the compatible `%APPDATA%\Nocturne\NocturneData` location; source runs use `%APPDATA%\@nocturne\desktop\NocturneData`. `NOCTURNE_DATA_DIR` selects a separate catalogue. Close the app before copying its data folder for a local backup. Uninstalling does not remove manuscripts or books.
+
+Connect a model in **Main Deck / AI Crew → Connections**. Supported adapters include OpenAI-compatible servers and Ollama; actual capabilities and response quality depend on the configured provider/model. Local reading and writing remain available if the connection fails. Model credentials use the operating system's secure storage. Never commit a data catalogue, API key or private book to this repository.
+
+Selecting a preset is optional. Source-backed assistance requires relevant permissions and indexing; capturing a passage does not silently approve the entire book for a model. Conversation-history sharing is a separate setting. Hosted requests send approved context to the configured provider. No hosted credentials, live model or paid subscription are bundled for judges.
+
+## Scope and limitations
+
+- Windows evaluation application, unsigned installer, no automatic updates. Clean-machine installer acceptance and provider compatibility need assessment separate from source tests.
+- EPUB fixed layouts are reflowed; scroll mode works within one book section. PDFs retain page layout. DOCX is converted for reading rather than reproduced with exact Word print pagination.
+- Scanned PDF regions can use bundled English CPU OCR. Results need review; image-only capture remains available. This is not a live vision-model service.
+- Analytics count manuscript text and indexed lore mentions. Spatial star placement has no analytical meaning. There is no geographical map generator, inferred relationship graph or invented writing-history trend.
+- The active Banshee assistant is text-only. Advanced rigging, lip-sync, voice conversion and a curse-breaking game are outside this release.
+- Google Drive backup, bidirectional synchronization and simultaneous multi-device editing are not implemented. Local folder backup remains the storage fallback.
+
+## Architecture and Kiro evidence
+
+- [Start in Kiro](KIRO_START_HERE.md)
+- [Original requirements, architecture and tasks](.kiro/specs/nocturne/)
+- [Refinement requirements, design and tasks](.kiro/specs/nocturne-refinement/)
+- [Kiro steering](.kiro/steering/) and [actual Kiro usage](docs/KIRO_USAGE.md)
+- [Data contracts](docs/DATA_CONTRACTS.md), [technical decisions](docs/TECH_DECISIONS.md), [acceptance tests](docs/ACCEPTANCE_TESTS.md)
+- [Submission release review](.kiro/specs/submission-release/tasks.md)
+
+Root `.kiro` is intentionally tracked. Original specs and initial GUI prototypes were prepared with Codex; Kiro subsequently implemented substantial application features against those requirements. Later journal, assistant, gallery and polish changes are recorded as Codex-assisted. Preparing a handoff is not described as a completed Kiro session.
+
+## License and assets
+
+Project-owned code and documentation use [MIT](LICENSE). Dependencies, fonts, supplied assets, audio, film and sample book editions retain their own provenance and notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and asset folders. Raw downloaded style references and inspection frames are not production assets. An open-source code license does not relicense third-party material.
 

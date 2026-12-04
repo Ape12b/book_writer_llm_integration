@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ANSWER_STATUS_LABELS, CHAT_LIMITS, CHAT_MODES, CHAT_MODE_LABELS, DESTINATION_LABELS, RUN_PHASE_LABELS, formatRoute, isTerminalPhase,
-  type AnswerCitation, type AssistantView, type ChatAttachment, type ChatMessageView, type ChatMode, type ChatPlace, type ChatRunView, type ChatStatus, type CitationResolution,
+  ANSWER_STATUS_LABELS, CHAT_LIMITS, CHAT_MODES, CHAT_MODE_LABELS, DEFAULT_ASSISTANT_ID, DESTINATION_LABELS, GRANT_PART_LABELS, RUN_PHASE_LABELS, formatRoute, isTerminalPhase,
+  type AnswerCitation, type AssistantView, type ChatAttachment, type ChatMessageView, type ChatMode, type ChatPlace, type ChatRunView, type ChatStatus, type CitationResolution, type ConnectionView,
   type SentContext
 } from '@nocturne/domain';
 import { call } from '../app/api';
@@ -11,8 +11,12 @@ import { setJump, restartReader } from '../knowledge/jump';
 import { openInTab } from '../lore/LoreView';
 import { SafeText } from './SafeText';
 import { sessionFor } from './session';
+import { canResetSubmittedDraft, consumeActionNonce, conversationOptions, conversationPlaceId, selectionGrantRequest } from './conversationSetup';
+import './assistant-conversation.css';
 import type { ReadingSelection } from '../capture/captureLogic';
 import { openCapture } from '../capture/captureStore';
+import { BansheeOrb, BansheeSoundControl } from './BansheeOrb';
+import { playBansheeChime, registerInlineBanshee, setBansheePhase, useBansheeState } from './bansheeStore';
 
 /** What the host page has selected right now. Text from a book, or a range inside one manuscript block. */
 export type HostSelection =
@@ -20,6 +24,10 @@ export type HostSelection =
   | { kind: 'manuscript'; documentId: string; blockId: string; start: number; end: number; text: string };
 
 export interface SidebarProps {
+  surface?: 'global' | 'inline';
+  referenceNoteId?: string;
+  /** A user-requested draft only: never sends a question or grants a source automatically. */
+  draftRequest?: { text: string; nonce: number; mode?: ChatMode; selection?: HostSelection; autoSend?: boolean };
   place: ChatPlace;
   placeTitle: string;
   host: 'reader' | 'writer';
@@ -38,35 +46,62 @@ export interface SidebarProps {
 }
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong');
-const placeId = (p: ChatPlace): string => (p.kind === 'book' ? p.itemId : p.projectId);
+const placeId = conversationPlaceId;
 // "Passage found" means the cited passage still exists at its stored location. It says nothing about whether the passage supports the
 // sentence it is attached to; the note under the list says so (Task 14).
 const RES_LABEL: Record<CitationResolution, string> = { resolved: 'Passage found', stale: 'Source changed', missing: 'Source missing' };
 
 /** Whether this assistant may be sent text from this place (the main process enforces it again; this only explains it). */
 function selectionScope(view: AssistantView | null, place: ChatPlace): { allowed: boolean; why: string } {
-  if (!view) return { allowed: false, why: 'Choose an assistant first.' };
+  if (place.kind === 'workspace') return { allowed: false, why: 'Open a book or manuscript to attach selected text.' };
+  if (!view) return { allowed: false, why: 'Opening Banshee…' };
   if (!view.connection) return { allowed: false, why: 'This assistant has no model connection.' };
   const match = (g: { kind: string; targetId: string; parts: string[] }): boolean =>
     place.kind === 'book' ? g.kind === 'libraryItem' && g.targetId === place.itemId : g.kind === 'project' && g.targetId === place.projectId && g.parts.includes('manuscript');
   if (view.scope.effective.some(match)) return { allowed: true, why: '' };
-  if (view.scope.needsConfirmation.some(match)) return { allowed: false, why: 'Approved for a nearer destination than this assistant\'s connection. Confirm the destination in the Grove first.' };
+  if (view.scope.needsConfirmation.some(match)) return { allowed: false, why: 'The connection’s destination changed. Confirm it before sending this text.' };
   return { allowed: false, why: place.kind === 'book' ? 'This assistant is not approved to use this book, so selected text is not sent.' : 'This assistant is not approved to use this manuscript, so selected text is not sent.' };
 }
 
 export function AssistantSidebar(p: SidebarProps) {
+  return <BansheeConversation key={`${p.host}:${placeId(p.place)}`} {...p}/>;
+}
+
+function BansheeConversation(p: SidebarProps) {
   const app = useApp();
+  const spirit = useBansheeState();
   const key = `${p.host}:${placeId(p.place)}`;
   const session = sessionFor(key);
   const wsKey = `assistant:${placeId(p.place)}`;
   const [assistants, setAssistants] = useState<AssistantView[] | null>(null);
-  const [profileId, setProfileId] = useState<string>('');
+  const [profileId, setProfileId] = useState<string>(DEFAULT_ASSISTANT_ID);
+  const [presetId, setPresetId] = useState('');
+  const [connections, setConnections] = useState<ConnectionView[]>([]);
+  const [setupPending, setSetupPending] = useState(false);
   const [status, setStatus] = useState<ChatStatus | null>(null);
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
-  const [draft, setDraft] = useState(session.draft);
-  const [mode, setMode] = useState<ChatMode>(session.mode);
-  const [useSources, setUseSources] = useState(true);
+  const [draft, setDraftState] = useState(session.draft);
+  const [mode, setModeState] = useState<ChatMode>(session.mode);
+  const composer = useRef({ draft: session.draft, mode: session.mode, revision: 0 });
+  function setDraft(next: string) {
+    if (composer.current.draft !== next) { composer.current.draft = next; composer.current.revision++; }
+    setDraftState(next);
+  }
+  function setMode(next: ChatMode) {
+    if (composer.current.mode !== next) { composer.current.mode = next; composer.current.revision++; }
+    setModeState(next);
+  }
+  const [useSources, setUseSources] = useState(false);
+  const [includeHistory, setIncludeHistory] = useState(true);
   const [includeSelection, setIncludeSelection] = useState(false);
+  const [pinnedSelection, setPinnedSelection] = useState<HostSelection | null>(null);
+  const selection = pinnedSelection ?? p.selection;
+  const [actionNonce, setActionNonce] = useState<number | null>(null);
+  const pendingAction = useRef<{ nonce: number; mode: ChatMode; restoreDraft: string } | null>(null);
+  const autoSent = useRef<number | null>(null);
+  const [approving, setApproving] = useState(false);
+  const [sending, setSending] = useState(false);
+  const sendPending = useRef(false);
   const [runId, setRunId] = useState<string | null>(session.runId);
   const [run, setRun] = useState<ChatRunView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,9 +112,22 @@ export function AssistantSidebar(p: SidebarProps) {
   const [live, setLive] = useState<Record<string, { resolution: CitationResolution; reason: string | null }>>({});
   const [restored, setRestored] = useState(false);
   const [backTo, setBackTo] = useState(session.backTo);
+  const [referenceId,setReferenceId]=useState<string|null>(p.referenceNoteId??null);
+  const [reference,setReference]=useState<{title:string;source:string;textReady:boolean}|null>(null);
+  const [referenceError,setReferenceError]=useState('');
+  useEffect(()=>p.surface==='global'?undefined:registerInlineBanshee(),[p.surface]);
+  useEffect(()=>{setReferenceId(p.referenceNoteId??null);if(p.referenceNoteId){setMode('ask');setIncludeSelection(false);}},[p.referenceNoteId]);
+  useEffect(()=>{
+    let alive=true;setReference(null);setReferenceError('');
+    if(!referenceId)return;
+    void Promise.all([call('note:get',{id:referenceId}),call('capture:provenance',{noteId:referenceId})]).then(([note,source])=>{
+      if(alive)setReference({title:note.title,source:source?.reading?.bookTitle??source?.manuscript?.documentTitle??'Original reference',textReady:!!(source?.reading?.quote||source?.manuscript?.quote)});
+    }).catch(e=>{if(alive)setReferenceError(errText(e));});
+    return()=>{alive=false;};
+  },[referenceId]);
   // Reader only (Task 14): the reader pane is short (about 440 px at 1440x900), so once a conversation exists the destination and
   // source details fold into one summary line that still names the destination; the user can reopen them at any time.
-  const [factsOpen, setFactsOpen] = useState(true);
+  const [factsOpen, setFactsOpen] = useState(false);
   const foldedOnce = useRef(false);
   useEffect(() => {
     if (p.host !== 'reader' || foldedOnce.current || messages.length === 0) return;
@@ -88,15 +136,35 @@ export function AssistantSidebar(p: SidebarProps) {
   }, [p.host, messages.length]);
   const textRef = useRef<HTMLTextAreaElement | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
-  const modes = useMemo(() => CHAT_MODES.filter((m) => (p.host === 'writer' ? true : m !== 'rewrite')), [p.host]);
+  const incoming = p.draftRequest ?? (spirit.request.action && spirit.request.place && JSON.stringify(spirit.request.place) === JSON.stringify(p.place)
+    ? { text: spirit.request.draftText ?? '', nonce: spirit.nonce, mode: spirit.request.action, selection: spirit.request.selection, autoSend: true } : undefined);
+  useEffect(() => {
+    if (!incoming) return;
+    const request = incoming.text;
+    if (incoming.mode) {
+      if (!consumeActionNonce(session, incoming.nonce)) return;
+      pendingAction.current = { nonce: incoming.nonce, mode: incoming.mode, restoreDraft: pendingAction.current?.restoreDraft ?? draft };
+      setPinnedSelection(incoming.selection ?? null); setReferenceId(null);
+      setDraft(request); setMode(incoming.mode); setIncludeSelection(!!incoming.selection); setUseSources(false);
+      setActionNonce(incoming.autoSend ? incoming.nonce : null);
+    } else {
+      const next = !draft.trim() ? request : draft.includes(request) ? draft : `${draft}\n\n${request}`;
+      setDraft(next); setMode('ask'); session.draft = next; session.mode = 'ask';
+    }
+    const ticket = requestAnimationFrame(() => textRef.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(ticket);
+  }, [incoming?.nonce]);
+  useEffect(() => () => { if (pendingAction.current) { session.draft = pendingAction.current.restoreDraft; session.mode = 'ask'; } }, [session]);
+  const modes = useMemo(() => CHAT_MODES.filter((m) => p.place.kind === 'workspace' ? m === 'ask' : p.host === 'writer' ? true : m !== 'rewrite'), [p.host, p.place.kind]);
   const view = assistants?.find((a) => a.profile.id === profileId) ?? null;
   const sel = selectionScope(view, p.place);
   const sourcesAvailable = (status?.approvedSources ?? 0) > 0;
 
   // ---- loading --------------------------------------------------------------------------------------------------------------
   const loadAssistants = useCallback(async () => {
-    const list = await call('assistant:list');
-    setAssistants(list);
+    const [base, saved, links] = await Promise.all([call('assistant:ensureDefault'), call('assistant:list'), call('connection:list')]);
+    const list = [base, ...saved.filter(item => item.profile.id !== base.profile.id)];
+    setAssistants(list); setConnections(links);
     return list;
   }, []);
   const loadThread = useCallback(async (pid: string) => {
@@ -115,10 +183,9 @@ export function AssistantSidebar(p: SidebarProps) {
       try {
         const [list, ws] = await Promise.all([loadAssistants(), call('workspace:get', { workspace: wsKey })]);
         if (!live2) return;
-        const saved = typeof ws?.profileId === 'string' ? ws.profileId : '';
-        const pid = list.some((a) => a.profile.id === saved) ? saved : list.length === 1 ? list[0]!.profile.id : '';
-        setProfileId(pid);
-        if (typeof ws?.useSources === 'boolean') setUseSources(ws.useSources);
+        setProfileId(DEFAULT_ASSISTANT_ID);
+        const options = conversationOptions(ws, list);
+        setPresetId(options.presetId); setUseSources(!pendingAction.current && options.useSources); setIncludeHistory(options.includeHistory);
         setRestored(true);
       } catch (e) { if (live2) setLoadError(errText(e)); }
     })();
@@ -127,8 +194,8 @@ export function AssistantSidebar(p: SidebarProps) {
 
   useEffect(() => {
     if (!restored) return;
-    void call('workspace:set', { workspace: wsKey, state: { profileId, useSources } }).catch(() => undefined);
-  }, [restored, profileId, useSources, wsKey]);
+    void call('workspace:set', { workspace: wsKey, state: { schemaVersion: 2, profileId, presetId, useSources, includeHistory } }).catch(() => undefined);
+  }, [restored, profileId, presetId, useSources, includeHistory, wsKey]);
 
   useEffect(() => {
     if (!restored) return;
@@ -155,6 +222,8 @@ export function AssistantSidebar(p: SidebarProps) {
         // Screen readers hear a change of phase, not every word.
         if (v.phase !== lastPhase) { lastPhase = v.phase; setAnnounce(RUN_PHASE_LABELS[v.phase]); }
         if (isTerminalPhase(v.phase)) {
+          setBansheePhase(v.phase === 'done' ? 'ready' : 'attention');
+          if(v.phase === 'done')void playBansheeChime();
           // Stored messages are read first, so the finished answer replaces the live one without a gap or a duplicate.
           await Promise.all([loadThread(profileId), loadStatus(profileId)]).catch(() => undefined);
           if (stop) return;
@@ -188,32 +257,42 @@ export function AssistantSidebar(p: SidebarProps) {
   }, [messages, run?.seq, profileId]);
 
   const running = runId !== null;
+  useEffect(()=>{if(running)setBansheePhase('working');},[running]);
+  useEffect(()=>()=>setBansheePhase('idle'),[]);
 
   // ---- sending ----------------------------------------------------------------------------------------------------------------
-  const wantsSelection = mode === 'explain' || mode === 'rewrite' || (mode === 'summarize' && p.selection !== null) || (mode === 'ask' && includeSelection);
-  const tooLong = p.selection !== null && p.selection.text.length > CHAT_LIMITS.maxSelectionChars;
+  const wantsSelection = mode === 'explain' || mode === 'rewrite' || (mode === 'summarize' && selection !== null) || (mode === 'ask' && includeSelection);
+  const tooLong = selection !== null && selection.text.length > CHAT_LIMITS.maxSelectionChars;
   const needsSelection = mode === 'explain' || mode === 'rewrite' || (mode === 'summarize' && p.host === 'reader');
   const blockedReason: string | null =
-    !profileId ? 'Choose an assistant.'
+    !restored || !status || setupPending ? 'Opening the model connection…'
     : status && status.state !== 'ready' ? status.message
-    : needsSelection && p.selection === null ? (p.host === 'reader' ? 'Select some text in the book first.' : 'Select some text in the manuscript first.')
-    : wantsSelection && p.selection !== null && !sel.allowed ? sel.why
-    : wantsSelection && tooLong ? `Select at most ${CHAT_LIMITS.maxSelectionChars.toLocaleString()} characters (you selected ${p.selection!.text.length.toLocaleString()}).`
-    : mode === 'summarize' && p.host === 'writer' && p.selection === null && !(p.scene && sel.allowed) ? (sel.allowed ? 'Open a scene or select text to summarize.' : sel.why)
+    : referenceId && referenceError ? referenceError
+    : referenceId && !reference ? 'Opening the selected reference…'
+    : referenceId && reference && !reference.textReady ? 'This reference has no reviewed text. Extract its text first, or remove it to ask a general question.'
+    : needsSelection && selection === null ? (p.host === 'reader' ? 'Select some text in the book first.' : 'Select some text in the manuscript first.')
+    : wantsSelection && selection !== null && !sel.allowed ? sel.why
+    : wantsSelection && tooLong ? `Select at most ${CHAT_LIMITS.maxSelectionChars.toLocaleString()} characters (you selected ${selection!.text.length.toLocaleString()}).`
+    : mode === 'summarize' && p.host === 'writer' && selection === null && !(p.scene && sel.allowed) ? (sel.allowed ? 'Open a scene or select text to summarize.' : sel.why)
     : mode === 'ask' && draft.trim() === '' ? 'Type a question.'
     : null;
 
   async function send(): Promise<void> {
-    if (running || blockedReason) return;
+    if (running || blockedReason || sendPending.current) return;
+    const submittedAction = pendingAction.current;
+    const submittedComposer = { revision: composer.current.revision, actionNonce: submittedAction?.nonce ?? null };
+    sendPending.current = true; setSending(true);
+    void playBansheeChime(true);
     setError(null);
     try {
       let attachment: ChatAttachment = { kind: 'none' };
-      if (p.selection && (wantsSelection)) {
-        if (p.selection.kind === 'book' && p.place.kind === 'book') attachment = { kind: 'bookSelection', itemId: p.place.itemId, text: p.selection.text };
-        else if (p.selection.kind === 'manuscript' && p.place.kind === 'project') {
-          const prep = await p.prepare?.(p.selection.documentId);
+      if(referenceId) attachment={kind:'capturedReference',noteId:referenceId};
+      else if (selection && (wantsSelection)) {
+        if (selection.kind === 'book' && p.place.kind === 'book') attachment = { kind: 'bookSelection', itemId: p.place.itemId, text: selection.text };
+        else if (selection.kind === 'manuscript' && p.place.kind === 'project') {
+          const prep = await p.prepare?.(selection.documentId);
           if (!prep || !prep.ok) throw new Error(prep && !prep.ok ? prep.reason : 'The editor could not be prepared.');
-          attachment = { kind: 'manuscriptRange', projectId: p.place.projectId, documentId: p.selection.documentId, documentRevision: prep.revision, blockId: p.selection.blockId, start: p.selection.start, end: p.selection.end, text: p.selection.text };
+          attachment = { kind: 'manuscriptRange', projectId: p.place.projectId, documentId: selection.documentId, documentRevision: prep.revision, blockId: selection.blockId, start: selection.start, end: selection.end, text: selection.text };
         }
       } else if (mode === 'summarize' && p.host === 'writer' && p.scene && p.place.kind === 'project') {
         const prep = await p.prepare?.(p.scene.documentId);
@@ -221,18 +300,57 @@ export function AssistantSidebar(p: SidebarProps) {
         attachment = { kind: 'scene', projectId: p.place.projectId, documentId: p.scene.documentId };
       }
       const question = draft.trim();
-      const v = await call('chat:send', { profileId, place: p.place, mode, question, useSources: useSources && sourcesAvailable, attachment });
+      const v = await call('chat:send', { profileId, ...(presetId ? { presetId } : {}), includeHistory, place: p.place, mode, question, useSources: useSources && sourcesAvailable, attachment });
       session.lastQuestion = question;
       // NF-10: remember which place in the book this answer is about, so "Save idea to brainstorm" can record it. Memory only (lost on restart).
-      if (attachment.kind === 'bookSelection' && p.selection?.kind === 'book' && p.selection.reading) session.answerReading[v.assistantMessageId] = p.selection.reading;
+      if (attachment.kind === 'bookSelection' && selection?.kind === 'book' && selection.reading) session.answerReading[v.assistantMessageId] = selection.reading;
       setRun(v);
       setRunId(v.runId);
       setAnnounce(RUN_PHASE_LABELS[v.phase]);
-      setDraft('');
+      const sameAction = pendingAction.current === submittedAction;
+      const untouched = canResetSubmittedDraft(submittedComposer, { revision: composer.current.revision, actionNonce: pendingAction.current?.nonce ?? null });
+      if (sameAction && submittedAction) { pendingAction.current = null; setActionNonce(null); }
+      if (sameAction && untouched) {
+        const previousDraft = submittedAction?.restoreDraft ?? '';
+        setPinnedSelection(null); setDraft(previousDraft); setMode('ask'); session.draft = previousDraft; session.mode = 'ask';
+      }
       await loadThread(profileId).catch(() => undefined);
     } catch (e) {
       setError(errText(e)); // the question stays in the box
-    }
+    } finally { sendPending.current = false; setSending(false); }
+  }
+
+  useEffect(() => {
+    if (actionNonce === null || autoSent.current === actionNonce || !pendingAction.current || mode !== pendingAction.current.mode || running || sending || sendPending.current || blockedReason) return;
+    autoSent.current = actionNonce;
+    void send();
+  }, [actionNonce, mode, running, sending, blockedReason, draft, profileId, status]);
+
+  const grantRequest = selectionGrantRequest(view, p.place);
+  const approvalParts = grantRequest?.parts ?? [];
+  async function approveSelection(): Promise<void> {
+    if (!grantRequest || approving || running) return;
+    setApproving(true); setError(null);
+    try {
+      const approved = await call('assistant:grant', grantRequest);
+      setAssistants(current => current?.map(item => item.profile.id === approved.profile.id ? approved : item) ?? [approved]);
+      await loadStatus(profileId);
+    } catch (e) { setError(errText(e)); }
+    finally { setApproving(false); }
+  }
+
+  function cancelAction() {
+    const restoredDraft = pendingAction.current?.restoreDraft ?? draft;
+    setDraft(restoredDraft); session.draft = restoredDraft; session.mode = 'ask'; pendingAction.current = null;
+    setActionNonce(null); setPinnedSelection(null); setIncludeSelection(false); setMode('ask');
+  }
+
+  async function chooseConnection(id: string) {
+    if (running || setupPending) return;
+    setSetupPending(true); setError(null);
+    try { await app.setSetting('ai.defaultConnectionId', id || null); await loadAssistants(); await loadStatus(profileId); }
+    catch (e) { setError(errText(e)); }
+    finally { setSetupPending(false); }
   }
 
   async function stop(): Promise<void> {
@@ -314,7 +432,7 @@ export function AssistantSidebar(p: SidebarProps) {
     <div className="assistant-facts" data-testid="assistant-facts">
       {view.connection
         ? <p><DestinationBadge destination={view.connection.destination} host={hostOf(view.connection.endpoint)} /> <span className="muted small">model {view.effectiveModelId || 'not set'}</span></p>
-        : <p className="warn small">No model connection. <button type="button" className="linkish" onClick={() => p.go(formatRoute({ name: 'grove', tab: 'assistants' }))}>Open the Grove</button></p>}
+        : <p className="warn small">No model connection. <button type="button" className="linkish" onClick={() => p.go(formatRoute({ name: 'grove', tab: 'assistants' }))}>Open the Main Deck</button></p>}
       <p className="muted small" data-testid="assistant-scope">
         {view.scope.effective.length === 0 ? 'Approved sources: none.' : `Approved sources: ${view.scope.effective.map((g) => g.targetTitle ?? 'unavailable').join(', ')}.`}
         {view.scope.needsConfirmation.length > 0 && ` ${view.scope.needsConfirmation.length} waiting for your confirmation of this destination.`}
@@ -322,62 +440,67 @@ export function AssistantSidebar(p: SidebarProps) {
     </div>
   );
 
-  if (loadError && !assistants) return <aside className="assistant" aria-label="Assistant" data-testid="assistant"><p role="alert" className="error">The assistant could not be loaded: {loadError}. Reading and writing are not affected.</p></aside>;
+  if (loadError && !assistants) return <aside className="assistant" aria-label="Banshee" data-testid="assistant"><p role="alert" className="error">Banshee could not be loaded: {loadError}. Reading and writing are not affected.</p></aside>;
 
   return (
-    <aside className="assistant" aria-label="Assistant" data-testid="assistant" data-host={p.host}>
-      <div className="assistant-head">
-        <h2 id={`asst-h-${key}`}>Assistant</h2>
+    <aside className="assistant" aria-label="Banshee" data-testid="assistant" data-host={p.host}>
+      {p.surface!=='global'&&<div className="assistant-head">
+        <div className="banshee-identity"><BansheeOrb small phase={running?'working':error?'attention':spirit.phase}/><div><h2 id={`asst-h-${key}`}>Banshee</h2><small>{p.placeTitle}</small></div></div>
         <button type="button" className="secondary" data-action="assistant-close" onClick={p.onClose}>Close</button>
-      </div>
+      </div>}
       <p className="sr-only" role="status" aria-live="polite" data-testid="assistant-live">{announce}</p>
+      {p.surface!=='global'&&<BansheeSoundControl/>}
 
       {assistants && assistants.length === 0 ? (
         <div className="empty" data-testid="assistant-none" role="status">
-          <p><strong>No assistant is set up yet.</strong> An assistant needs a model connection and, if it should use your books or writing, your approval for each source. Nothing is sent until you set that up.</p>
-          <button type="button" data-action="goto-assistants" onClick={() => p.go(formatRoute({ name: 'grove', tab: 'assistants' }))}>Set up an assistant in the Grove</button>
+          <p><strong>No model configuration is set up yet.</strong> Connect a model for generated answers and approve the sources it may use. Local reading, writing and library search remain available.</p>
+          <button type="button" data-action="goto-assistants" onClick={() => p.go(formatRoute({ name: 'grove', tab: 'assistants' }))}>Configure Banshee on the Main Deck</button>
           <p className="muted small">{p.host === 'reader' ? 'Reading' : 'Writing'} works fully without one.</p>
         </div>
       ) : (
         <>
-          <div className="assistant-profile">
-            <label htmlFor={`asst-select-${key}`}>Assistant</label>
-            <select id={`asst-select-${key}`} data-testid="assistant-select" value={profileId} disabled={running} onChange={(e) => { setProfileId(e.target.value); }}>
-              <option value="">Choose an assistant…</option>
-              {(assistants ?? []).map((a) => (
-                <option key={a.profile.id} value={a.profile.id}>
-                  {a.profile.name} — {a.connection ? DESTINATION_LABELS[a.connection.destination] : 'no connection'}
-                </option>
+          {view?.connection && <div className="assistant-connection small"><DestinationBadge destination={view.connection.destination} host={hostOf(view.connection.endpoint)} /> <span>{view.effectiveModelId || 'Choose a model'}</span></div>}
+          <details className="assistant-profile assistant-advanced" open={factsOpen} onToggle={event => setFactsOpen(event.currentTarget.open)}>
+            <summary>Model, instructions &amp; sources</summary>
+            <label htmlFor={`asst-connection-${key}`}>Model connection</label>
+            <select id={`asst-connection-${key}`} data-testid="assistant-connection" value={app.settings['ai.defaultConnectionId'] ?? ''} disabled={running || setupPending} onChange={event => void chooseConnection(event.target.value)}>
+              <option value="">Automatic · saved connection</option>
+              {connections.map(item => <option key={item.connection.id} value={item.connection.id}>{item.connection.name} · {item.connection.modelId || 'model not set'}</option>)}
+            </select>
+            <label htmlFor={`asst-select-${key}`}>Instruction preset <span className="muted small">(optional)</span></label>
+            <select id={`asst-select-${key}`} data-testid="assistant-preset" value={presetId} disabled={running} onChange={(e) => { setPresetId(e.target.value); }}>
+              <option value="">None · Banshee default</option>
+              {(assistants ?? []).filter(item => item.profile.id !== DEFAULT_ASSISTANT_ID).map((a) => (
+                <option key={a.profile.id} value={a.profile.id}>{a.profile.name}</option>
               ))}
             </select>
-            {view && p.host === 'reader' && (
-              <details className="assistant-facts-fold" open={factsOpen} onToggle={(e) => setFactsOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="assistant-facts-fold">
-                <summary className="small">{factsOpen ? 'Destination and approved sources' : <>Sends to {view.connection ? <DestinationBadge destination={view.connection.destination} host={hostOf(view.connection.endpoint)} /> : 'no connection'} · details</>}</summary>
-                {factsBody()}
-              </details>
-            )}
-            {view && p.host !== 'reader' && factsBody()}
+            <p className="muted small">Presets add reusable instructions. They do not change the model connection or source permissions.</p>
+            {view && factsBody()}
+            <button type="button" className="linkish" onClick={() => p.go(formatRoute({ name: 'grove', tab: 'connections' }))}>Model connection settings</button>
+            <label className="check small"><input type="checkbox" data-testid="include-history" checked={includeHistory} disabled={running} onChange={event => setIncludeHistory(event.target.checked)} /> Include this conversation’s history</label>
+            <label className="check small"><input type="checkbox" data-testid="use-sources" checked={useSources && sourcesAvailable} disabled={running || !sourcesAvailable} onChange={event => setUseSources(event.target.checked)} /> Search approved sources and cite them</label>
+            {!sourcesAvailable && <p className="muted small">General chat and approved selections work without a source index.</p>}
+          </details>
             {status && status.state !== 'ready' && (
               <p role="status" className="warn-box small" data-testid="assistant-state" data-state={status.state}>
                 {status.message}{' '}
-                <button type="button" data-action="goto-grove" onClick={() => p.go(formatRoute({ name: 'grove', tab: status.state === 'no_connection' ? 'connections' : 'assistants' }))}>Open the Grove</button>
+                <button type="button" data-action="goto-grove" onClick={() => p.go(formatRoute({ name: 'grove', tab: 'connections' }))}>Set up the model connection</button>
               </p>
             )}
-            {status && status.state === 'ready' && (p.host !== 'reader' || factsOpen) && <p className="muted small" data-testid="assistant-state" data-state="ready">{status.message}</p>}
-          </div>
+            {status && status.state === 'ready' && <p className="muted small" data-testid="assistant-state" data-state="ready">{status.message}</p>}
 
           {backTo && (
             <p className="assistant-back"><button type="button" data-action="assistant-back" onClick={() => void goBack()}>← Back to {backTo.label}</button></p>
           )}
 
           <div className="assistant-log" ref={logRef} role="log" aria-live="off" aria-label="Conversation" data-testid="assistant-log" tabIndex={0}>
-            {shown.length === 0 && !run && <p className="muted small">{profileId ? 'Nothing asked here yet. Conversations are saved on this computer, per assistant and per ' + (p.place.kind === 'book' ? 'book' : 'project') + '. The model does not see earlier turns.' : 'Choose an assistant to begin.'}</p>}
+            {shown.length === 0 && !run && <p className="muted small">Ask Banshee a question{p.place.kind === 'workspace' ? ', or open a book or project for contextual help.' : ` about ${p.placeTitle}.`} Conversations are saved on this computer.</p>}
             {shown.map((m) => (
               <MessageView key={m.id} m={m} live={live} openNote={openNote} onOpen={(c) => void openCitation(c)} onRetry={() => retry(m)} onReview={() => p.onProposals?.()} onCapture={(opener) => captureAnswer(m, opener)} />
             ))}
             {run && (
               <article className="msg msg-assistant msg-live" data-testid="assistant-live-message" data-phase={run.phase} aria-busy={!isTerminalPhase(run.phase)}>
-                <header><strong>Assistant</strong> <span className="status-pill" data-run-phase={run.phase}>{RUN_PHASE_LABELS[run.phase]}</span></header>
+                <header><strong>Banshee</strong> <span className="status-pill" data-run-phase={run.phase}>{RUN_PHASE_LABELS[run.phase]}</span></header>
                 {run.text !== '' ? <SafeText text={run.text} citations={new Set<number>()} /> : <p className="muted small">{run.reasoningChars > 0 ? `The model is reasoning (${run.reasoningChars.toLocaleString()} characters hidden). Reasoning is not shown as an answer.` : RUN_PHASE_LABELS[run.phase]}</p>}
                 <p className="muted small">Citations are checked when the answer is complete.</p>
               </article>
@@ -387,35 +510,30 @@ export function AssistantSidebar(p: SidebarProps) {
           {error && <p role="alert" className="error small" data-testid="assistant-error">{error}</p>}
 
           <div className="assistant-compose">
-            <div role="group" aria-label="What to do" className="view-toggle assistant-modes">
-              {modes.map((m) => (
-                <button key={m} type="button" data-mode={m} aria-pressed={mode === m} disabled={running}
-                  onClick={() => { setMode(m); if (m !== 'ask') setUseSources(false); else if (sourcesAvailable) setUseSources(true); }}>{CHAT_MODE_LABELS[m]}</button>
+            {referenceId && <div className="banshee-reference" role="note"><strong>{reference?.title??'Selected reference'}</strong><p>{reference?.source}</p><p>The preserved passage is attached. Its original source approval is checked before sending.</p><button type="button" disabled={running} onClick={()=>setReferenceId(null)}>Remove reference from this question</button></div>}
+            {(selection || p.scene || mode !== 'ask') && <div role="group" aria-label="What to do with this text" className="view-toggle assistant-modes">
+              {modes.filter(m => m === 'ask' ? mode !== 'ask' : m === 'summarize' ? !!selection || !!p.scene : !!selection).map((m) => (
+                <button key={m} type="button" data-mode={m} aria-pressed={mode === m} disabled={running || (!!referenceId && m!=='ask')}
+                  onClick={() => { if (m === 'ask') cancelAction(); else { setMode(m); setUseSources(false); } }}>{m === 'ask' ? 'Chat' : CHAT_MODE_LABELS[m]}</button>
               ))}
-            </div>
+            </div>}
 
-            {p.selection ? (
+            {selection ? (
               <div className="assistant-selection" data-testid="assistant-selection">
                 <p className="small">
-                  <strong>Selected text</strong> ({p.selection.text.length.toLocaleString()} characters): <q>{p.selection.text.slice(0, 90)}{p.selection.text.length > 90 ? '…' : ''}</q>{' '}
-                  <button type="button" className="secondary" data-action="clear-selection" onClick={p.onClearSelection}>Forget selection</button>
+                  <strong>Selected text</strong> ({selection.text.length.toLocaleString()} characters): <q>{selection.text.slice(0, 90)}{selection.text.length > 90 ? '…' : ''}</q>{' '}
+                  <button type="button" className="secondary" data-action="clear-selection" onClick={() => { cancelAction(); p.onClearSelection(); }}>Forget selection</button>
                 </p>
                 {mode === 'ask' && (
-                  <label className="check small"><input type="checkbox" checked={includeSelection} disabled={running || !sel.allowed} onChange={(e) => setIncludeSelection(e.target.checked)} /> Send the selected text with my question</label>
+                  <label className="check small"><input type="checkbox" checked={includeSelection} disabled={running} onChange={(e) => setIncludeSelection(e.target.checked)} /> Send the selected text with my question</label>
                 )}
                 {wantsSelection && (sel.allowed
                   ? <p className="muted small" data-testid="selection-scope">This text will be sent to {view?.connection ? <DestinationBadge destination={view.connection.destination} host={hostOf(view.connection.endpoint)} /> : 'the assistant'}.</p>
-                  : <p className="warn small" data-testid="selection-scope">{sel.why} <button type="button" className="linkish" onClick={() => p.go(formatRoute({ name: 'grove', tab: 'assistants' }))}>Open the Grove</button></p>)}
+                  : <div className="assistant-consent small" data-testid="selection-scope"><p>{sel.why}</p>{view?.connection && <><p>Allow {p.place.kind === 'book' ? `“${p.placeTitle}”` : `“${p.placeTitle}” (${approvalParts.map(part => GRANT_PART_LABELS[part]).join(', ')})`} to be sent to <DestinationBadge destination={view.connection.destination} host={hostOf(view.connection.endpoint)} />. {actionNonce !== null ? 'Then Banshee will carry out your selected action.' : 'Nothing is sent until you send your question.'}</p><button type="button" data-action="approve-selection" disabled={approving || running} onClick={() => void approveSelection()}>{approving ? 'Approving…' : actionNonce !== null ? 'Allow and continue' : 'Allow this source'}</button></>}</div>)}
               </div>
             ) : (
               <p className="muted small">{p.host === 'reader' ? 'Select text in the book to ask about it.' : mode === 'summarize' ? (p.scene ? `Without a selection, the whole scene “${p.scene.title}” is summarized.` : 'Open a scene to summarize it.') : 'Select text in the manuscript to ask about it or to get a suggested rewrite.'}</p>
             )}
-
-            <label className="check small">
-              <input type="checkbox" data-testid="use-sources" checked={useSources && sourcesAvailable} disabled={running || !sourcesAvailable} onChange={(e) => setUseSources(e.target.checked)} />{' '}
-              Search this assistant&rsquo;s approved sources and cite them
-            </label>
-            {!sourcesAvailable && profileId && <p className="muted small">No approved sources are available to this assistant, so answers are not grounded and cannot cite anything.</p>}
 
             <label htmlFor={`asst-q-${key}`} className="sr-only">Your question</label>
             <textarea id={`asst-q-${key}`} ref={textRef} rows={p.host === 'reader' ? 2 : 3} value={draft} maxLength={CHAT_LIMITS.maxQuestionChars} data-testid="assistant-input"
@@ -423,15 +541,15 @@ export function AssistantSidebar(p: SidebarProps) {
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} />
             <div className="dialog-actions">
-              <button type="button" data-action="assistant-send" disabled={running || blockedReason !== null} onClick={() => void send()}>{mode === 'rewrite' ? 'Get a suggestion' : 'Send'}</button>
+              <button type="button" data-action="assistant-send" disabled={running || sending || blockedReason !== null} onClick={() => void send()}>{sending ? 'Sending…' : mode === 'rewrite' ? 'Get a suggestion' : 'Send'}</button>
               {running && <button type="button" data-action="assistant-stop" onClick={() => void stop()}>Stop</button>}
               {blockedReason && !running && <span className="muted small" data-testid="assistant-blocked">{blockedReason}</span>}
             </div>
           </div>
-          <div className="assistant-notes">
-            <p className="muted small" data-testid="no-memory-note">Each question is sent on its own: the model does not see your earlier questions or its earlier answers, so repeat any detail it needs.</p>
+          <details className="assistant-notes"><summary>Conversation details</summary>
+            <p className="muted small" data-testid="history-note">{includeHistory ? 'Recent turns from this conversation are included. Turn history off in model and source settings for a standalone question.' : 'History is off. Each question is sent on its own.'}</p>
             <p className="muted small">The assistant can only write text here. It cannot change your books, your manuscript or any setting{p.host === 'writer' ? '; a rewrite becomes a suggestion that you review and accept' : ''}. Answers can be wrong; check citations.</p>
-          </div>
+          </details>
 
           {profileId && messages.length > 0 && (
             <div className="assistant-foot">
@@ -481,7 +599,7 @@ function MessageView({ m, live, openNote, onOpen, onRetry, onReview, onCapture }
   return (
     <article className="msg msg-assistant" data-role="assistant" data-status={m.status} data-message-id={m.id}>
       <header>
-        <strong>Assistant</strong> <span className="status-pill" data-answer-status={m.status}>{label}</span>
+        <strong>Banshee</strong> <span className="status-pill" data-answer-status={m.status}>{label}</span>
         {m.modelId && <span className="muted small"> {m.modelId}{m.destination ? ` · ${DESTINATION_LABELS[m.destination]}` : ''}</span>}
       </header>
       {m.text !== '' && <SafeText text={m.text} citations={cites} onCite={(n) => { const c = m.citations.find((x) => x.n === n); if (c) onOpen(c); }} />}
@@ -510,9 +628,9 @@ function MessageView({ m, live, openNote, onOpen, onRetry, onReview, onCapture }
           })}
         </ol>
       )}
-      {m.citations.length > 0 && <p className="muted small" data-testid="citation-caveat">&ldquo;Passage found&rdquo; means the numbered source points at a real passage that was sent with the question. Nocturne does not check that the passage actually supports the sentence it is attached to: read the excerpt. Only numbered markers are checked; a title or quotation in the answer text is not a verified citation.</p>}
+      {m.citations.length > 0 && <p className="muted small" data-testid="citation-caveat">&ldquo;Passage found&rdquo; means the numbered source points at a real passage that was sent with the question. Prose &amp; Plunder does not check that the passage actually supports the sentence it is attached to: read the excerpt. Only numbered markers are checked; a title or quotation in the answer text is not a verified citation.</p>}
       {(m.status === 'complete' || m.status === 'incomplete' || m.status === 'cancelled') && m.text.trim() !== '' && (
-        <p className="small"><button type="button" className="secondary" data-action="capture-answer" title="Keep this answer as a brainstorming note. Nothing is sent anywhere." onClick={(e) => onCapture(e.currentTarget)}>Save idea to brainstorm</button></p>
+        <p className="small"><button type="button" className="secondary" data-action="capture-answer" title="Choose any writing project and keep this answer in its journal." onClick={(e) => onCapture(e.currentTarget)}>Save to journal</button></p>
       )}
       {m.proposalId && <p className="small"><button type="button" data-action="review-suggestion" onClick={onReview}>Review the suggestion</button> <span className="muted">Nothing in your manuscript has changed.</span></p>}
       {(m.status === 'failed' || m.status === 'cancelled' || m.status === 'incomplete' || m.status === 'no_sources' || m.status === 'discarded') && <button type="button" className="secondary" data-action="assistant-retry" onClick={onRetry}>Ask again…</button>}
@@ -535,10 +653,13 @@ function SentView({ s }: { s: SentContext }) {
         <dt>Destination</dt><dd><DestinationBadge destination={s.destination} host={s.host} /> via “{s.connectionName}”</dd>
         <dt>Model</dt><dd>{s.modelId}</dd>
         <dt>Assistant</dt><dd>{s.profileName}: its role and instructions were sent as the system message</dd>
+        {s.presetName && <><dt>Instruction preset</dt><dd>{s.presetName}</dd></>}
+        <dt>Conversation history</dt><dd>{s.history ? `${s.history.messages.length} earlier messages included (${s.history.omittedPairs} earlier pairs omitted).` : 'No earlier messages were sent.'}</dd>
         <dt>Sent at</dt><dd>{new Date(s.sentAt).toLocaleString()}</dd>
         <dt>Your question</dt><dd>{s.question || '(none)'}</dd>
         <dt>Sources searched</dt><dd>{s.usedSources ? (s.retrieval ? `yes; best match ${s.retrieval.bestScore?.toFixed(3) ?? 'none'}, threshold ${s.retrieval.minTopScore}` : 'yes') : 'no'}</dd>
       </dl>
+      {s.history && s.history.messages.length > 0 && <details className="sent-history"><summary>Earlier messages sent with this question</summary>{s.history.messages.map(message => <div key={message.messageId}><strong>{message.role === 'user' ? 'You' : 'Banshee'}</strong>{message.removed ? <p className="muted">Removed because source permission was withdrawn.</p> : <pre className="sent-text">{message.text}</pre>}</div>)}</details>}
       {s.attachment && (
         <div data-testid="sent-attachment"><strong>Your text, sent from {s.attachment.label}:</strong>
           {s.attachment.removed ? <p className="muted">Removed because the approval for this source was withdrawn.</p> : <pre className="sent-text">{s.attachment.text}</pre>}

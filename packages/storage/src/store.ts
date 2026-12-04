@@ -5,10 +5,13 @@ import { CredentialVault, unavailableCipher, type SecretCipher } from './credent
 import { AssistantRepository, ConnectionService } from './grove';
 import { ChatRepository } from './chat';
 import { CountRepository } from './counts';
+import { HauntingRepository } from './haunting';
 import { MentionRepository } from './mention-index';
 import { MentionEvidenceResolver } from './mention-evidence';
 import { EvidenceRepository } from './evidence';
 import { CaptureRepository } from './capture';
+import { NotePlacementRepository } from './note-placements';
+import { JournalRepository } from './journal';
 import { ReplaceRepository } from './replace';
 import { ProposalRepository } from './proposals';
 import { ActRepository } from './acts';
@@ -47,6 +50,8 @@ export interface Store {
   readonly staging: StagingRepository;
   readonly lore: LoreRepository;
   readonly notes: NoteRepository;
+  readonly notePlacements: NotePlacementRepository;
+  readonly authorJournal: JournalRepository;
   readonly sceneNotes: SceneNoteRepository;
   readonly links: LinkRepository;
   /** Quotes that lore entries were created from or extended with (NF-09 selection actions). */
@@ -80,6 +85,8 @@ export interface Store {
   readonly mentions: MentionRepository;
   /** Count-to-passage drill-down for mentions (NF-02 task 18): re-finds each mention in the CURRENT document. Read-only. */
   readonly mentionEvidence: MentionEvidenceResolver;
+  /** Scheduled goals, per-project hold and meaningful activity; decay stage is computed from them (Plunder & Prose, docs/HAUNTING_MODEL.md). */
+  readonly haunting: HauntingRepository;
   readonly schemaVersion: number;
   backup(destDir: string): BackupManifest;
   close(): void;
@@ -109,6 +116,7 @@ export function openStore(dataDir: string, options: OpenStoreOptions = {}): Stor
     const projects = new ProjectRepository(db);
     const lore = new LoreRepository(db);
     const notes = new NoteRepository(db);
+    const notePlacements = new NotePlacementRepository(db);
     const sceneNotes = new SceneNoteRepository(db);
     const links = new LinkRepository(db);
     const recordJournal = new RecordJournal(files);
@@ -133,11 +141,13 @@ export function openStore(dataDir: string, options: OpenStoreOptions = {}): Stor
       staging: new StagingRepository(db, projects, documents, lore, notes, files),
       lore,
       notes,
+      notePlacements,
+      authorJournal:new JournalRepository(db,notes,lore,notePlacements),
       sceneNotes,
       links,
       evidence: new EvidenceRepository(db, lore, links),
       replace: new ReplaceRepository(db, documents, lore),
-      capture: new CaptureRepository(db, notes),
+      capture: new CaptureRepository(db, notes, files, notePlacements),
       promotions: new PromotionService(db, lore, notes),
       documentService: new DocumentService(documents, journal),
       journal,
@@ -153,6 +163,7 @@ export function openStore(dataDir: string, options: OpenStoreOptions = {}): Stor
       counts,
       mentions,
       mentionEvidence: new MentionEvidenceResolver(db, mentions),
+      haunting: new HauntingRepository(db),
       schemaVersion: schemaVersion === LATEST_SCHEMA_VERSION ? schemaVersion : schemaVersion,
       backup: (dest) => createBackup(db, files, dest),
       close: () => {

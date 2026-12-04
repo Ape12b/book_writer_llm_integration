@@ -14,13 +14,13 @@ export const kindLabel = (m: DiscoveredModel): string => (m.kindHint ? `${KIND_L
 export const discoverySignature = (adapterType: AdapterType, endpoint: string, presetId: string, connectionId: string | null): string =>
   [adapterType, endpoint.trim(), presetId, connectionId ?? ''].join('|');
 
-/** Plain-language outcome of one error kind: what happened, and what the user can do. Nocturne never starts or fixes the server. */
+/** Plain-language outcome of one error kind: what happened, and what the user can do. Prose & Plunder never starts or fixes the server. */
 export function discoveryProblem(error: DiscoveryError, endpoint: string): { heading: string; text: string } {
   const where = endpoint === '' ? 'the server' : endpoint;
   const detail = error.message ? ` Details: ${error.message}` : '';
   switch (error.kind) {
     case 'unreachable':
-      return { heading: 'The server is offline or unreachable', text: `Nothing answered at ${where}. The server may not be running, or the address or port may be wrong. Nocturne never starts a server: start it yourself, then press Refresh.${detail}` };
+      return { heading: 'The server is offline or unreachable', text: `Nothing answered at ${where}. The server may not be running, or the address or port may be wrong. Prose & Plunder never starts a server: start it yourself, then press Refresh.${detail}` };
     case 'timeout':
       return { heading: 'The server did not answer in time', text: `${where} did not respond before the time limit. It may be busy or starting up. Try Refresh again, or enter the model name by hand.${detail}` };
     case 'auth_failed':
@@ -38,11 +38,11 @@ export function discoveryProblem(error: DiscoveryError, endpoint: string): { hea
   }
 }
 
-export const EMPTY_LIST_TEXT = 'The server answered but lists no models. Nothing may be installed or loaded, or the server may not list them. Nocturne does not download or load models: add or load one in LM Studio or Ollama yourself and press Refresh, or type a model name by hand.';
+export const EMPTY_LIST_TEXT = 'The server answered but lists no models. Nothing may be installed or loaded, or the server may not list them. Prose & Plunder does not download or load models: add or load one in LM Studio or Ollama yourself and press Refresh, or type a model name by hand.';
 
 /** The not-loaded explanation. Never shown for unknown. */
 export const notLoadedText = (id: string): string =>
-  `“${id}” is listed but not loaded. Nocturne will not load it for you. Load it yourself in LM Studio (or run it in Ollama), then press Refresh models.`;
+  `“${id}” is listed but not loaded. Prose & Plunder will not load it for you. Load it yourself in LM Studio (or run it in Ollama), then press Refresh models.`;
 export const unknownLoadedText = (id: string, note: string | null): string =>
   `Whether “${id}” is loaded is unknown: ${note ?? 'the server did not report it'}. Unknown does not mean not loaded.`;
 

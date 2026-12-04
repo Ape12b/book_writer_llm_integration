@@ -1,0 +1,9 @@
+.ms-export-status {
+  flex: 1 0 100%; min-width: 0; width: 100%; max-height: 26vh; overflow: auto;
+  padding: 10px 14px; margin: 4px 0; border-left: 3px solid var(--pp-brass);
+  border-radius: var(--pp-radius-sm); background: var(--pp-panel-2); color: var(--pp-ivory);
+  font: 14px/1.5 var(--pp-font-ui); overflow-wrap: anywhere;
+}
+.ms-export-status p.small,.ms-export-status ul.small { font-size: 14px; }
+.captain-workspace .ms-export-status { padding: 10px 14px; }
+.inspector .inspector-intro { margin: 6px 0 14px; font-size: 13px; line-height: 1.5; }

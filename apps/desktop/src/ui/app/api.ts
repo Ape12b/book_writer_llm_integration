@@ -2,7 +2,8 @@ import type { CommandName, NocturneCommands, SafeError } from '@nocturne/domain'
 
 export class CommandError extends Error {
   constructor(readonly safe: SafeError) {
-    super(safe.message);
+    // Storage and provider identifiers stay stable; the renderer uses the current product name.
+    super(safe.message.replace(/\bNocturne\b/g, 'Prose & Plunder'));
   }
 }
 

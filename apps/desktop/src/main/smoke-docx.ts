@@ -45,6 +45,7 @@ export async function runDocxSmoke(win: BrowserWindow, phase: string, ctx: Smoke
     await sleep(160);
   };
   const realClick = async (sel: string, text?: string) => {
+    await ensureDisclosures(sel, text);
     const c = await js<{ x: number; y: number } | null>(`(() => {
       const els = [...document.querySelectorAll(${JSON.stringify(sel)})];
       const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim() === ${JSON.stringify(text)})`};
@@ -55,6 +56,22 @@ export async function runDocxSmoke(win: BrowserWindow, phase: string, ctx: Smoke
     })()`);
     if (!c) throw new Error('Nothing to click for ' + sel + (text ? ' "' + text + '"' : ''));
     await mouseClick(c.x, c.y);
+  };
+  /** Compact reader controls live in disclosures; reach them through their visible summaries first. */
+  const ensureDisclosures = async (sel: string, text?: string) => {
+    for (let depth = 0; depth < 3; depth++) {
+      const c = await js<{ x: number; y: number } | null>(`(() => {
+        const els = [...document.querySelectorAll(${JSON.stringify(sel)})];
+        const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim() === ${JSON.stringify(text)})`};
+        const details = el?.parentElement?.closest('details:not([open])');
+        const summary = details?.querySelector(':scope > summary');
+        if (!summary) return null;
+        summary.scrollIntoView({ block: 'nearest' }); const r = summary.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })()`);
+      if (!c) return;
+      await mouseClick(c.x, c.y);
+    }
   };
   const key = async (keyCode: string) => {
     await ensureWindowFocus(win, 20000);
@@ -70,7 +87,7 @@ export async function runDocxSmoke(win: BrowserWindow, phase: string, ctx: Smoke
   const openLibrary = async () => {
     if (await js<boolean>(`!!document.querySelector('[data-testid="docx-reader"] [data-action="back"]')`)) await realClick('[data-action="back"]');
     else await js(`location.hash = '#/library'`);
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Library' && document.getElementById('library-search')`, 'the Library workspace');
+    await must(`document.getElementById('workspace-heading')?.textContent?.endsWith('Library') && document.getElementById('library-sort')`, 'the Library workspace');
   };
   const openByHash = async (id: string) => {
     await js(`location.hash = '#/library/read/${id}'`);
@@ -121,6 +138,7 @@ export async function runDocxSmoke(win: BrowserWindow, phase: string, ctx: Smoke
     check('emphasis, a table and nested lists are present', dom.bold.includes('already warm') && dom.tables === 1 && dom.lists === 3 && dom.nestedLists === 1, dom);
     check('no link, script, frame or handler reaches the page', dom.anchors === 0 && !dom.scriptish, dom);
     check('the reader says this is a reading conversion and lists what is not shown', /not its exact print layout/.test(dom.notices) && /Some content is not shown/.test(dom.notices) && /Conversion report/.test(dom.notices), dom.notices.slice(0, 200));
+    await realClick('[data-action="contents"]');
     check('the contents panel lists the three headings', (await js<string[]>(`[...document.querySelectorAll('.reader-contents li button')].map(b => b.textContent)`)).join('|') === HEADINGS.join('|'));
     await realClick('[data-action="docx-report"]');
     await must(`document.querySelector('[data-testid="docx-report"]')`, 'the conversion report');
@@ -226,7 +244,7 @@ export async function runDocxSmoke(win: BrowserWindow, phase: string, ctx: Smoke
 
     // a stored place for another revision of the file is reported, never trusted silently
     await js(`location.hash = '#/library'`);
-    await must(`document.getElementById('library-search')`, 'the Library');
+    await must(`document.getElementById('library-sort')`, 'the Library');
     store.db.prepare('UPDATE source_files SET source_revision = source_revision + 1 WHERE id = (SELECT source_id FROM library_items WHERE id = ?)').run(exp.itemId);
     await openByHash(exp.itemId);
     const msg = await js<string>(`document.querySelector('[data-testid="reader-message"]')?.textContent ?? ''`);

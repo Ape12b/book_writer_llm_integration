@@ -10,6 +10,7 @@ import { countWords, extractText, mentionNode, type EditorNode } from '@nocturne
 import type { SmokeContext } from './smoke-ui';
 import { assertSmokeDataDir } from './smoke-guard';
 import { ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke } from './smoke-navigation';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -44,8 +45,17 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
     await sleep(160);
   };
   const center = (sel: string) => js<{ x: number; y: number }>(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  /** Opens optional data/navigation disclosures through their visible native summary controls. */
+  const reveal = async (sel: string) => {
+    for (let depth = 0; depth < 8; depth++) {
+      const hidden = await js<boolean>(`(() => { const target = document.querySelector(${JSON.stringify(sel)}); if (!target) throw new Error('Missing smoke target ' + ${JSON.stringify(sel)}); const closed = []; for (let p = target.parentElement; p; p = p.parentElement) if (p.tagName === 'DETAILS' && !p.open) closed.push(p); const summary = closed.at(-1)?.querySelector(':scope > summary'); if (!summary) return false; document.querySelectorAll('[data-smoke-summary]').forEach(e => e.removeAttribute('data-smoke-summary')); summary.setAttribute('data-smoke-summary', '1'); summary.scrollIntoView({ block: 'center' }); return true; })()`);
+      if (!hidden) return;
+      await sleep(100); const c = await center('[data-smoke-summary="1"]'); await mouseClick(c.x, c.y);
+    }
+    throw new Error('Could not reveal smoke target ' + sel);
+  };
   /** Scrolls the element into view and clicks it with a real mouse event at its centre. */
-  const realClick = async (sel: string) => { await js(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' })`); await sleep(150); const c = await center(sel); await mouseClick(c.x, c.y); };
+  const realClick = async (sel: string) => { await reveal(sel); await js(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' })`); await sleep(150); const c = await center(sel); await mouseClick(c.x, c.y); };
   const clickText = (sel: string, text: string) => js(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.textContent.trim() === ${JSON.stringify(text)}); if (!b) throw new Error('no ' + ${JSON.stringify(text)}); b.click(); })()`);
   const key = async (keyCode: string, modifiers: ('control' | 'shift')[] = []) => {
     await ensureWindowFocus(win, 20000);
@@ -55,7 +65,7 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
     await sleep(160);
   };
   const insert = async (text: string) => { await ensureWindowFocus(win, 20000); wc.insertText(text); await sleep(220); };
-  const setSelect = (sel: string, value: string) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const setSelect = async (sel: string, value: string) => { await reveal(sel); await js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('change', { bubbles: true })); })()`); };
   const hash = () => js<string>('location.hash');
   const ipc = <T,>(command: string, arg: object): Promise<T> => js<T>(`window.nocturne.invoke(${JSON.stringify(command)}, ${JSON.stringify(arg)}).then(r => { if (!r.ok) throw new Error(JSON.stringify(r.error)); return r.data; })`);
   const guardIsolated = () => {
@@ -70,14 +80,21 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
   const attr = (sel: string, a: string) => js<string | null>(`document.querySelector(${JSON.stringify(sel)})?.getAttribute(${JSON.stringify(a)}) ?? null`);
   const projectTotalCell = () => js<number>(`Number(document.querySelector('[data-testid="words-project-total"] [data-col="project-total"]').textContent.replace(/[^0-9]/g, ''))`);
   const barsOf = (testId: string) => js<{ id: string; value: number; stale: string }[]>(`[...document.querySelectorAll('[data-testid="${testId}"] [data-bar-id]')].map(g => ({ id: g.dataset.barId, value: Number(g.dataset.value), stale: g.dataset.stale }))`);
+  const starsOf = () => js<{ id: string; value: number; category: string; radius: number; label: string }[]>(`[...document.querySelectorAll('[data-testid="lore-chart"] [data-lore-star]')].map(g => ({ id: g.dataset.loreStar, value: Number(g.dataset.total), category: g.dataset.category, radius: Number(g.querySelector('.star-point-core').getAttribute('r')), label: g.getAttribute('aria-label') }))`);
+  const voyageBars = () => js<{ id: string; value: number; fresh: string; label: string }[]>(`[...document.querySelectorAll('[data-testid="voyage-chart"] [data-chapter-id]')].map(g => ({ id: g.dataset.chapterId, value: Number(g.dataset.words), fresh: g.dataset.fresh, label: g.getAttribute('aria-label') }))`);
   const evidenceRows = () => js<{ id: string; state: string; index: string; kind: string; text: string; button: string; match: string }[]>(`[...document.querySelectorAll('[data-testid="evidence-list"] li')].map(li => ({ id: li.dataset.mentionId, state: li.dataset.state, index: li.dataset.index, kind: li.dataset.kind, text: li.innerText, button: li.querySelector('[data-action="open-evidence"]')?.textContent ?? '', match: li.querySelector('mark')?.textContent ?? '' }))`);
   const visible = (sel: string) => js<boolean>(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility === 'visible'; })()`);
   const inViewport = (sel: string) => js<boolean>(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; })()`);
   const activeDesc = () => js<string>(`(() => { const a = document.activeElement; return (a?.tagName || '') + '#' + (a?.id || '') + '[' + (a?.dataset?.drill || a?.dataset?.action || '') + ']'; })()`);
 
   // ---- navigation ---------------------------------------------------------------------------------------------------------------
+  const homeReady = async () => {
+    await must(`!!document.querySelector('.sections button, .story-hub, .story-opening')`, 'the ship or opening screen', 30000);
+    if (await js<boolean>(`!!document.querySelector('.opening-board')`)) await realClick('.opening-board');
+    await must(`!!document.querySelector('.sections button, .hold-topbar, .story-hub')`, 'the ship', 15000);
+  };
   const openTowerEntry = async (pid: string) => {
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Astronomy Tower').click()`);
+    await navigateSmoke(win, 'tower');
     await must(`location.hash === '#/tower/${pid}' && document.querySelector('[data-testid="tower-workspace"]')`, 'the Tower of the project', 15000);
   };
   const pickProject = async (title: string) => {
@@ -89,8 +106,8 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
     await js(`document.querySelectorAll('[data-smoke-pick]').forEach(e => e.removeAttribute('data-smoke-pick'))`);
   };
   const tab = async (id: 'words' | 'lore') => { await realClick(`#tower-tab-${id}`); await must(`document.querySelector('#tower-tab-${id}')?.getAttribute('aria-selected') === 'true' && document.querySelector('[data-testid="tower-${id}"]')`, `the ${id} tab`, 8000); };
-  const wordsReady = (state = 'fresh') => must(`document.querySelector('[data-testid="tower-words"]')?.dataset.state === ${JSON.stringify(state)} && document.querySelector('[data-testid="words-table"]')`, `the words table in state ${state}`, 20000);
-  const loreReady = (state = 'fresh') => must(`document.querySelector('[data-testid="tower-lore"]')?.dataset.state === ${JSON.stringify(state)} && document.querySelector('[data-testid="lore-table"]')`, `the lore table in state ${state}`, 20000);
+  const wordsReady = async (state = 'fresh') => { await must(`document.querySelector('[data-testid="tower-words"]')?.dataset.state === ${JSON.stringify(state)} && document.querySelector('[data-testid="words-table"]')`, `the words table in state ${state}`, 20000); await reveal('[data-testid="words-table"]'); };
+  const loreReady = async (state = 'fresh') => { await must(`document.querySelector('[data-testid="tower-lore"]')?.dataset.state === ${JSON.stringify(state)} && document.querySelector('[data-testid="lore-table"]')`, `the lore table in state ${state}`, 20000); await reveal('[data-testid="lore-table"]'); await reveal('#lore-min'); await reveal('[data-testid="lore-status"]'); };
   const refocus = async () => { await js(`window.dispatchEvent(new Event('focus'))`); await sleep(350); };
 
   // ---- data ---------------------------------------------------------------------------------------------------------------------
@@ -155,20 +172,20 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
 
     win.setContentSize(1280, 720);
     await wc.reload();
-    await must(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 'the Academy', 30000);
+    await homeReady();
 
     // ================================================================================== open the Tower and pick the project
     check('without an active project the Tower asks for one (the same picker as the Writing Hall)', await (async () => {
-      await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Astronomy Tower').click()`);
+      await navigateSmoke(win, 'tower');
       return until(`document.querySelector('dialog[open] .picker-list')`, 8000);
     })());
     await js(`(() => { const b = [...document.querySelectorAll('dialog[open] .picker-list button')].find(x => x.textContent.includes('Tower Novel')); b.setAttribute('data-smoke-pick', '1'); })()`);
     await realClick('[data-smoke-pick="1"]');
     await must(`location.hash === '#/tower/${pidA}' && document.querySelector('[data-testid="tower-workspace"]')`, 'the Tower of project A', 15000);
-    check('the Tower opens for the picked project; its heading, project name and Academy return are visible', (await text('#workspace-heading')) === 'Astronomy Tower' && (await text('[data-testid="tower-project-title"]')) === 'Tower Novel' && await visible('.academy-button') && (await text('.project-chip')).includes('Tower Novel'));
-    check('the tabs are exactly Words and Lore usage (nothing for graphs or time), Words is selected, and no placeholder graph is shown',
-      JSON.stringify(await js<string[]>(`[...document.querySelectorAll('[role=tab]')].map(t => t.textContent.trim() + ':' + t.getAttribute('aria-selected'))`)) === JSON.stringify(['Words:true', 'Lore usage:false'])
-      && !(await js<boolean>(`/constellation|relationship graph|timeline|temporal/i.test(document.querySelector('.workspace').innerText)`)));
+    check('the Lookout opens for the picked project; its heading, project name and ship return are visible', (await text('#workspace-heading')).endsWith('The Lookout') && (await text('[data-testid="tower-project-title"]')) === 'Tower Novel' && await visible('.academy-button') && (await text('.project-chip')).includes('Tower Novel'));
+    check('the three real-data tabs are The Voyage, Captain’s Log and Star Chart; The Voyage is selected and no relationship graph or fabricated history is shown',
+      JSON.stringify(await js<string[]>(`[...document.querySelectorAll('[role=tab]')].map(t => t.getAttribute('aria-label') + ':' + t.getAttribute('aria-selected'))`)) === JSON.stringify(['The Voyage:true', 'Captain’s Log:false', 'Star Chart:false'])
+      && !(await js<boolean>(`/relationship graph|temporal analysis/i.test(document.querySelector('.workspace').innerText)`)));
     await wordsReady();
 
     // ================================================================================== Words: table, totals, freshness
@@ -189,7 +206,7 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
     await shot('words');
 
     // The editor's own count for the same scene (the live count shown in the Writing Hall).
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Writing Hall').click()`);
+    await navigateSmoke(win, 'writing');
     await must(`/^#\\/writing\\/${pidA}\\/manuscript$/.test(location.hash) && document.querySelector('.outline-item')`, 'the Writing Hall outline', 15000);
     await js(`(() => { const b = [...document.querySelectorAll('.outline-item')].find(x => x.querySelector('span').textContent.replace(/^\\d+\\. /, '') === 'Dusk'); b.click(); })()`);
     await must(`document.querySelector('[data-testid="doc-title"]')?.textContent === 'Dusk' && document.getElementById('editor-body')`, 'the Dusk editor', 10000);
@@ -200,6 +217,9 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
 
     // ================================================================================== Words: chart and its text alternative
     const bars = await barsOf('words-chart');
+    const chapters = oracle.counts.items.filter(item => item.kind === 'chapter');
+    const voyage = await voyageBars();
+    check('the primary Voyage has one accessible bar per actual chapter in manuscript order, using total words including scenes exactly once', JSON.stringify(voyage.map(bar => [bar.id, bar.value])) === JSON.stringify(chapters.map(chapter => [chapter.id, chapter.totalWords])) && voyage.every(bar => bar.fresh === 'fresh' && /words.*% of the manuscript.*Open chapter/.test(bar.label)), voyage);
     const textRows = rows1.filter((r) => r.kind !== 'act');
     check('the chart has one bar per chapter and scene row, in the table\'s order, with the table\'s numbers',
       JSON.stringify(bars.map((b) => [b.id, b.value])) === JSON.stringify(textRows.map((r) => [r.id, r.own])), { bars: bars.map((b) => [b.id, b.value]), rows: textRows.map((r) => [r.id, r.own]) });
@@ -286,9 +306,24 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
     check('mentions of a deleted entry and of an unknown entry are listed in their own table and never as entries',
       unres.length === 2 && unres.some((u) => u.id === warden.id && u.state === 'deleted' && u.title === 'Old Warden' && u.total === 2) && unres.some((u) => u.id === ghostId && u.state === 'missing' && u.total === 1) && !lrows.some((r) => r.id === warden.id || r.id === ghostId), unres);
     check('the lore table has a caption naming that ambiguous spans are in no total, and scoped headers', await js<boolean>(`(() => { const t = document.querySelector('[data-testid="lore-table"]'); return t.querySelector('caption').textContent.includes('Ambiguous spans are not part of any total') && [...t.querySelectorAll('thead th')].every(h => h.getAttribute('scope') === 'col'); })()`));
-    const lbars = await barsOf('lore-chart');
-    check('the lore chart has one bar per table row with the row\'s total, and a text alternative that names each part',
-      JSON.stringify(lbars.map((b) => [b.id, b.value])) === JSON.stringify(lrows.map((r) => [r.id, r.total])) && (await text('[data-testid="lore-chart-text"]')).includes('Mira Vale: 4 mentions (2 explicit, 1 alias, 1 title)') && (await text('[data-testid="lore-chart-text"]')).includes('Unused Relic: 0 mentions'), { lbars, alt: await text('[data-testid="lore-chart-text"]') });
+    const lbars = await starsOf();
+    check('the Star Chart has one accessible frequency point per table row with exact totals, monotonic size, category and a text alternative naming every part',
+      JSON.stringify(lbars.map((b) => [b.id, b.value])) === JSON.stringify(lrows.map((r) => [r.id, r.total])) && lbars.every(point => point.category && point.label.includes(String(point.value)) && lbars.every(other => point.value <= other.value || point.radius > other.radius)) && (await text('[data-testid="lore-chart-text"]')).includes('Mira Vale: 4 mentions (2 explicit, 1 alias, 1 title)') && (await text('[data-testid="lore-chart-text"]')).includes('Unused Relic: 0 mentions'), { lbars, alt: await text('[data-testid="lore-chart-text"]') });
+    await js(`document.querySelector('[data-lore-star="${mira.id}"]').focus()`);
+    await key('Enter');
+    await must(`document.querySelector('[data-testid="tower-evidence"]')?.dataset.loreId === '${mira.id}' && document.querySelectorAll('[data-testid="evidence-list"] li').length === 4`, 'all four references selected from the star', 10000);
+    check('a keyboard-selected star opens the same complete evidence list as the exact counts', (await activeDesc()).startsWith('H3#evidence-heading') && (await evidenceRows()).length === 4);
+    await realClick('[data-action="close-evidence"]');
+    await clickText('.star-view-toggle button', 'The Atlas');
+    await realClick('.atlas-load button');
+    await must(`document.querySelector('.atlas-table')`, 'the completely loaded Atlas', 15000);
+    const atlas = await js<{ chapters: string[]; rows: { title: string; cells: number[] }[] }>(`({ chapters: [...document.querySelectorAll('.atlas-table thead th[scope=col]')].slice(1).map(th => th.title), rows: [...document.querySelectorAll('.atlas-table tbody tr')].map(tr => ({ title: tr.querySelector('th').textContent, cells: [...tr.querySelectorAll('td')].map(td => Number(td.textContent.replace(/,/g, ''))) })) })`);
+    check('the optional Atlas replaces the stars, follows actual chapter order and aggregates indexed mentions exactly including true zeros', !(await visible('[data-testid="lore-chart"]')) && JSON.stringify(atlas.chapters) === JSON.stringify(['Arrival', 'Return']) && JSON.stringify(atlas.rows.find(row => row.title === 'Mira Vale')?.cells) === '[4,0]' && JSON.stringify(atlas.rows.find(row => row.title === 'Harbor Light')?.cells) === '[2,0]' && JSON.stringify(atlas.rows.find(row => row.title === 'Unused Relic')?.cells) === '[0,0]', atlas);
+    await realClick('.atlas-table button[aria-label="Mira Vale · Arrival: 4 mentions"]');
+    await must(`document.getElementById('evidence-scope')?.value === 'chapter:${arrival.id}' && document.querySelectorAll('[data-testid="evidence-list"] li').length === 4`, 'the Atlas chapter-scoped references', 10000);
+    check('selecting an Atlas cell opens the existing chapter-scoped evidence, rather than a new analytics source', (await evidenceRows()).length === 4);
+    await realClick('[data-action="close-evidence"]');
+    await clickText('.star-view-toggle button', 'Stars');
     await shot('lore');
 
     // ================================================================================== Lore: filters
@@ -358,18 +393,18 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
     await must(`/\\/writing\\/${pidA}\\/manuscript$/.test(location.hash) && document.querySelector('[data-testid="doc-title"]')?.textContent === 'Dusk' && document.querySelector('[data-testid="citation-landing"]')`, 'the landing in Dusk', 15000);
     await must(`document.querySelector('[data-evidence-hit]') && document.activeElement?.id === 'editor-body'`, 'the highlight', 8000);
     const hit = await js<{ text: string; bar: string; collapsed: boolean }>(`({ text: [...document.querySelectorAll('[data-evidence-hit]')].map(h => h.textContent).join(''), bar: document.querySelector('[data-testid="return-bar"]')?.innerText ?? '', collapsed: getSelection().isCollapsed })`);
-    check('"Open passage" lands in the Writing Hall on Dusk with exactly "Mira Vale" highlighted, nothing selected, and a way back to the Tower count', hit.text === 'Mira Vale' && hit.collapsed && /Astronomy Tower/.test(hit.bar) && /Back to the Tower count for “Mira Vale”/.test(hit.bar), hit);
+    check('"Open passage" lands in the manuscript on Dusk with exactly "Mira Vale" highlighted, nothing selected, and a way back to the Lookout count', hit.text === 'Mira Vale' && hit.collapsed && /Lookout/.test(hit.bar) && /Back to the Tower count for “Mira Vale”/.test(hit.bar), hit);
     await shot('drilldown-landing');
     check('landing changed nothing stored', store.documents.get(dusk.id).revision === dusk.revision && store.documents.get(dusk.id).derivedText === dusk.derivedText);
     await realClick('[data-action="return-to-citations"]');
     await must(`location.hash === '#/tower/${pidA}' && document.querySelector('[data-testid="evidence-list"]') && document.querySelectorAll('[data-testid="evidence-list"] li').length === 2`, 'the Tower after Back', 15000);
     await sleep(500);
     const back = await js<{ tab: string; type: string; search: string; match: string; kind: string; entry: string; rows: number; scroll: number; focus: string; tableRows: number }>(`({
-      tab: document.querySelector('[role=tab][aria-selected=true]').textContent, type: document.getElementById('lore-type').value, search: document.getElementById('lore-search').value, match: document.getElementById('lore-match').value,
+      tab: document.querySelector('[role=tab][aria-selected=true]').getAttribute('aria-label'), type: document.getElementById('lore-type').value, search: document.getElementById('lore-search').value, match: document.getElementById('lore-match').value,
       kind: document.getElementById('evidence-kind').value, entry: document.querySelector('[data-testid="tower-evidence"]').dataset.loreId, rows: document.querySelectorAll('[data-testid="evidence-list"] li').length,
       scroll: document.querySelector('main.content').scrollTop, focus: document.activeElement?.id ?? '', tableRows: document.querySelectorAll('[data-testid="lore-table"] tbody tr[data-lore-id]').length })`);
     check('Back returns to the same Tower view: Lore usage tab, the same filters (type, search), the same open list (entry, kind, two rows)',
-      back.tab === 'Lore usage' && back.type === 'character' && back.search === 'mira' && back.kind === 'explicit' && back.entry === mira.id && back.rows === 2 && back.tableRows === 1, back);
+      back.tab === 'Star Chart' && back.type === 'character' && back.search === 'mira' && back.kind === 'explicit' && back.entry === mira.id && back.rows === 2 && back.tableRows === 1, back);
     check('Back restores the scroll position of the page', Math.abs(back.scroll - scrollBefore) <= 4, { before: scrollBefore, after: back.scroll });
     check('focus is on the passage list heading after Back', back.focus === 'evidence-heading', back.focus);
     check('the Academy return stays visible on the Tower after coming back', await visible('.academy-button') && await inViewport('.academy-button'));
@@ -398,9 +433,12 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
     // ================================================================================== Keyboard: tabs, and the Academy return
     await js(`document.getElementById('tower-tab-lore').focus()`);
     await key('Left');
-    check('the arrow keys move between the tabs (roving focus, selection follows)', await until(`document.getElementById('tower-tab-words').getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'tower-tab-words'`, 4000), await activeDesc());
-    await key('Right');
-    check('Right moves back to Lore usage', await until(`document.getElementById('tower-tab-lore').getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'tower-tab-lore'`, 4000));
+    check('Left selects Captain’s Log between Star Chart and The Voyage (roving focus, selection follows)', await until(`document.getElementById('tower-tab-captains-log').getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'tower-tab-captains-log'`, 4000), await activeDesc());
+    await key('Home');
+    check('Home selects the first tab, The Voyage', await until(`document.getElementById('tower-tab-words').getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'tower-tab-words'`, 4000), await activeDesc());
+    await key('End');
+    check('End returns to Star Chart', await until(`document.getElementById('tower-tab-lore').getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'tower-tab-lore'`, 4000));
+    await loreReady();
 
     // ================================================================================== Scaling (150% and 200%): controls stay reachable, nothing overflows the page
     for (const z of [1.5, 2]) {
@@ -442,7 +480,7 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
     await tab('lore');
     await loreReady();
     const boundRows = (await loreRows()).length;
-    check('the big project lists all 201 entries; the chart draws the first 40 bars and says the table lists every row', boundRows === 201 && (await barsOf('lore-chart')).length === 40 && /First 40 of 201 rows/.test(await text('[data-testid="lore-chart"] figcaption')), { rows: boundRows, bars: (await barsOf('lore-chart')).length });
+    check('the big project preserves all 201 exact rows; the frequency view bounds drawing to 40 points and names the full matching count', boundRows === 201 && (await starsOf()).length === 40 && /40 of 201 matching entries/.test(await text('[data-testid="lore-chart"] figcaption')), { rows: boundRows, points: (await starsOf()).length });
     const beaconBefore = (await loreRows()).find((r) => r.id === beacon.id)!;
     check('the entry "Beacon Warden" has one alias match per scene', beaconBefore.alias === SCENES && beaconBefore.explicit === 0, beaconBefore);
 
@@ -515,12 +553,13 @@ export async function runTowerSmoke(win: BrowserWindow, phase: string, ctx: Smok
   const pa = store.projects.list().find((p) => p.title === 'Tower Novel');
   if (!pa) throw new Error('t2 needs the data directory of t1');
   const harborId = store.lore.list(pa.id).find((l) => l.title === 'Harbor Light')!.id;
-  await must(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 'the Academy', 30000);
-  check('the active project survived the restart', (await text('.project-chip')).includes('Tower Novel'));
-  await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Astronomy Tower').click()`);
+  await homeReady();
+  await navigateSmoke(win, 'tower');
   await must(`location.hash === '#/tower/${pa.id}' && document.querySelector('[data-testid="tower-lore"]')`, 'the Tower of the remembered project on its remembered tab', 20000);
-  check('entering the Tower after a restart opens the same project on the same tab (Lore usage)', (await js<string>(`document.querySelector('[role=tab][aria-selected=true]').textContent`)) === 'Lore usage');
+  check('the active project survived the restart', (await text('.project-chip')).includes('Tower Novel'));
+  check('entering the Lookout after a restart opens the same project on the same Star Chart tab', (await js<string>(`document.querySelector('[role=tab][aria-selected=true]').getAttribute('aria-label')`)) === 'Star Chart');
   await must(`document.querySelector('[data-testid="lore-table"]') && document.querySelector('[data-testid="tower-evidence"]')`, 'the restored view', 15000);
+  await loreReady();
   const r2 = await js<{ search: string; sort: string; rows: number; entry: string; kind: string; list: number; focusOnDrill: boolean }>(`({ search: document.getElementById('lore-search').value, sort: document.getElementById('lore-sort').value, rows: document.querySelectorAll('[data-testid="lore-table"] tbody tr[data-lore-id]').length, entry: document.querySelector('[data-testid="tower-evidence"]').dataset.loreId, kind: document.getElementById('evidence-kind').value, list: document.querySelectorAll('[data-testid="evidence-list"] li').length, focusOnDrill: document.activeElement?.id === 'evidence-heading' })`);
   check('after the restart the filter text, the sort and the open passage list (Harbor Light, title matches) are restored', r2.search === 'harbor' && r2.sort === 'totalDesc' && r2.rows === 1 && r2.entry === harborId && r2.kind === 'name', r2);
   await must(`document.querySelectorAll('[data-testid="evidence-list"] li').length === 2`, 'the restored passages', 10000);

@@ -13,12 +13,16 @@ import { jumpLocatorFor } from '../knowledge/jump';
 import { useApp } from '../app/AppState';
 import { BookmarksPanel, ContentsPanel, PdfFindPanel, type BookmarkRow, type ContentsRow } from './ReaderPanels';
 import { ReaderShell, type PanelName } from './ReaderShell';
+import { usePageTone } from './PageTone';
 import { PAGE_MARGIN, layoutPages, locateTop, scrollTopFor, visiblePages, type PageBox } from './pdfLayout';
 import { openPdfDocument, pdfjs, type OpenedPdf, type PDFDocumentProxy } from './pdfjs';
 import { clearFindHighlights, findRanges, quoteAtTop, setFindHighlights } from './pdfText';
 import { readerFlush } from './registry';
 import { quoteProblem, type SelectionResult } from '../capture/captureLogic';
 import { clamp01, closestEl, selectionParts } from '../capture/selectionContext';
+import { openCapture } from '../capture/captureStore';
+import { PdfRegionCoordinates, PdfRegionOverlay, PdfRegionPreview, type SelectedPdfRegion } from './PdfRegionCapture';
+import { cropGeometry, pngDataBytes, REGION_LIMITS, type RegionRect } from './pdfRegion';
 
 interface Place { pageIndex: number; offset: number }
 interface Highlight { query: string; nth: number; pageIndex: number; token: number }
@@ -33,7 +37,7 @@ const isCancel = (e: unknown): boolean => {
 };
 
 /** One drawn page: a canvas (what the PDF looks like) under a transparent text layer (selection and search). */
-function PdfPage({ doc, box, left, scale, textState, highlight, onReveal }: {
+function PdfPage({ doc, box, left, scale, textState, highlight, onReveal, regionMode, onRegion }: {
   doc: PDFDocumentProxy;
   box: PageBox;
   left: number;
@@ -42,11 +46,14 @@ function PdfPage({ doc, box, left, scale, textState, highlight, onReveal }: {
   textState: string;
   highlight: Highlight | null;
   onReveal(range: Range): void;
+  regionMode:boolean;
+  onRegion(pageIndex:number,rect:RegionRect):void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<'drawing' | 'drawn' | 'error'>('drawing');
   const [textReady, setTextReady] = useState(false);
+  const [rotation, setRotation] = useState(0);
   const hasText = textState !== 'N';
 
   useEffect(() => {
@@ -62,6 +69,7 @@ function PdfPage({ doc, box, left, scale, textState, highlight, onReveal }: {
     void (async () => {
       page = await doc.getPage(box.index + 1);
       if (cancelled || !canvas) return;
+      setRotation(((page.rotate%360)+360)%360);
       const css = page.getViewport({ scale });
       let out = scale * Math.min(window.devicePixelRatio || 1, 2);
       let vp = page.getViewport({ scale: out });
@@ -100,10 +108,11 @@ function PdfPage({ doc, box, left, scale, textState, highlight, onReveal }: {
   }, [highlight, textReady]);
 
   return (
-    <div className="pdf-page" data-page={box.index + 1} data-state={state} data-text={textState === 'N' ? 'none' : textState === 'T' ? 'yes' : 'unknown'} data-text-ready={textReady ? 'true' : 'false'}
+    <div className="pdf-page" data-page={box.index + 1} data-state={state} data-rotation={rotation} data-text={textState === 'N' ? 'none' : textState === 'T' ? 'yes' : 'unknown'} data-text-ready={textReady ? 'true' : 'false'}
       style={{ top: box.top, left, width: box.width, height: box.height, '--total-scale-factor': scale } as CSSProperties}>
       <canvas ref={canvasRef} className="pdf-canvas" style={{ width: box.width, height: box.height }} aria-label={`Page ${box.index + 1}`} role="img" />
       <div ref={textRef} className="textLayer" />
+      {regionMode && state==='drawn' && <PdfRegionOverlay pageIndex={box.index} onSelect={onRegion}/>}
       {textState === 'N' && <p className="pdf-page-note small" role="note" data-testid="pdf-no-text">{NO_TEXT_PAGE_NOTE}</p>}
       {state === 'error' && <p className="pdf-page-error small" role="alert" data-testid="pdf-page-error">This page could not be drawn.</p>}
     </div>
@@ -112,6 +121,7 @@ function PdfPage({ doc, box, left, scale, textState, highlight, onReveal }: {
 
 export function PdfReader({ entry, go }: { entry: LibraryEntry; go(path: string): void }) {
   const app = useApp();
+  const pageTone = usePageTone();
   const itemId = entry.id;
   const [info, setInfo] = useState<PdfBookInfo | null>(null);
   const [opened, setOpened] = useState<OpenedPdf | null>(null);
@@ -137,6 +147,14 @@ export function PdfReader({ entry, go }: { entry: LibraryEntry; go(path: string)
   const [findError, setFindError] = useState<string | null>(null);
   const [findResult, setFindResult] = useState<PdfFindResult | null>(null);
   const [highlight, setHighlight] = useState<Highlight | null>(null);
+  const [regionMode,setRegionMode]=useState(false);
+  const [regionBusy,setRegionBusy]=useState(false);
+  const [region,setRegion]=useState<SelectedPdfRegion|null>(null);
+  const regionTicket=useRef(0);
+  useEffect(()=>{
+    regionTicket.current++;setRegion(null);setRegionMode(false);setRegionBusy(false);
+    return()=>{regionTicket.current++;};
+  },[itemId]);
 
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const placeRef = useRef<Place>({ pageIndex: 0, offset: 0 });
@@ -403,6 +421,56 @@ export function PdfReader({ entry, go }: { entry: LibraryEntry; go(path: string)
     };
   };
 
+  const captureRegion=useCallback(async(pageIndex:number,rect:RegionRect)=>{
+    const book=infoRef.current, scroller=scrollerRef.current;
+    if (!book || !scroller || pageIndex<0 || pageIndex>=book.pageCount) return;
+    const ticket=++regionTicket.current;
+    setRegionBusy(true);setMessage(null);
+    try {
+      goTo(pageIndex,rect.y,true);
+      // A coordinate entry may name a page outside the drawn window. Bring it
+      // into the existing lazy renderer instead of allocating another full page.
+      let page:HTMLElement|null=null,canvas:HTMLCanvasElement|null=null;
+      const deadline=Date.now()+8000;
+      while (Date.now()<deadline) {
+        if (ticket!==regionTicket.current || infoRef.current!==book) return;
+        page=scroller.querySelector<HTMLElement>(`.pdf-page[data-page="${pageIndex+1}"][data-state="drawn"]`);
+        canvas=page?.querySelector<HTMLCanvasElement>('canvas.pdf-canvas')??null;
+        if (canvas && canvas.width>0 && canvas.height>0) break;
+        await new Promise(resolve=>setTimeout(resolve,40));
+      }
+      if (!canvas || !page || canvas.width<1 || canvas.height<1) throw new Error('The page is not ready to capture. Wait for it to draw, then try again.');
+      const geometry=cropGeometry(rect,canvas);
+      const crop=document.createElement('canvas');
+      let width=geometry.outputWidth,height=geometry.outputHeight,dataUrl='';
+      try {
+        for (let attempt=0;attempt<5;attempt++) {
+          crop.width=width;crop.height=height;
+          const context=crop.getContext('2d',{alpha:false});
+          if (!context) throw new Error('This page region could not be captured.');
+          context.fillStyle='#fff';context.fillRect(0,0,width,height);
+          context.drawImage(canvas,geometry.x,geometry.y,geometry.width,geometry.height,0,0,width,height);
+          dataUrl=crop.toDataURL('image/png');
+          const bytes=Math.ceil((dataUrl.length-'data:image/png;base64,'.length)*3/4);
+          if (bytes<=REGION_LIMITS.maxImageBytes) break;
+          const ratio=Math.min(.8,Math.sqrt(REGION_LIMITS.maxImageBytes/bytes)*.95);
+          width=Math.max(1,Math.floor(width*ratio));height=Math.max(1,Math.floor(height*ratio));
+        }
+        pngDataBytes(dataUrl); // Same local byte/pixel boundary used by OCR.
+      } finally {crop.width=0;crop.height=0;}
+      if (ticket!==regionTicket.current || infoRef.current!==book) return;
+      const rotation=Number(page.dataset.rotation??0);
+      if (![0,90,180,270].includes(rotation)) throw new Error('This page rotation could not be recorded.');
+      const locator:PdfLocator={v:1,kind:'pdf',sourceId:book.sourceId,sourceRevision:book.sourceRevision,pageIndex,pageCount:book.pageCount,offset:rect.y,quote:''};
+      setRegion({
+        sourceTitle:book.title||entry.title,locationLabel:`Page ${pageIndex+1} of ${book.pageCount}`,width,height,
+        resized:width!==geometry.width||height!==geometry.height,
+        source:{kind:'pdf-region',bookId:itemId,bookRevision:book.sourceRevision,locator,rect,rotation:rotation as 0|90|180|270,imageDataUrl:dataUrl,extraction:{status:'pending',rawText:'',correctedText:'',engine:null,language:null}}
+      });
+    } catch(reason) {if(ticket===regionTicket.current)setMessage({kind:'alert',text:msg(reason)});}
+    finally {if(ticket===regionTicket.current)setRegionBusy(false);}
+  },[goTo,itemId,entry.title]);
+
   // ---- bookmarks -----------------------------------------------------------------------------------------------------------------
   const addBookmark = useCallback(async () => {
     const loc = currentLocator();
@@ -583,13 +651,16 @@ export function PdfReader({ entry, go }: { entry: LibraryEntry; go(path: string)
     <ReaderShell
       itemId={itemId} title={info.title || entry.title} author={info.author} formatLabel="PDF" testId="pdf-reader" onBack={() => go('/library')}
       modes={['scroll', 'paged']} mode={mode} onMode={changeMode}
-      prefs={app.settings['reader.prefs']} onPrefs={() => undefined} textControls={false}
+      prefs={app.settings['reader.prefs']} onPrefs={patch => { if (patch.theme) void pageTone.setTheme(patch.theme); }} textControls={false} prefsError={pageTone.error}
       scrollNote="Scroll shows the pages one after another. Pages keep their original layout; they do not reflow."
       readingStatus={status} onReadingStatus={(s) => void changeStatus(s)}
       onBookmark={() => void addBookmark()} captureSelection={describeSelection}
       progress={overall} progressText={progressText}
       notices={notices} message={message} onDismissMessage={() => setMessage(null)} saveError={saveError} live={live}
       openPanel={openPanel} focusMode={focusMode} onFocusMode={setFocusMode} toolbarExtra={toolbarExtra}
+      regionCapture={<button type="button" className="pdf-region-toggle" data-action="pdf-region" aria-pressed={regionMode} onClick={()=>{
+        regionTicket.current++;setRegionBusy(false);setRegionMode(current=>!current);
+      }}>Select region</button>}
       panels={{
         contents: <ContentsPanel rows={contentsRows} hint={info.outline.length === 0 ? 'This PDF has no table of contents. Use the page box or the arrows.' : undefined} onOpen={openContents} />,
         bookmarks: <BookmarksPanel rows={bookmarkRows} removed={removedMark} onAdd={() => void addBookmark()} onOpen={openBookmark}
@@ -598,15 +669,22 @@ export function PdfReader({ entry, go }: { entry: LibraryEntry; go(path: string)
           busy={findBusy} error={findError} result={findResult} onSearch={() => void runFind()} onCancel={cancelFind} onOpen={openHit} />
       }}
     >
+      {regionMode && <PdfRegionCoordinates pageIndex={place.pageIndex} pageCount={info.pageCount} busy={regionBusy} onPreview={(index,rect)=>void captureRegion(index,rect)} onClose={()=>{
+        regionTicket.current++;setRegionBusy(false);setRegionMode(false);
+      }}/>}
       <div className="pdf-scroller" ref={scrollerRef} tabIndex={0} role="region" aria-label="Document pages" data-testid="pdf-scroller" data-mode={mode} data-page={place.pageIndex + 1}
         data-scale={scale.toFixed(4)} onScroll={onScroll} onKeyDown={onKeyDown}>
         <div className="pdf-sheet" style={{ width: innerW, height: layout.height }} data-paged={paged ? 'true' : 'false'}>
           {layout.boxes.filter((b) => visible.includes(b.index)).map((b) => (
             <PdfPage key={b.index} doc={opened.doc} box={b} left={Math.round((innerW - b.width) / 2)} scale={scale} textState={info.textMap[b.index] ?? '?'}
-              highlight={highlight?.pageIndex === b.index ? highlight : null} onReveal={reveal} />
+              highlight={highlight?.pageIndex === b.index ? highlight : null} onReveal={reveal} regionMode={regionMode} onRegion={(index,rect)=>void captureRegion(index,rect)} />
           ))}
         </div>
       </div>
+      {region && <PdfRegionPreview region={region} onClose={()=>setRegion(null)} onCapture={source=>{
+        const selected=region;setRegion(null);setRegionMode(false);
+        requestAnimationFrame(()=>openCapture({kind:'pdf-region',source,sourceTitle:selected.sourceTitle,locationLabel:selected.locationLabel},document.querySelector<HTMLButtonElement>('[data-action="pdf-region"]')));
+      }}/>}
     </ReaderShell>
   );
 }

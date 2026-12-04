@@ -15,6 +15,12 @@ import { AppendLoreDialog, CreateLoreDialog, type SelectionAction } from './Sele
 import { selectionProblem } from './selectionLogic';
 import { EvidenceHighlight, findTextBlock, rangeInBlock, setEvidenceHit } from './evidenceHighlight';
 import { jumpRecordFor } from '../knowledge/jump';
+import { Popover } from '../components/Primitives';
+import { PageToneField, usePageTone } from '../reader/PageTone';
+import './editor-polish.css';
+import { openBanshee } from '../assistant/bansheeStore';
+import { openCapture } from '../capture/captureStore';
+import { cleanContext } from '../capture/captureLogic';
 
 const BLOCK_TYPES = ['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'listItem'];
 
@@ -97,6 +103,7 @@ export function DocEditor({ doc, title, onWords, onSaved, onSelection, onOpenLor
   const controller = useController(doc.controller);
   const [words, setWords] = useState(() => countWords(extractText(doc.editorJson)));
   const app = useApp();
+  const pageTone = usePageTone();
   const projectId = doc.projectId;
   // What the editor knows about the project's lore: suggestions for @, and the target state shown on each mention (metadata only).
   const lore = useMemo(() => new LoreContext(async () => {
@@ -115,7 +122,7 @@ export function DocEditor({ doc, title, onWords, onSaved, onSelection, onOpenLor
   const [editRequest, setEditRequest] = useState(0);
   // Selection actions (NF-09, task 12): the confirm dialog, the context menu and the result line.
   const [action, setAction] = useState<ActionState | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; selection:EditorSelection } | null>(null);
   const [note, setNote] = useState<{ text: string; loreId?: string } | null>(null);
   const editorRef = useRef<Editor | null>(null);
   const startRef = useRef<(k: ActionKind) => void>(() => undefined);
@@ -140,11 +147,12 @@ export function DocEditor({ doc, title, onWords, onSaved, onSelection, onOpenLor
         // Right click (or the context-menu key) with a usable selection offers the two actions; otherwise the normal menu behaviour is kept.
         contextmenu: (view, event) => {
           const e = editorRef.current;
-          if (!e || selectionProblem(readSelection(e, doc.id)) !== null) return false;
+          const snapshot=e?readSelection(e,doc.id):null;
+          if (!e || !snapshot || snapshot==='multi' || selectionProblem(snapshot) !== null) return false;
           event.preventDefault();
           const at = view.coordsAtPos(view.state.selection.to);
           const mouse = (event as MouseEvent).button === 2 && ((event as MouseEvent).clientX !== 0 || (event as MouseEvent).clientY !== 0);
-          setMenu(mouse ? { x: (event as MouseEvent).clientX, y: (event as MouseEvent).clientY } : { x: at.left, y: at.bottom + 4 });
+          setMenu({... (mouse ? { x: (event as MouseEvent).clientX, y: (event as MouseEvent).clientY } : { x: at.left, y: at.bottom + 4 }),selection:snapshot});
           return true;
         }
       },
@@ -260,13 +268,32 @@ export function DocEditor({ doc, title, onWords, onSaved, onSelection, onOpenLor
   useEffect(() => () => { void doc.controller.flush(); }, [doc.controller]);
 
   if (!editor) return null;
+  const shortLabels: Record<string, string> = { Bold: 'B', Italic: 'I', Heading: 'H2', 'Bulleted list': '• List', 'Numbered list': '1. List', Quote: '“ ”' };
   const btn = (label: string, active: boolean, run: () => void, enabled = true) => (
-    <button type="button" aria-pressed={active} disabled={!enabled} onClick={run}>{label}</button>
+    <button type="button" aria-label={label} title={label} aria-pressed={active} disabled={!enabled} onClick={run}>{shortLabels[label] ?? label}</button>
   );
   const chain = () => editor.chain().focus();
   const failed = controller.state === 'failed' ? controller.failure : null;
   // Why the two selection actions are off right now (null: usable). The buttons say it in their tooltip; the shortcuts report it in the result line.
   const selectionBlocked = selectionProblem(readSelection(editor, doc.id)) ?? null;
+  const explain=(snapshot:EditorSelection|'multi'|null=readSelection(editor,doc.id))=>{
+    if(!snapshot||snapshot==='multi')return;
+    setMenu(null);
+    openBanshee({place:{kind:'project',projectId},placeTitle:app.activeProject?.title??title,mode:'discuss',action:'explain',selection:{kind:'manuscript',...snapshot}});
+  };
+  const capture=(snapshot:EditorSelection|'multi'|null=readSelection(editor,doc.id))=>{
+    if(!snapshot||snapshot==='multi')return;
+    setMenu(null);
+    void(async()=>{
+      try{
+        await controller.flush();
+        if(controller.state!=='saved'||controller.hasUnsaved)throw new Error('Save the latest edits before adding this passage to a story.');
+        let block='';editor.state.doc.descendants(node=>{if(node.isTextblock&&node.attrs.id===snapshot.blockId){block=node.textBetween(0,node.content.size,'',leafText);return false;}});
+        if(block.slice(snapshot.start,snapshot.end)!==snapshot.text)throw new Error('The passage changed. Select it again.');
+        openCapture({kind:'manuscript',sourceTitle:app.activeProject?.title??title,locationLabel:title,source:{kind:'manuscript',documentId:doc.id,documentRevision:controller.revision,blockId:snapshot.blockId,quote:snapshot.text,prefix:cleanContext(block.slice(Math.max(0,snapshot.start-120),snapshot.start)),suffix:cleanContext(block.slice(snapshot.end,snapshot.end+120))}});
+      }catch(error){setNote({text:error instanceof Error?error.message:'The passage could not be saved.'});}
+    })();
+  };
 
   return (
     <div className="editor-pane">
@@ -277,17 +304,21 @@ export function DocEditor({ doc, title, onWords, onSaved, onSelection, onOpenLor
         {btn('Bulleted list', editor.isActive('bulletList'), () => chain().toggleBulletList().run())}
         {btn('Numbered list', editor.isActive('orderedList'), () => chain().toggleOrderedList().run())}
         {btn('Quote', editor.isActive('blockquote'), () => chain().toggleBlockquote().run())}
-        <span className="toolbar-gap" />
+        <Popover label="Selection" className="editor-selection-actions">
+        <button type="button" disabled={selectionBlocked!==null} onClick={()=>explain()}>Explain selection</button>
+        <button type="button" disabled={selectionBlocked!==null} onClick={()=>capture()}>Add to story…</button>
         <button type="button" data-action="create-lore-from-selection" aria-keyshortcuts="Control+Shift+L" disabled={selectionBlocked !== null} title={selectionBlocked ?? 'Create a lore entry from the selected text (Ctrl+Shift+L)'}
           onClick={() => startRef.current('create')}>Create lore from selection</button>
         <button type="button" data-action="append-selection-to-lore" aria-keyshortcuts="Control+Shift+K" disabled={selectionBlocked !== null} title={selectionBlocked ?? 'Append the selected text to a lore entry (Ctrl+Shift+K)'}
           onClick={() => startRef.current('append')}>Append selection to lore…</button>
-        <span className="toolbar-gap" />
+        </Popover>
         <button type="button" disabled={!editor.can().undo()} onClick={() => chain().undo().run()}>Undo</button>
         <button type="button" disabled={!editor.can().redo()} onClick={() => chain().redo().run()}>Redo</button>
-        <span className="muted word-count" data-testid="word-count">{words.toLocaleString()} {words === 1 ? 'word' : 'words'}</span>
-        <span className={`save-state save-${controller.state}`} role="status" data-save-state={controller.state}>{SAVE_LABEL[controller.state]}</span>
+        <Popover label="Page tone" className="editor-tone-control">
+          <PageToneField id="writer-page-tone" theme={pageTone.theme} onChange={theme => { void pageTone.setTheme(theme); }}/>
+        </Popover>
       </div>
+      {pageTone.error && <p className="error action-note" role="alert">The page tone could not be saved. {pageTone.error}</p>}
       {failed && (
         <div className="save-alert" role="alert">
           <strong>Your latest edits are not saved.</strong>{' '}
@@ -311,12 +342,16 @@ export function DocEditor({ doc, title, onWords, onSaved, onSelection, onOpenLor
         </p>
       )}
       <MentionPanel editor={editor} context={lore} onOpen={(id) => onOpenLore?.(id)} editRequest={editRequest} onReplace={onReplace} />
-      <div className="editor-scroll">
+      <div className="editor-scroll pp-page-tone" data-page-tone={pageTone.theme}>
         <EditorContent editor={editor} />
       </div>
+      <footer className="doc-status" aria-label="Document status">
+        <span className="muted word-count" data-testid="word-count">{words.toLocaleString()} {words === 1 ? 'word' : 'words'}</span>
+        <span className={`save-state save-${controller.state}`} role="status" data-save-state={controller.state}>{SAVE_LABEL[controller.state]}</span>
+      </footer>
       {suggest && <MentionSuggestList view={suggest} onPick={(item) => { chooseSuggestion(editor.view, item); }} />}
       {menu && (
-        <div ref={menuRef} className="selection-menu" role="menu" aria-label="Selection actions" style={{ left: Math.min(menu.x, window.innerWidth - 280), top: Math.min(menu.y, window.innerHeight - 100) }} data-testid="selection-menu"
+        <div ref={menuRef} className="selection-menu" role="menu" aria-label="Selection actions" style={{ left: Math.min(menu.x, window.innerWidth - 280), top: Math.max(8,Math.min(menu.y, window.innerHeight - 190)) }} data-testid="selection-menu"
           onKeyDown={(e) => {
             const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
             const at = items.indexOf(document.activeElement as HTMLButtonElement);
@@ -324,6 +359,8 @@ export function DocEditor({ doc, title, onWords, onSaved, onSelection, onOpenLor
             else if (e.key === 'ArrowUp') { e.preventDefault(); items[(at - 1 + items.length) % items.length]?.focus(); }
             else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); setMenu(null); editor.commands.focus(); }
           }}>
+          <button type="button" role="menuitem" data-action="menu-explain-selection" onClick={()=>explain(menu.selection)}>Explain selection</button>
+          <button type="button" role="menuitem" data-action="menu-add-to-story" onClick={()=>capture(menu.selection)}>Add to story…</button>
           <button type="button" role="menuitem" data-action="menu-create-lore" onClick={() => startRef.current('create')}>Create lore from selection…</button>
           <button type="button" role="menuitem" data-action="menu-append-lore" onClick={() => startRef.current('append')}>Append selection to lore…</button>
         </div>

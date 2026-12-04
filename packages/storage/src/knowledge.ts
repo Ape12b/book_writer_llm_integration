@@ -9,6 +9,7 @@ import {
 } from '@nocturne/domain';
 import { type Db, type Row, all, get, now, run, transaction } from './db';
 import type { ManagedFiles } from './managed-files';
+import { NoteRepository } from './lore';
 
 export interface IndexUnitRow {
   id: string;
@@ -338,9 +339,12 @@ export class KnowledgeRepository {
 
   /** The text a citation's quote must still appear in, for written work (null for books, or when the record is gone). */
   currentText(ref: ChunkRef): string | null {
+    if (ref.kind === 'note') {
+      if (!get(this.db, 'SELECT id FROM brainstorm_notes WHERE id=? AND deleted_at IS NULL', ref.id)) return null;
+      return new NoteRepository(this.db).searchText(ref.id);
+    }
     const r = ref.kind === 'document' ? get(this.db, 'SELECT derived_text AS t FROM documents WHERE id = ? AND deleted_at IS NULL', ref.id)
-      : ref.kind === 'lore' ? get(this.db, 'SELECT body AS t, title FROM lore_entries WHERE id = ? AND deleted_at IS NULL', ref.id)
-        : ref.kind === 'note' ? get(this.db, 'SELECT body AS t, title FROM brainstorm_notes WHERE id = ? AND deleted_at IS NULL', ref.id) : undefined;
+      : ref.kind === 'lore' ? get(this.db, 'SELECT body AS t, title FROM lore_entries WHERE id = ? AND deleted_at IS NULL', ref.id) : undefined;
     return r ? (r.t as string) : null;
   }
 

@@ -1,0 +1,20 @@
+/* The editing tools share the same compact controls and status treatment. */
+.editor-pane .toolbar { flex-wrap: wrap; overflow: visible; gap: 4px; align-items: center; }
+.editor-pane .toolbar button { min-height: 30px; padding: 4px 8px; font: 12px var(--pp-font-ui, 'Segoe UI', sans-serif); white-space: nowrap; }
+.editor-pane .toolbar button[aria-label="Bold"] { font-weight: 700; }
+.editor-pane .toolbar button[aria-label="Italic"] { font-style: italic; }
+.editor-selection-actions { flex: none; }
+.editor-selection-actions button[data-action] { width: 100%; text-align: left; white-space: normal; }
+.editor-tone-control { margin-left:auto; }
+.editor-tone-control>.pp-popover-panel { min-width:220px; }
+/* Only the document changes tone. The formatting bar, save state and surrounding cabin stay dark. */
+.editor-pane .editor-scroll.pp-page-tone { background:var(--page-bg); color:var(--page-fg); caret-color:var(--page-fg); }
+.editor-pane .editor-scroll.pp-page-tone .prose { color:var(--page-fg); }
+.editor-pane .editor-scroll.pp-page-tone .prose :is(h1,h2,h3,h4,h5,h6) { color:var(--page-fg); }
+.editor-pane .editor-scroll.pp-page-tone .prose :is(a,.lore-mention) { color:var(--page-link); }
+.editor-pane .editor-scroll.pp-page-tone .prose blockquote { border-color:var(--page-link); }
+.editor-pane .editor-scroll.pp-page-tone .prose:focus-visible { outline-color:var(--page-focus); }
+.editor-pane .editor-scroll.pp-page-tone ::selection { color:var(--page-fg); background:#65d8cd40; }
+.doc-status { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 31px; padding: 4px 12px; border-top: 1px solid var(--pp-line-soft); background: var(--pp-surface-2); color: var(--muted); font: 11px var(--pp-font-ui, 'Segoe UI', sans-serif); }
+.doc-status .save-state { font-size: 11px; padding: 1px 7px; border-color: transparent; }
+.doc-status .save-failed { border-color: var(--danger); }

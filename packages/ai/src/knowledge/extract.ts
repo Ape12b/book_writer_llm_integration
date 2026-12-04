@@ -90,7 +90,10 @@ function notes(deps: ExtractorDeps, projectId: string, signal: AbortSignal): Ext
     const ref = { kind: 'note' as const, id: n.id, revision: n.revision };
     const base = { v: 1 as const, kind: 'note' as const, projectId, noteId: n.id, revision: n.revision };
     blocks.push({ ref, sectionTitle: n.title, sectionKey: n.id, text: `${n.title}.`, locator: { ...base, offset: 0, quote: n.title.slice(0, 160) } });
-    for (const p of paragraphsWithOffsets(n.body)) blocks.push({ ref, sectionTitle: n.title, sectionKey: n.id, text: p.text, locator: { ...base, offset: p.offset, quote: p.text.slice(0, 160) } });
+    // Only user-authored structured content enters the approved notes index. Reading
+    // quotations, PDF crops and their provenance retain their separate source gate.
+    const text = deps.store.notes.searchText(n.id);
+    for (const p of paragraphsWithOffsets(text)) blocks.push({ ref, sectionTitle: n.title, sectionKey: n.id, text: p.text, locator: { ...base, offset: p.offset, quote: p.text.slice(0, 160) } });
   }
   return none(blocks);
 }

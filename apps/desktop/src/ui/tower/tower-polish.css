@@ -1,0 +1,68 @@
+/* Existing analytics, arranged as a compact desktop dashboard. */
+.tower { min-width:0; }
+.lookout-workspace-panel { padding:18px 20px; background:linear-gradient(#0a1d23ed,#0a1d23f7),url('/whale/assets/background.png') center/cover; }
+.lookout-overview { display:grid; grid-template-columns:minmax(240px,1fr) minmax(0,2fr); gap:24px; align-items:center; margin-bottom:18px; }
+.lookout-project { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px 14px; min-width:0; }
+.lookout-project-label { grid-column:1/-1; color:var(--pp-metadata); font-size:var(--pp-text-xs); }
+.lookout-project strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:500 var(--pp-text-body)/1.4 var(--pp-font-ui); color:var(--pp-ivory); }
+.lookout-project button { font-size:var(--pp-text-xs); min-height:32px; padding:5px 9px; }
+.lookout-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; margin:0; }
+.lookout-metrics>div { min-width:0; padding:3px 20px; border-left:1px solid var(--pp-line-soft); }
+.lookout-metrics dt { color:var(--pp-ivory-muted); font-size:var(--pp-text-xs); }
+.lookout-metrics dd { margin:4px 0 0; color:var(--pp-brass-light); font:400 var(--pp-text-metric)/1.15 var(--pp-font-display); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.lookout-goal-metric dd>small { display:block; padding-top:4px; color:var(--pp-ivory-muted); font:var(--pp-text-xs)/1.4 var(--pp-font-ui); }
+.tower .lookout-goal-button { display:inline; min-height:0; max-width:100%; margin:0; padding:0; border:0; border-radius:2px; box-shadow:none; background:transparent; color:inherit; font:inherit; text-align:left; }
+.lookout-goal-button>span { font:var(--pp-text-sm) var(--pp-font-ui); }
+.tower .lookout-goal-button:hover { color:var(--pp-teal-pale); text-decoration:underline; text-underline-offset:4px; }
+.lookout-overview-note { color:var(--pp-ivory-muted); font-size:var(--pp-text-xs); margin:0 0 12px; }
+.tower>.lookout-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin:0 0 16px; padding-bottom:0; border-bottom:1px solid var(--pp-line-soft); }
+.lookout-tabs button { min-width:0; min-height:60px; padding:10px 16px; text-align:left; border-radius:var(--pp-radius-sm) var(--pp-radius-sm) 0 0; }
+.lookout-tabs button>span { display:block; color:var(--pp-ivory); font:500 var(--pp-text-body)/1.3 var(--pp-font-ui); }
+.lookout-tabs button>small { display:block; margin-top:5px; color:var(--pp-ivory-muted); font:400 var(--pp-text-xs)/1.4 var(--pp-font-ui); }
+.lookout-tabs button[aria-selected=true]>span { color:var(--pp-brass-light); }
+.voyage-freshness { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; color:var(--pp-metadata); font-size:var(--pp-text-xs); }
+.voyage-freshness>span:first-child { color:var(--pp-teal-pale); }
+.voyage-freshness[data-tone=warn]>span:first-child { color:var(--pp-brass-light); }
+.voyage-controls>summary>span { margin-left:auto; color:var(--pp-metadata); font-size:var(--pp-text-xs); }
+.tower-project { padding:0 0 12px; font-size:13px; gap:8px; }
+.tower-project strong { overflow-wrap:anywhere; }
+.tower-project button { margin-left:auto; font-size:12px; }
+.tower>.tabs { margin:0 0 16px; }
+.tower-panel { min-width:0; }
+.tower-panel h2 { font:400 22px var(--pp-font-display, Georgia, serif); color:var(--pp-brass-light); }
+.tower-guide { margin:5px 0 12px; color:var(--muted); font-size:12px; }
+.tower-guide summary { width:fit-content; cursor:pointer; }
+.tower-guide p { max-width:85ch; line-height:1.6; }
+.tower-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:14px 0; }
+.tower-metrics>div { min-width:0; padding:15px 18px; background:var(--pp-surface-2); border:1px solid var(--pp-line-soft); border-radius:var(--pp-radius-md,10px); }
+.tower-metrics dt { color:var(--muted); font-size:12px; }
+.tower-metrics dd { margin:5px 0 0; color:var(--pp-brass-light); font:400 29px/1.15 var(--pp-font-display, Georgia, serif); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.tower .tower-status { padding:9px 12px; margin:12px 0; border-left-width:3px; border-color:var(--pp-line-soft); background:var(--pp-input); font-size:12px; }
+.tower .tower-status[data-tone=warn] { border-left-color:var(--gold); background:var(--pp-surface-2); }
+.tower .tower-status[data-tone=ok] { border-left-color:var(--pp-teal); }
+.tower-status-actions button { min-height:30px; font-size:12px; }
+.tower .tower-filters { gap:10px; margin:14px 0; padding:12px; background:var(--pp-surface-2); border:1px solid var(--pp-line-soft); border-radius:var(--pp-radius-sm,6px); }
+.tower-filters label { min-width:0; font-size:11px; }
+.tower-filters select,.tower-filters input,.tower-filters button { max-width:100%; min-height:32px; font-size:12px; padding:5px 8px; }
+.tower .tower-chart { padding:14px 16px; border-color:var(--pp-line-soft); overflow:hidden; }
+.tower-chart figcaption { font-size:12px; }
+.tower .tower-chart-svg { min-width:0; max-width:960px; width:100%; }
+.tower .tower-table-wrap { border-color:var(--pp-line-soft); }
+.tower .tower-table { font-size:12px; }
+.tower-table caption { font-size:11px; line-height:1.5; }
+.tower .tower-table thead th { white-space:normal; background:var(--pp-surface-2); }
+.tower .tower-table tr[data-kind=act] th,.tower .tower-table tr[data-kind=act] td { background:var(--pp-surface-2); }
+.tower-table th,.tower-table td { padding:8px; }
+.tower-table button { font-size:12px; }
+.tower .tower-evidence { background:var(--pp-surface-2); border-color:var(--pp-line-soft); }
+@media(max-width:900px) { .tower-metrics { gap:8px; } .tower-metrics>div { padding:12px; } .tower-project { flex-wrap:wrap; } }
+@media(max-width:1000px) { .lookout-overview { grid-template-columns:1fr; gap:16px; } .lookout-metrics>div:first-child { border-left:0; padding-left:0; } .lookout-tabs button { padding:10px; } }
+@media(max-width:650px) { .lookout-workspace-panel { padding:14px; } .lookout-metrics>div { padding:4px 12px; } .lookout-tabs button>small { display:none; } .lookout-tabs button { min-height:42px; } .voyage-controls>summary>span { display:none; } }
+@media(max-height:800px) {
+  .lookout-workspace-panel { padding:14px 18px; }
+  .lookout-overview { margin-bottom:10px; }
+  .lookout-metrics dd { font-size:28px; }
+  .tower>.lookout-tabs { margin-bottom:10px; }
+  .lookout-tabs button { min-height:50px; padding:7px 14px; }
+  .lookout-tabs button>small { margin-top:3px; }
+}

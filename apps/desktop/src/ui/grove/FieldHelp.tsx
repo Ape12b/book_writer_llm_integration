@@ -34,8 +34,8 @@ export function FieldHelp({ field, presetId, adapterType }: { field: HelpField; 
       </button>
       <div id={panelId} className="field-help-panel" role="group" aria-label={`Help: ${label}`} hidden={!open} data-help-source={help.source}>
         {help.source === 'preset' && <p className="muted small">For {help.providerLabel}</p>}
-        <p>{help.content.summary}</p>
-        {help.content.steps.length > 0 && <ul>{help.content.steps.map((s) => <li key={s}>{s}</li>)}</ul>}
+        <p>{help.content.summary.replaceAll('Nocturne', 'Prose & Plunder')}</p>
+        {help.content.steps.length > 0 && <ul>{help.content.steps.map((s) => <li key={s}>{s.replaceAll('Nocturne', 'Prose & Plunder')}</li>)}</ul>}
         {links.length > 0 && (
           <>
             <p className="small"><strong>Official documentation</strong> (opens in your browser)</p>

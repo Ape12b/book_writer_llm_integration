@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -41,11 +41,12 @@ console.error = tee(origError);
 const extraArgs = (process.env.SMOKE_ELECTRON_ARGS ?? '').split(' ').filter((a) => /^--[a-z-]+(=[\w.]+)?$/.test(a));
 let exe = electronPath, exeArgs = ['.', '--nocturne-smoke-entry'], exeCwd = cwd, profileEnv = {};
 if (packaged) {
-  const src = join(cwd, '..', '..', 'release', 'win-unpacked');
+  // Packaged folder under test: release/win-unpacked by default; SMOKE_RELEASE_DIR=<folder inside release/> selects another (for example plunder-prose-candidate-1).
+  const src = join(cwd, '..', '..', 'release', process.env.SMOKE_RELEASE_DIR ?? '', 'win-unpacked');
   const dst = join(root, 'pkg');
   cpSync(src, dst, { recursive: true });
   cpSync(join(cwd, '..', '..', 'tests', 'fixtures'), join(dst, 'tests', 'fixtures'), { recursive: true });
-  exe = join(dst, 'Nocturne.exe'); exeArgs = ['--nocturne-smoke-entry']; exeCwd = dst;
+  exe = join(dst, existsSync(join(dst, 'ProseAndPlunder.exe')) ? 'ProseAndPlunder.exe' : 'Nocturne.exe'); exeArgs = ['--nocturne-smoke-entry']; exeCwd = dst;
   const profile = join(root, 'profile');
   profileEnv = { USERPROFILE: profile, APPDATA: join(profile, 'AppData', 'Roaming'), LOCALAPPDATA: join(profile, 'AppData', 'Local') };
   for (const d of Object.values(profileEnv)) mkdirSync(d, { recursive: true });
@@ -92,7 +93,7 @@ try {
   const r = await runPhase('read', dirs.ipc);
   const wr = w.renderer, rr = r.renderer;
   check(w.sqlite.foreignKeys && w.sqlite.transactionRolledBack, 'sqlite probe');
-  check(wr.heading === 'Nocturne Academy' && wr.nodeLeak === 'undefinedundefined', 'renderer is sandboxed');
+  check(wr.heading === 'Plunder & Prose' && wr.nodeLeak === 'undefinedundefined', 'renderer is sandboxed');
   check(wr.created.ok && wr.createdAgain.ok && wr.created.data.project.id === wr.createdAgain.data.project.id, 'idempotent create over IPC');
   check(wr.projects.data.length === 1, 'one project after double create');
   check(wr.badSetting.ok === false && wr.badSetting.error.code === 'VALIDATION', 'invalid setting rejected over IPC');

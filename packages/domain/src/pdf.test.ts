@@ -133,7 +133,7 @@ describe('text-layer capability report (L03, L05)', () => {
   it('says nothing for a fully searchable document and names the problem otherwise', () => {
     expect(pdfTextNotices('TTT')).toEqual([]);
     expect(pdfTextNotices('N')[0]).toMatch(/None of this document's 1 page has a text layer.*OCR/);
-    expect(pdfTextNotices('TNTN')[0]).toMatch(/2 of 4 pages have no text layer \(pages 2, 4\).*cannot be searched or selected.*does not provide OCR/);
+    expect(pdfTextNotices('TNTN')[0]).toMatch(/2 of 4 pages have no text layer \(pages 2, 4\).*cannot be searched or selected.*Select region.*local English OCR/);
     expect(pdfTextNotices('TNT?')).toHaveLength(2);
     expect(pdfTextNotices('T?')[0]).toMatch(/covered only 1 of 2 pages/);
   });

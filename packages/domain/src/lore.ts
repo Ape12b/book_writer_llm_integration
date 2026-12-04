@@ -32,6 +32,10 @@ export interface BrainstormNote {
   projectId: string;
   title: string;
   body: string;
+  /** Personal intended use, separate from the original reference and interpretation. Older notes default to empty. */
+  adaptation?: string;
+  /** References keep external material distinct from the author's ideas; neither is canon without explicit promotion. */
+  purpose?: 'idea'|'reference';
   tags: string[];
   createdAt: string;
   updatedAt: string;
@@ -48,7 +52,14 @@ export interface LoreDraft {
   body: string;
   tags: string[];
 }
-export interface NoteDraft { title: string; body: string; tags: string[] }
+export interface NoteDraft { title: string; body: string; tags: string[]; adaptation?: string; purpose?:'idea'|'reference' }
+
+/** Intended manuscript destinations, distinct from general reference links. */
+export interface NotePlacementTarget { kind:'act'|'document'|'section'; id:string; blockId?:string }
+export interface NotePlacement {
+  id:string; noteId:string; projectId:string; target:NotePlacementTarget; targetTitle:string;
+  state:'ok'|'deleted'|'missing'; createdAt:string;
+}
 
 export interface LoreFilter { query?: string; type?: LoreType; tag?: string }
 export interface NoteFilter { query?: string; tag?: string }

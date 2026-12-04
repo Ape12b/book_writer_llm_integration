@@ -3,6 +3,7 @@ import type {
   RecoveryDraftInfo, SaveReceipt, SearchHit, SettingKey, SettingsSchema
 } from './index';
 import type { Result } from './errors';
+import type { JournalTarget, JournalContext, JournalAssignment, JournalSubjectType, JournalSummaryTarget, JournalSummaryView, JournalSummaryRun } from './journal';
 import type { ActDeleteResult, ActRecord, ActRestoreResult, DeletedAct } from './acts';
 import type { DiscoverRequest, DiscoveryResult } from './discovery';
 import type { EmbeddingView, IndexUnitView, RetrievalResult, CitationTarget } from './knowledge';
@@ -14,12 +15,13 @@ import type { StagingApplyRequest, StagingApplyResult, StagingBuildView, Staging
 import type { CreatedFromDocx, DocxDocument, ExportFormat, ExportJob, StoredConversionReport } from './docx';
 import type { Collection, ImportJob, LibraryQuery, RemovalMode, RemovedEntry } from './library';
 import type {
-  BrainstormNote, LinkEndpointType, LinkView, LoreDraft, LoreEntry, LoreFilter, LoreType, NoteDraft, NoteFilter,
+  BrainstormNote, LinkEndpointType, LinkView, LoreDraft, LoreEntry, LoreFilter, LoreType, NoteDraft, NoteFilter, NotePlacement, NotePlacementTarget,
   RecordDraftKind, RecordRecoveryList, RecordRecoveryResult, PromotionRequest, PromotionResult, PromotionTargetKind, PromotionView, SceneNote,
   AppendLoreFromSelection, CreateLoreFromSelection, LoreEvidenceView, SelectionLoreResult
 } from './lore';
-import type { CaptureRequest, CaptureResult, NoteProvenanceView } from './capture';
+import type { CaptureAttachmentView, CaptureRequest, CaptureResult, NoteProvenanceView } from './capture';
 import type { RebuildCountsResult, WordCountsView } from './counting';
+import type { ActivityKind, GoalRecord, GoalSaveRequest, HauntingOverview } from './haunting';
 import type { MentionEvidencePage, MentionEvidenceRequest } from './mention-evidence';
 import type { LoreMentionList, LoreMentionListRequest, LoreMentionsView, RebuildMentionsResult } from './mention-index';
 import type { ReplaceApplyRequest, ReplaceApplyResult, ReplaceBatchView, ReplacePreviewRequest, ReplaceUndoResult, ReplacementPreview } from './replace';
@@ -37,7 +39,22 @@ export interface AppInfo {
   schemaVersion: number;
 }
 
+export type BooksSearchUnavailableReason = 'permission_denied' | 'offline' | 'unreachable' | 'browser_unavailable';
+export interface BooksSearchAvailability {
+  allowed: boolean;
+  online: boolean;
+  available: boolean;
+  reason?: BooksSearchUnavailableReason;
+}
+
 export interface NocturneCommands {
+  'journal:context':{request:{projectId:string;target:JournalTarget};response:JournalContext};
+  'journal:assign':{request:{projectId:string;subjectType:JournalSubjectType;subjectId:string;target:NotePlacementTarget};response:JournalAssignment};
+  'journal:unassign':{request:{projectId:string;subjectType:JournalSubjectType;assignmentId:string};response:null};
+  'journal:summary':{request:{projectId:string;target:JournalSummaryTarget};response:JournalSummaryView};
+  'journal:refreshSummary':{request:{projectId:string;target:JournalSummaryTarget;force?:boolean};response:JournalSummaryRun};
+  'journal:summaryStatus':{request:{runId:string};response:JournalSummaryRun};
+  'journal:cancelSummary':{request:{runId:string};response:{cancelled:boolean}};
   'app:info': { request: void; response: AppInfo };
   'project:list': { request: { includeArchived?: boolean } | void; response: Project[] };
   'project:create': { request: { title: string; author?: string; synopsis?: string; clientRequestId?: string }; response: { project: Project; firstDocumentId: string } };
@@ -45,6 +62,15 @@ export interface NocturneCommands {
   'settings:getAll': { request: void; response: SettingsSchema };
   'settings:set': { request: { key: SettingKey; value: SettingsSchema[SettingKey] }; response: SettingsSchema };
   'workspace:get': { request: { workspace: string }; response: Record<string, unknown> | null };
+  /** Plunder & Prose haunting model (docs/HAUNTING_MODEL.md). The overview computes every project's decay stage and the emblem stage at the server clock. */
+  'haunting:overview': { request: void; response: HauntingOverview };
+  /** Stamps haunting.lastActiveAt (real use of the app). Returns the stamp. Call on use, not on a timer. */
+  'haunting:touch': { request: void; response: { lastActiveAt: string } };
+  'haunting:goals': { request: { projectId: string }; response: GoalRecord[] };
+  'haunting:saveGoal': { request: GoalSaveRequest; response: GoalRecord };
+  'haunting:archiveGoal': { request: { projectId: string; goalId: string }; response: { ok: true } };
+  'haunting:setPaused': { request: { projectId: string; paused: boolean }; response: HauntingOverview };
+  'haunting:record': { request: { projectId: string; kind: ActivityKind; amount?: number; goalId?: string | null }; response: HauntingOverview };
   'workspace:set': { request: { workspace: string; state: Record<string, unknown> }; response: null };
   'project:update': {
     request: { id: string; expectedRevision: number; patch: { title?: string; author?: string; synopsis?: string; status?: ProjectStatus } };
@@ -100,6 +126,10 @@ export interface NocturneCommands {
   'collection:delete': { request: { id: string }; response: null };
   'collection:addItem': { request: { collectionId: string; itemId: string }; response: Collection };
   'collection:removeItem': { request: { collectionId: string; itemId: string }; response: Collection };
+  /** Read-only permission and connectivity check. Does not open a browser or transmit book queries. */
+  'library:searchAvailability': { request: Record<string, never>; response: BooksSearchAvailability };
+  /** Ghost Librarian: opens a validated Books search only after an explicit choice, permission and a successful connection check. opened: true confirms a browser launch. */
+  'library:searchBooks': { request: { query: string }; response: { opened: boolean; reason?: BooksSearchUnavailableReason } };
   'library:authoredPreview': { request: { itemId: string }; response: AuthoredPreview };
   'recovery:list': { request: void; response: RecoveryDraftInfo[] };
   'recovery:restore': { request: { documentId: string }; response: SaveReceipt };
@@ -145,10 +175,14 @@ export interface NocturneCommands {
   'note:update': { request: { id: string; expectedRevision: number; patch: Partial<NoteDraft> }; response: BrainstormNote };
   'note:delete': { request: { id: string }; response: null };
   'note:restore': { request: { id: string }; response: BrainstormNote };
+  'note:placements': {request:{noteId:string};response:NotePlacement[]};
+  'note:place': {request:{noteId:string;target:NotePlacementTarget};response:NotePlacement};
+  'note:unplace': {request:{placementId:string};response:null};
   /** NF-10: confirmed save of a reading selection or an assistant idea as a brainstorming note, with provenance, in one transaction. Idempotent by idempotencyKey. Sends nothing anywhere. */
   'capture:saveIdea': { request: CaptureRequest; response: CaptureResult };
   /** NF-10: where a captured note came from and whether that place still resolves. null for a note that was written by hand. */
   'capture:provenance': { request: { noteId: string }; response: NoteProvenanceView | null };
+  'capture:attachment': {request:{noteId:string};response:CaptureAttachmentView|null};
   'note:promote': { request: { noteId: string; target: PromotionRequest }; response: PromotionResult };
   'promotion:forNote': { request: { noteId: string }; response: PromotionView[] };
   'promotion:forTarget': { request: { kind: PromotionTargetKind; id: string }; response: PromotionView[] };
@@ -275,6 +309,8 @@ ebuild discards a resumable partial index and re-embeds everything. Runs in the 
   /** Restores the text from before an accepted suggestion, only when nothing was saved after it. */
   'proposal:undo': { request: { id: string; expectedDocumentRevision: number }; response: { proposal: EditProposal; receipt: SaveReceipt } };
   'assistant:list': { request: void; response: AssistantView[] };
+  /** Ensures the app assistant uses a configured saved model. No network request or source approval. Presets are optional. */
+  'assistant:ensureDefault': { request:void;response:AssistantView };
   'assistant:save': { request: { id?: string; expectedRevision?: number } & Partial<ProfileInput>; response: AssistantView };
   /** Copies the profile without its source approvals: the copy has to be approved again. */
   'assistant:duplicate': { request: { id: string }; response: AssistantView };
@@ -307,13 +343,15 @@ ebuild discards a resumable partial index and re-embeds everything. Runs in the 
 
 export type CommandName = keyof NocturneCommands;
 export const COMMAND_NAMES: readonly CommandName[] = [
+  'journal:context','journal:assign','journal:unassign','journal:summary','journal:refreshSummary','journal:summaryStatus','journal:cancelSummary',
   'app:info', 'project:list', 'project:create', 'project:createDemo', 'settings:getAll', 'settings:set',
   'workspace:get', 'workspace:set', 'project:update',
+  'haunting:overview', 'haunting:touch', 'haunting:goals', 'haunting:saveGoal', 'haunting:archiveGoal', 'haunting:setPaused', 'haunting:record',
   'document:outline', 'document:get', 'document:create', 'document:save', 'document:rename', 'document:move',
   'document:delete', 'document:restore', 'document:listDeleted', 'document:search',
   'act:list', 'act:listDeleted', 'act:create', 'act:rename', 'act:delete', 'act:restore', 'act:reorder',
   'library:list', 'library:get', 'library:update', 'library:markOpened', 'library:removed', 'library:remove', 'library:restore', 'library:purge',
-  'library:authoredPreview',
+  'library:authoredPreview', 'library:searchAvailability', 'library:searchBooks',
   'import:choose', 'import:jobs', 'import:cancel', 'import:retry', 'import:dismiss',
   'collection:list', 'collection:create', 'collection:rename', 'collection:delete', 'collection:addItem', 'collection:removeItem',
   'recovery:list', 'recovery:restore', 'recovery:restoreAsCopy', 'recovery:exportText', 'recovery:discard',
@@ -322,14 +360,15 @@ export const COMMAND_NAMES: readonly CommandName[] = [
   'lore:list', 'lore:listDeleted', 'lore:get', 'lore:create', 'lore:update', 'lore:delete', 'lore:restore',
   'lore:createFromSelection', 'lore:appendFromSelection', 'lore:evidence', 'replace:preview', 'replace:apply', 'replace:undo', 'replace:latest',
   'note:list', 'note:listDeleted', 'note:get', 'note:create', 'note:update', 'note:delete', 'note:restore', 'note:promote',
-  'capture:saveIdea', 'capture:provenance',
+  'note:placements','note:place','note:unplace',
+  'capture:saveIdea', 'capture:provenance','capture:attachment',
   'promotion:forNote', 'promotion:forTarget', 'link:list', 'link:add', 'link:remove', 'sceneNote:get', 'sceneNote:save',
   'staging:choose', 'staging:poll', 'staging:cancel', 'staging:apply',
   'docx:open', 'docx:cancel', 'docx:createProject', 'project:conversionReport', 'export:start', 'export:status', 'export:cancel',
   'epub:open', 'epub:chapter', 'epub:find', 'epub:findCancel', 'pdf:open', 'pdf:openCancel', 'pdf:bytes', 'pdf:asset', 'pdf:find', 'pdf:findCancel', 'reader:getState', 'reader:saveState', 'reader:setStatus',
   'bookmark:list', 'bookmark:add', 'bookmark:rename', 'bookmark:remove', 'bookmark:restore',
   'grove:credentialStore', 'connection:list', 'connection:save', 'connection:delete', 'connection:test', 'connection:cancelTest',
-  'assistant:list', 'assistant:save', 'assistant:duplicate', 'assistant:delete', 'assistant:addStarters', 'assistant:grant', 'assistant:revoke',
+  'assistant:list', 'assistant:ensureDefault', 'assistant:save', 'assistant:duplicate', 'assistant:delete', 'assistant:addStarters', 'assistant:grant', 'assistant:revoke',
   'assistant:forgetGrant', 'assistant:confirmScope',
   'connection:discover', 'connection:cancelDiscover',
   'connection:testGeneration', 'connection:testEmbedding', 'embedding:get', 'embedding:save', 'embedding:confirmDestination',

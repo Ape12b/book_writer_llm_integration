@@ -37,7 +37,7 @@ export function DetectSection({
   const problem = fresh?.error && fresh.error.kind !== 'cancelled' ? discoveryProblem(fresh.error, fresh.endpoint) : null;
   return (
     <section className="detect" aria-labelledby={headingId} data-discovery aria-busy={running}>
-      <h3 id={headingId}>Detect models</h3>
+      <h3 id={headingId} className="sr-only">Detect models</h3>
       <p className="muted small">
         Asks the server at the address above for the models it lists, only when you press the button. It reads the list and, for LM Studio and Ollama, which models are
         loaded. It never starts a server, fetches or loads a model, or scans your network. You can always type model names by hand below.

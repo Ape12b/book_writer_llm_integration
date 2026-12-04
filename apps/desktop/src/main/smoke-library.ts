@@ -4,12 +4,13 @@
 // a script, so `ctx.importPicker.pick` returns fixed paths in its place; everything after the picker is the real path.
 // Failure injection uses a SQL trigger on the isolated temp database, not a full disk.
 import { BrowserWindow } from 'electron';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { buildDocx, buildEpub, buildPdf } from '@nocturne/documents';
 import type { SmokeContext } from './smoke-ui';
 import { assertSmokeDataDir } from './smoke-guard';
 import { ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke } from './smoke-navigation';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -55,7 +56,7 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     await sleep(140);
   };
   /** Scrolls the element into view and clicks its centre with injected mouse events. */
-  const realClick = async (sel: string, text?: string) => {
+  const clickVisible = async (sel: string, text?: string) => {
     const c = await js<{ x: number; y: number } | null>(`(() => {
       const els = [...document.querySelectorAll(${JSON.stringify(sel)})];
       const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim() === ${JSON.stringify(text)})`};
@@ -67,16 +68,60 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     if (!c) throw new Error('Nothing to click for ' + sel + (text ? ' "' + text + '"' : ''));
     await mouseClick(c.x, c.y);
   };
+  const realClick = async (sel: string, text?: string) => {
+    await prepareSurface(sel);
+    await ensureBookDetails(sel);
+    await clickVisible(sel, text);
+  };
+  /** Drawers are temporary: leave the previous one through its close control before using the catalogue. */
+  const prepareSurface = async (sel: string) => {
+    const owner = await js<{ id: string | null; confirmation: boolean; shelf: boolean }>(`(() => {
+      const el = document.querySelector(${JSON.stringify(sel)});
+      return { id: el?.closest('dialog.pp-drawer, #hold-quartermaster-sidebar')?.id ?? null, confirmation: !!el?.closest('dialog[open]:not(.pp-drawer)'), shelf: !!el?.closest('.library-rail') };
+    })()`);
+    if (!owner.confirmation) {
+      const blocking = await js<string[]>(`[...document.querySelectorAll('dialog.pp-drawer[open]')].filter(d => d.id !== ${JSON.stringify(owner.id)}).map(d => d.id)`);
+      for (const id of blocking) await clickVisible(`#${id} .pp-drawer-header button`);
+    }
+    if (owner.id === 'hold-quartermaster-sidebar' && !(await js<boolean>(`!!document.querySelector('#hold-quartermaster-sidebar[data-open="true"]')`))) {
+      await clickVisible('.hold-quartermaster-launcher');
+      await must(`document.querySelector('#hold-quartermaster-sidebar[data-open="true"]')`, 'the Quartermaster sidebar');
+    }
+    const needsBook = /library-details|library-tags|library-status|collection-membership|data-action="(?:details-read|details-edit|save-details|remove)"/.test(sel);
+    if (needsBook && !(await js<boolean>(`!!document.querySelector('#hold-book-details[open]')`))) {
+      await clickVisible('.library-item[aria-current="true"] [data-action="select"]');
+      await must(`document.querySelector('#hold-book-details[open]')`, 'the book-details drawer');
+    }
+    if (owner.shelf && !(await js<boolean>(`document.querySelector('.hold-shelves-toggle')?.getAttribute('aria-expanded') === 'true'`))) {
+      await clickVisible('.hold-shelves-toggle');
+      await must(`document.querySelector('.library-rail')?.getClientRects().length > 0`, 'the open shelves');
+    }
+  };
+  /** Secondary facts and editing controls live behind the native disclosure. Open it with input before using them. */
+  const ensureBookDetails = async (sel: string) => {
+    const folded = await js<boolean>(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); const details = el?.closest('details.hold-secondary-details'); return !!details && !details.open && el.tagName !== 'SUMMARY'; })()`);
+    if (folded) await realClick('details.hold-secondary-details > summary');
+  };
   const insert = async (text: string) => { await ensureWindowFocus(win); wc.insertText(text); await sleep(200); };
-  const focusSelect = (sel: string) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.focus(); el.select(); })()`);
+  const focusSelect = async (sel: string) => { await prepareSurface(sel); await ensureBookDetails(sel); return js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.focus(); el.select(); })()`); };
   const key = async (keyCode: string) => {
     await ensureWindowFocus(win);
     wc.sendInputEvent({ type: 'keyDown', keyCode });
     wc.sendInputEvent({ type: 'keyUp', keyCode });
     await sleep(140);
   };
-  const setSelect = (sel: string, value: string) => js(`(() => { const s = document.querySelector(${JSON.stringify(sel)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const setSelect = async (sel: string, value: string) => { await prepareSurface(sel); await ensureBookDetails(sel); return js(`(() => { const s = document.querySelector(${JSON.stringify(sel)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); };
   const titles = () => js<string[]>(`[...document.querySelectorAll('.library-item .library-item-text strong')].map(x => x.textContent)`);
+  const pointedTitle = () => js<string | null>(`document.querySelector('.library-item[data-librarian-pointed="true"] .library-item-text strong')?.textContent ?? null`);
+  const askLibrarian = async (query: string) => {
+    if(!(await js<boolean>(`!!document.querySelector('#hold-quartermaster-sidebar[data-open="true"]')`))){
+      await realClick('.hold-quartermaster-launcher');
+      await must(`document.querySelector('#hold-quartermaster-sidebar[data-open="true"] #pp-librarian-input')`,'the local Banshee library search');
+    }
+    await focusSelect('#pp-librarian-input');
+    await insert(query);
+    await realClick('[data-action="ask-librarian"]');
+  };
   const jobStates = () => js<{ name: string; state: string; failure: string; text: string }[]>(`[...document.querySelectorAll('.import-job')].map(j => ({ name: j.querySelector('strong')?.textContent ?? '', state: j.dataset.state, failure: j.dataset.failure, text: j.textContent }))`);
   const hash = () => js<string>('location.hash');
   const imported = () => store.library.list({ kind: 'imported' });
@@ -87,20 +132,25 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
   const pick = (paths: string[]) => { ctx.importPicker.pick = async () => paths; };
   /** The first entry uses the real top-bar button; later calls set the route (re-entry would restore the last reader page). */
   const openLibrary = async (viaButton = false) => {
-    if (viaButton) await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Library').click()`);
+    if (viaButton) await navigateSmoke(win, 'library');
     else await js(`location.hash = '#/library'`);
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Library' && document.getElementById('library-search')`, 'the Library workspace');
+    await must(`document.getElementById('workspace-heading')?.textContent?.endsWith('Library') && document.getElementById('library-sort')`, 'the Library workspace');
   };
   const academy = async () => { await js(`document.querySelector('.academy-button').click()`); await must(`location.hash === '#/academy'`, 'the Academy'); };
   const clickImport = async () => realClick('[data-action="import"]');
   const waitJobs = (state: string, n: number, ms = 15000) => must(`document.querySelectorAll('.import-job[data-state="${state}"]').length === ${n}`, `${n} import job(s) in state ${state}`, ms);
-  const rail = (section: string) => realClick(`.library-rail [data-section="${section}"]`);
+  const ensureShelves = async () => {
+    if (!(await js<boolean>(`document.querySelector('.hold-shelves-toggle')?.getAttribute('aria-expanded') === 'true'`))) await realClick('.hold-shelves-toggle');
+    await must(`document.querySelector('.library-rail')?.getClientRects().length > 0`, 'the open Library shelves');
+  };
+  const rail = async (section: string) => { await ensureShelves(); await realClick(`.library-rail [data-section="${section}"]`); };
   const selectItem = async (title: string, itemId?: string) => {
+    await prepareSurface('.library-item');
     const match = itemId ? `x.dataset.itemId === ${JSON.stringify(itemId)}` : `x.querySelector('.library-item-text strong')?.textContent === ${JSON.stringify(title)}`;
     await js(`(() => { const li = [...document.querySelectorAll('.library-item')].find(x => ${match}); if (!li) throw new Error('no item ' + ${JSON.stringify(title)}); li.querySelector('[data-action="select"]').scrollIntoView({ block: 'center' }); })()`);
     const c = await js<{ x: number; y: number }>(`(() => { const li = [...document.querySelectorAll('.library-item')].find(x => ${match}); const r = li.querySelector('[data-action="select"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     await mouseClick(c.x, c.y);
-    await must(`document.querySelector('.library-details .details-title')?.textContent === ${JSON.stringify(title)}`, 'details of ' + title);
+    await must(`document.querySelector('#hold-book-details[open] .details-title')?.textContent === ${JSON.stringify(title)}`, 'details of ' + title);
   };
   const injectStorageFailure = () => {
     assertSmokeDataDir(ctx.isolatedDataDir);
@@ -139,25 +189,26 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     check('dismissing finished imports clears the panel', await until(`document.querySelectorAll('.import-job').length === 0`));
 
     // ---- search, sort, layout ----
-    await realClick('#library-search');
-    await insert('orbit');
-    await must(`document.querySelectorAll('.library-item').length === 1`, 'search narrowing the list');
-    check('search matches by title', JSON.stringify(await titles()) === '["Orbit Almanac"]', await titles());
-    await focusSelect('#library-search');
-    await insert('mira');
-    await must(`document.querySelector('.library-item .library-item-text strong')?.textContent === 'Lantern Orchard'`, 'author search');
-    check('search matches by author', JSON.stringify(await titles()) === '["Lantern Orchard"]', await titles());
-    await focusSelect('#library-search');
-    await insert('zzzz-nothing');
-    await must(`document.querySelector('.empty[data-empty="filtered"]')`, 'no-match empty state');
-    check('no match shows a Clear search action', await js<boolean>(`document.querySelector('.empty[data-empty="filtered"] button')?.textContent === 'Clear search'`));
-    await realClick('.empty[data-empty="filtered"] button');
-    await must(`document.querySelectorAll('.library-item').length === 3`, 'all items after clearing');
-    await focusSelect('#library-search');
-    await insert('orbit');
+    await askLibrarian('orbit');
+    await must(`document.querySelector('.pp-librarian-choice strong')?.textContent === 'Orbit Almanac' && document.querySelector('.library-item[data-librarian-pointed="true"] .library-item-text strong')?.textContent === 'Orbit Almanac'`, 'Banshee identifying the local title match');
+    check('local Banshee search highlights the title match without filtering the catalogue or requiring a model', (await pointedTitle()) === 'Orbit Almanac' && (await titles()).length === 3 && store.connections.list().length === 0 && store.assistants.list().every(profile=>profile.grants.length===0), await titles());
+    check('finding a book leaves it on the shelf until explicitly opened', (await hash()) === '#/library' && await js<boolean>(`!!document.querySelector('[data-action="librarian-open-selected"]')`), await hash());
+    await askLibrarian('mira');
+    await must(`document.querySelector('.library-item[data-librarian-pointed="true"] .library-item-text strong')?.textContent === 'Lantern Orchard'`, 'author search');
+    check('local Banshee search matches by author', (await pointedTitle()) === 'Lantern Orchard' && (await titles()).length === 3, await pointedTitle());
+    await askLibrarian('zzzz-nothing');
+    await must(`document.querySelector('[data-testid="spectral-doorway"]') && document.querySelector('[data-testid="librarian-status"]')?.textContent.includes('Not on my shelves')`, 'the honest local no-match result');
+    check('a missing book shows the lightweight Banshee guide and clear result without claiming video playback', await js<boolean>(`!!document.querySelector('.hold-quartermaster[data-video="false"] .banshee-orb') && !document.querySelector('.quartermaster-video-stage') && !document.querySelector('.library-item[data-librarian-pointed="true"]') && document.querySelector('[data-testid="spectral-doorway"]').textContent.includes('zzzz-nothing')`));
+    check('online search stays absent while permission is off', (await hash()) === '#/library' && await js<boolean>(`document.querySelector('[aria-label="Allow online book search"]')?.checked === false && !document.querySelector('[data-action="doorway-google"]') && !document.querySelector('[data-testid="spectral-doorway"]')?.textContent.includes('Would you like to search the internet?')`));
+    await realClick('[data-testid="spectral-doorway"] button','Try another search');
+    await must(`!document.querySelector('[data-testid="spectral-doorway"]') && !document.querySelector('.library-item[data-librarian-pointed="true"]')`, 'Try another search clearing the local result');
+    check('clearing local search leaves all three catalogue items available', (await titles()).length === 3, await titles());
+    await askLibrarian('orbit');
+    await must(`document.querySelector('.library-item[data-librarian-pointed="true"]')`, 'the next title match');
+    await focusSelect('#pp-librarian-input');
     await key('Escape');
-    await must(`document.querySelectorAll('.library-item').length === 3`, 'Escape clearing search');
-    check('Escape clears the search box and stays on the Library', (await js<string>(`document.getElementById('library-search').value`)) === '' && (await hash()) === '#/library', await hash());
+    await must(`document.querySelector('#hold-quartermaster-sidebar[data-open="false"]') && !document.querySelector('.library-item[data-librarian-pointed="true"]')`, 'Escape closing Banshee and clearing its local highlight');
+    check('Escape closes the guide, clears the highlighted result and stays on the Library', (await titles()).length === 3 && (await hash()) === '#/library', await hash());
     await setSelect('#library-sort', 'title');
     await must(`document.querySelector('.library-item .library-item-text strong')?.textContent === 'Lantern Orchard'`, 'title sort');
     check('sort by title orders alphabetically', JSON.stringify(await titles()) === '["Lantern Orchard","Observatory Notes","Orbit Almanac"]', await titles());
@@ -167,6 +218,7 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
 
     // ---- details, tags, last opened ----
     await selectItem('Lantern Orchard');
+    await ensureBookDetails('.library-details .facts');
     const facts = await js<string>(`document.querySelector('.library-details .facts').textContent`);
     check('details show the preserved original name, size and hash', facts.includes('lantern-orchard.epub') && facts.includes('KB') && /[0-9a-f]{16}…/.test(facts), facts);
     await focusSelect('#library-tags');
@@ -174,15 +226,15 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     await realClick('[data-action="save-details"]');
     await must(`document.querySelector('.library-item[data-item-id="${lantern.id}"]')?.textContent.includes('fantasy, classics')`, 'tags shown on the item');
     check('tags are stored', JSON.stringify(store.library.getEntry(lantern.id).tags) === '["fantasy","classics"]', store.library.getEntry(lantern.id).tags);
-    await focusSelect('#library-search');
-    await insert('classics');
-    await must(`document.querySelectorAll('.library-item').length === 1`, 'tag search');
-    check('search matches by tag', JSON.stringify(await titles()) === '["Lantern Orchard"]', await titles());
-    await focusSelect('#library-search');
+    await askLibrarian('classics');
+    await must(`document.querySelector('.library-item[data-librarian-pointed="true"] .library-item-text strong')?.textContent === 'Lantern Orchard'`, 'tag search');
+    check('local Banshee search matches by tag without filtering the catalogue', (await pointedTitle()) === 'Lantern Orchard' && (await titles()).length === 3, await pointedTitle());
+    await focusSelect('#pp-librarian-input');
     await key('Escape');
-    await must(`document.querySelectorAll('.library-item').length === 3`, 'cleared tag search');
+    await must(`document.querySelector('#hold-quartermaster-sidebar[data-open="false"]') && !document.querySelector('.library-item[data-librarian-pointed="true"]')`, 'closed guide after tag search');
     await shot('details');
     await selectItem('Observatory Notes');
+    await ensureBookDetails('.library-details .notices');
     check('DOCX comments produce a visible notice', (await js<string>(`document.querySelector('.library-details .notices')?.textContent ?? ''`)).includes('comments'));
     await selectItem('Lantern Orchard');
     await realClick('[data-action="details-read"]');
@@ -195,12 +247,13 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     await setSelect('#library-sort', 'title');
 
     // ---- collections ----
+    await ensureShelves();
     await realClick('[data-action="new-collection"]');
-    await must(`document.querySelector('dialog[open] #collection-name')`, 'collection dialog');
+    await must(`document.querySelector('dialog[open]:not(.pp-drawer) #collection-name')`, 'collection dialog');
     await js(`document.getElementById('collection-name').focus()`);
     await insert('To read');
-    await realClick('dialog[open] button[type="submit"]');
-    await must(`!document.querySelector('dialog[open]')`, 'dialog closing');
+    await realClick('dialog[open]:not(.pp-drawer) button[type="submit"]');
+    await must(`!document.querySelector('dialog[open]:not(.pp-drawer)')`, 'dialog closing');
     check('new collection is created and opened, empty with guidance', await until(`document.querySelector('.collection-bar h2')?.textContent === 'To read' && document.querySelector('.empty h2')?.textContent === 'This collection is empty'`));
     await rail('all');
     await must(`document.querySelectorAll('.library-item').length === 3`, 'All items');
@@ -308,13 +361,29 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     await realClick('.import-job [data-action="dismiss-import"]');
 
     // ---- removal: three different things, all recoverable ----
+    const observatory=imported().find(item=>item.title==='Observatory Notes')!;
+    const originalDocx=readFileSync(docx),beforeDeleteCount=imported().length;
+    await realClick(`.library-item[data-item-id="${observatory.id}"] [data-action="delete-book"]`);
+    await must(`document.querySelector('dialog[open]:not(.pp-drawer) input[value="catalog"]')`,'the book-card Delete confirmation');
+    check('the book card exposes Delete with a recoverable library-only default',await js<boolean>(`document.querySelector('dialog[open]:not(.pp-drawer) input[value="catalog"]').checked && document.querySelector('dialog[open]:not(.pp-drawer) [data-action="confirm-remove"]').textContent==='Delete book'`));
+    await shot('book-delete-confirmation');
+    await realClick('dialog[open]:not(.pp-drawer) button','Cancel');
+    await must(`!document.querySelector('dialog[open]:not(.pp-drawer)')`,'Cancel closing the Delete confirmation');
+    check('cancelling Delete keeps the catalogue, managed copy and outside source file intact',imported().length===beforeDeleteCount&&originals().some(path=>path.endsWith('observatory-notes.docx'))&&readFileSync(docx).equals(originalDocx));
+    await realClick(`.library-item[data-item-id="${observatory.id}"] [data-action="delete-book"]`);
+    await must(`document.querySelector('dialog[open]:not(.pp-drawer) [data-action="confirm-remove"]')`,'book-card confirmation again');
+    await realClick('dialog[open]:not(.pp-drawer) [data-action="confirm-remove"]');
+    await must(`document.querySelector('[data-action="undo-delete-book"]') && !document.querySelector('.library-item[data-item-id="${observatory.id}"]')`,'the recoverable book deletion notice');
+    await realClick('[data-action="undo-delete-book"]');
+    await must(`document.querySelector('.library-item[data-item-id="${observatory.id}"]')`,'Undo restoring the same book');
+    check('Undo restores the same library item without changing its source or creating a writing project',imported().length===beforeDeleteCount&&store.library.getEntry(observatory.id).title==='Observatory Notes'&&readFileSync(docx).equals(originalDocx)&&store.projects.list().length===0);
     await selectItem('Observatory Notes');
     await realClick('[data-action="remove"]');
-    await must(`document.querySelector('dialog[open] input[name="remove-mode"]')`, 'remove dialog');
-    const dlg = await js<string>(`document.querySelector('dialog[open]').textContent`);
-    check('remove dialog separates catalog removal from original deletion and promises recoverability', dlg.includes('Remove from the Library only') && dlg.includes('move the stored original to the trash') && dlg.includes('never changed or deleted'), dlg);
-    await realClick('dialog[open] [data-action="confirm-remove"]');
-    await must(`!document.querySelector('dialog[open]')`, 'dialog closed');
+    await must(`document.querySelector('dialog[open]:not(.pp-drawer) input[name="remove-mode"]')`, 'remove dialog');
+    const dlg = await js<string>(`document.querySelector('dialog[open]:not(.pp-drawer)').textContent`);
+    check('remove dialog separates catalog removal from original deletion and promises recoverability', dlg.includes('Delete from the Library only') && dlg.includes('Also move the stored copy to trash') && dlg.includes('Restore the book from Removed') && dlg.includes('Restore both from Removed') && dlg.includes('never changed or deleted'), dlg);
+    await realClick('dialog[open]:not(.pp-drawer) [data-action="confirm-remove"]');
+    await must(`!document.querySelector('dialog[open]:not(.pp-drawer)')`, 'dialog closed');
     check('catalog removal hides the item but keeps the stored file', !(await titles()).includes('Observatory Notes') && originals().some((f) => f.endsWith('observatory-notes.docx')));
     await rail('removed');
     await must(`document.querySelector('.removed-item')`, 'Removed list');
@@ -325,10 +394,10 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     check('restore brings the item back', await until(`[...document.querySelectorAll('.library-item .library-item-text strong')].some(x => x.textContent === 'Observatory Notes')`));
     await selectItem('Observatory Notes');
     await realClick('[data-action="remove"]');
-    await must(`document.querySelector('dialog[open] input[value="original"]')`, 'remove dialog');
-    await realClick('dialog[open] input[value="original"]');
-    await realClick('dialog[open] [data-action="confirm-remove"]');
-    await must(`!document.querySelector('dialog[open]')`, 'dialog closed');
+    await must(`document.querySelector('dialog[open]:not(.pp-drawer) input[value="original"]')`, 'remove dialog');
+    await realClick('dialog[open]:not(.pp-drawer) input[value="original"]');
+    await realClick('dialog[open]:not(.pp-drawer) [data-action="confirm-remove"]');
+    await must(`!document.querySelector('dialog[open]:not(.pp-drawer)')`, 'dialog closed');
     check('original deletion moves the stored file to the trash (recoverable)', !originals().some((f) => f.endsWith('observatory-notes.docx')) && walk(join(store.dataDir, 'trash')).some((f) => f.endsWith('observatory-notes.docx')));
     await rail('removed');
     await must(`document.querySelector('.removed-item[data-removed-kind="original"]')`, 'removed original');
@@ -338,21 +407,22 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     check('restoring an original puts the file back', originals().some((f) => f.endsWith('observatory-notes.docx')) && walk(join(store.dataDir, 'trash')).length === 0);
     await selectItem('Observatory Notes');
     await realClick('[data-action="remove"]');
-    await must(`document.querySelector('dialog[open] input[value="original"]')`, 'remove dialog');
-    await realClick('dialog[open] input[value="original"]');
-    await realClick('dialog[open] [data-action="confirm-remove"]');
-    await must(`!document.querySelector('dialog[open]')`, 'dialog closed');
+    await must(`document.querySelector('dialog[open]:not(.pp-drawer) input[value="original"]')`, 'remove dialog');
+    await realClick('dialog[open]:not(.pp-drawer) input[value="original"]');
+    await realClick('dialog[open]:not(.pp-drawer) [data-action="confirm-remove"]');
+    await must(`!document.querySelector('dialog[open]:not(.pp-drawer)')`, 'dialog closed');
     await rail('removed');
     await realClick('[data-action="purge"]');
-    await must(`document.querySelector('dialog[open] [data-action="confirm-purge"]')`, 'purge dialog');
-    check('permanent deletion warns that it cannot be undone', (await js<string>(`document.querySelector('dialog[open]').textContent`)).includes('cannot be undone'));
+    await must(`document.querySelector('dialog[open]:not(.pp-drawer) [data-action="confirm-purge"]')`, 'purge dialog');
+    check('permanent deletion warns that it cannot be undone', (await js<string>(`document.querySelector('dialog[open]:not(.pp-drawer)').textContent`)).includes('cannot be undone'));
     await key('Escape');
-    check('Escape cancels the purge dialog without deleting', (await until(`!document.querySelector('dialog[open]')`)) && walk(join(store.dataDir, 'trash')).length === 1 && (await hash()) === '#/library', await hash());
+    check('Escape cancels the purge dialog without deleting', (await until(`!document.querySelector('dialog[open]:not(.pp-drawer)')`)) && walk(join(store.dataDir, 'trash')).length === 1 && (await hash()) === '#/library', await hash());
     await realClick('[data-action="purge"]');
-    await must(`document.querySelector('dialog[open] [data-action="confirm-purge"]')`, 'purge dialog');
-    await realClick('dialog[open] [data-action="confirm-purge"]');
+    await must(`document.querySelector('dialog[open]:not(.pp-drawer) [data-action="confirm-purge"]')`, 'purge dialog');
+    await realClick('dialog[open]:not(.pp-drawer) [data-action="confirm-purge"]');
     await must(`document.querySelector('[data-empty="removed"]')`, 'purged');
     check('after explicit confirmation the file, catalog row and trash entry are gone', walk(join(store.dataDir, 'trash')).length === 0 && !originals().some((f) => f.endsWith('observatory-notes.docx')) && !imported().some((i) => i.title === 'Observatory Notes'));
+    check('even explicit permanent deletion of the managed copy never changes the outside imported file',readFileSync(docx).equals(originalDocx));
     await shot('removed-empty');
 
     // ---- authored work: status and project removal ----
@@ -369,15 +439,48 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     await must(`document.querySelector('.library-item[data-kind="authored"]')?.textContent.includes('Completed')`, 'completed status');
     check('authored status is stored and says completion does not lock the work', store.projects.list()[0]!.status === 'completed' && (await js<string>(`document.querySelector('.library-details').textContent`)).includes('does not lock'));
     await realClick('[data-action="details-edit"]');
-    check('Edit still opens the Writing Hall for a completed work', await until(`/^#\\/writing\\/[0-9a-f-]{36}\\/manuscript$/.test(location.hash)`), await hash());
+    check('Edit still opens the Captain’s Quarters for a completed work', await until(`/^#\\/writing\\/[0-9a-f-]{36}\\/manuscript$/.test(location.hash)`), await hash());
+    await must(`document.querySelector('.captain-project-picker') && document.querySelector('.ProseMirror') && document.querySelector('[data-save-state="saved"]')`,'the saved manuscript and Manage projects control');
+    const saga=store.projects.list().find(project=>project.title==='Smoke Saga')!;
+    const keptNote=store.notes.create({projectId:saga.id,title:'A kept journal idea',body:'This survives project deletion and restoration.'});
+    const keptLore=store.lore.create({projectId:saga.id,type:'character',title:'The keeper',body:'An established character survives with the story.'});
+    const manuscriptBefore=JSON.stringify(store.documents.listByProject(saga.id));
+    const storyIntact=()=>JSON.stringify(store.documents.listByProject(saga.id))===manuscriptBefore&&store.notes.get(keptNote.id).body===keptNote.body&&store.lore.get(keptLore.id).body===keptLore.body;
+    await realClick('.captain-project-picker');
+    await must(`document.querySelector('dialog.project-picker[open] [data-delete-project="${saga.id}"]')`,'the writing-project Delete action');
+    await realClick(`[data-delete-project="${saga.id}"]`);
+    await must(`document.querySelector('.picker-delete-confirmation [data-action="confirm-remove"]')`,'the inline project deletion confirmation');
+    check('Manage projects exposes Delete project and keeps its confirmation inside one modal',await js<boolean>(`document.querySelectorAll('dialog[open]').length===1 && document.querySelector('.picker-delete-confirmation').textContent.includes('Chapters, scenes, lore, journal entries')`));
+    await shot('writing-delete-confirmation');
+    await realClick('.picker-delete-confirmation button','Cancel');
+    await must(`document.querySelector('[data-delete-project="${saga.id}"]') && !document.querySelector('.picker-delete-confirmation')`,'Cancel returning to the project list');
+    check('cancelling project deletion keeps its manuscript, journal and established lore',store.projects.list().some(project=>project.id===saga.id)&&storyIntact());
+    await realClick(`[data-delete-project="${saga.id}"]`);
+    await must(`document.querySelector('.picker-delete-confirmation [data-action="confirm-remove"]')`,'project deletion confirmation again');
+    await realClick('.picker-delete-confirmation [data-action="confirm-remove"]');
+    await must(`document.querySelector('[data-action="undo-delete-project"]') && !document.querySelector('[data-delete-project="${saga.id}"]')`,'the deleted project notice');
+    check('deleting in the writing menu hides the project and authored library book while preserving its content',!store.projects.list().some(project=>project.id===saga.id)&&!store.library.list({kind:'authored'}).some(book=>book.projectId===saga.id)&&storyIntact());
+    await realClick('[data-action="undo-delete-project"]');
+    await must(`document.querySelector('[data-delete-project="${saga.id}"]')`,'Undo restoring the writing project');
+    check('writing-menu Undo restores the same project and its authored book with manuscript, journal and lore intact',store.projects.list().some(project=>project.id===saga.id)&&store.library.list({kind:'authored'}).some(book=>book.projectId===saga.id)&&storyIntact());
+    await realClick(`[data-delete-project="${saga.id}"]`);
+    await must(`document.querySelector('.picker-delete-confirmation [data-action="confirm-remove"]')`,'project deletion before Recently deleted restore');
+    await realClick('.picker-delete-confirmation [data-action="confirm-remove"]');
+    await must(`document.querySelector('.picker-removed-projects [data-action="restore-project"]')`,'Recently deleted project');
+    await realClick('.picker-removed-projects > summary');
+    await realClick('.picker-removed-projects [data-action="restore-project"]');
+    await must(`document.querySelector('[data-delete-project="${saga.id}"]')`,'Recently deleted restoring the project');
+    check('Recently deleted restores the project without duplicating its book or disturbing imported files',store.library.list({kind:'authored'}).filter(book=>book.projectId===saga.id).length===1&&storyIntact()&&readFileSync(docx).equals(originalDocx));
+    await key('Escape');
+    await must(`!document.querySelector('dialog.project-picker[open]')`,'closing Manage projects after restoration');
     await openLibrary();
     await rail('authored');
     await selectItem('Smoke Saga');
     await realClick('[data-action="remove"]');
-    await must(`document.querySelector('dialog[open] [data-action="confirm-remove"]')`, 'remove dialog');
-    check('authored removal says it moves the project and hides, not deletes', (await js<string>(`document.querySelector('dialog[open]').textContent`)).includes('whole project'));
-    await realClick('dialog[open] [data-action="confirm-remove"]');
-    await must(`!document.querySelector('dialog[open]')`, 'dialog closed');
+    await must(`document.querySelector('dialog[open]:not(.pp-drawer) [data-action="confirm-remove"]')`, 'remove dialog');
+    check('authored removal says its manuscript, lore and journal stay recoverable together', (await js<string>(`document.querySelector('dialog[open]:not(.pp-drawer)').textContent`)).includes('project and its book') && (await js<string>(`document.querySelector('dialog[open]:not(.pp-drawer)').textContent`)).includes('journal entries and their references stay together'));
+    await realClick('dialog[open]:not(.pp-drawer) [data-action="confirm-remove"]');
+    await must(`!document.querySelector('dialog[open]:not(.pp-drawer)')`, 'dialog closed');
     check('removed project disappears from the project list but its documents remain stored', (await js<number>(`window.nocturne.invoke('project:list').then(r => r.data.length)`)) === 0 && store.documents.outline((store.db.prepare("SELECT id FROM projects WHERE title='Smoke Saga'").get() as { id: string }).id).length > 0);
     await rail('removed');
     await must(`document.querySelector('.removed-item[data-removed-kind="project"]')`, 'removed project');
@@ -446,6 +549,7 @@ export async function runLibrarySmoke(win: BrowserWindow, phase: string, ctx: Sm
     await rail('all');
     const member = store.library.list({ collectionId: store.collections.list()[0]!.id })[0]!;
     await selectItem('Lantern Orchard', member.id);
+    await ensureBookDetails('.library-details .facts');
     const facts = await js<string>(`document.querySelector('.library-details .facts').textContent`);
     check('stored original details survived the restart', facts.includes('lantern-orchard.epub'), facts);
     await setSelect('#library-sort', 'lastOpened');

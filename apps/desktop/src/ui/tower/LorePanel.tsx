@@ -3,10 +3,12 @@
 // every live entry listed, including those with zero mentions. A count opens the passages behind it (EvidencePanel). All numbers come from
 // `analytics:loreMentions`; this file only presents them.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { LORE_TYPE_LABELS, formatRoute, type CountItem, type EvidenceKind } from '@nocturne/domain';
+import { LORE_TYPE_LABELS, formatRoute, type CountItem, type EvidenceKind, type LoreMentionEntry } from '@nocturne/domain';
 import { call } from '../app/api';
+import { openInTab } from '../lore/LoreView';
 import { AnalyticsStatus } from './AnalyticsStatus';
-import { BarChart } from './BarChart';
+import { StarChart } from './StarChart';
+import { AtlasHeatmap } from './AtlasHeatmap';
 import { EvidencePanel } from './EvidencePanel';
 import { DEFAULT_LORE_FILTERS, buildLoreView, staleReasonSummary, type LoreFilters, type LoreFreshness, type LoreSort } from './loreModel';
 import type { TowerModuleProps } from './modules';
@@ -37,10 +39,13 @@ export function LorePanel({ projectId, go }: TowerModuleProps) {
   const { state: saved, update, returning, markReturned } = view;
   const { filters, sort } = saved.lore;
   const drill = saved.drill;
+  const drillOrigin = useRef<HTMLElement | SVGElement | null>(null);
   const [structure, setStructure] = useState<Pick<CountItem, 'id' | 'kind' | 'title' | 'order'>[]>([]);
   const [focusEvidence, setFocusEvidence] = useState<boolean>(returning !== null);
   const [cameBack, setCameBack] = useState<boolean>(returning !== null);
   const [sortNote, setSortNote] = useState('');
+  const [visualization, setVisualization] = useState<'stars' | 'atlas'>('stars');
+  const [selectedStar, setSelectedStar] = useState<string | null>(null);
   const setFilters = (patch: Partial<LoreFilters>): void => update((s) => ({ lore: { ...s.lore, filters: { ...s.lore.filters, ...patch } } }));
   const setSort = (next: LoreSort): void => { update((s) => ({ lore: { ...s.lore, sort: next } })); setSortNote(`Sorted by ${SORT_LABEL[next].toLowerCase()}.`); };
   const model = useMemo(() => (q.data ? buildLoreView(q.data, filters, sort) : null), [q.data, filters, sort]);
@@ -74,15 +79,27 @@ export function LorePanel({ projectId, go }: TowerModuleProps) {
   }, [q.data]);
 
   const onDrill = (loreId: string, kind: EvidenceKind): void => {
+    drillOrigin.current = document.activeElement as HTMLElement | SVGElement | null;
     setFocusEvidence(true);
     setCameBack(false);
     update({ drill: { loreId, title: titleOf(loreId), kind, scope: null } });
   };
   const onClose = (): void => {
     const d = drill;
+    const origin = drillOrigin.current;
     update({ drill: null });
     setFocusEvidence(false);
-    if (d) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-drill="${d.loreId}:${d.kind}"]`)?.focus());
+    if (d) requestAnimationFrame(() => (origin?.isConnected ? origin : document.querySelector<SVGElement>(`[data-lore-star="${d.loreId}"]`) ?? document.querySelector<HTMLElement>(`[data-drill="${d.loreId}:${d.kind}"]`))?.focus());
+  };
+  const selectStar = (entry: LoreMentionEntry): void => {
+    setSelectedStar(entry.loreId);
+    if (entry.total > 0) onDrill(entry.loreId, 'all');
+    else { update({ drill: null }); setFocusEvidence(false); }
+  };
+  const selectChapterCell = (loreId: string, chapterId: string): void => {
+    drillOrigin.current = document.activeElement as HTMLElement | SVGElement | null;
+    setSelectedStar(loreId); setFocusEvidence(true); setCameBack(false);
+    update({ drill: { loreId, title: titleOf(loreId), kind: 'all', scope: { kind: 'chapter', id: chapterId } } });
   };
 
   const status = q.data
@@ -97,8 +114,7 @@ export function LorePanel({ projectId, go }: TowerModuleProps) {
 
   return (
     <section aria-labelledby="tower-lore-heading" data-testid="tower-lore" data-state={q.data?.state ?? 'loading'}>
-      <h2 id="tower-lore-heading">Lore usage</h2>
-      <p className="muted small">How often each lore entry appears in the manuscript. Explicit mentions are the @ mentions you inserted; alias and title matches are found in plain text. Ambiguous spans (a word that fits several entries) are listed apart and never added to an entry.</p>
+      <h2 id="tower-lore-heading" className="sr-only">Star Chart</h2>
 
       {q.loading && !q.data && <p role="status" aria-busy="true" data-testid="lore-loading">Loading lore mention counts…</p>}
       {!q.data && !q.loading && q.error && (
@@ -110,24 +126,28 @@ export function LorePanel({ projectId, go }: TowerModuleProps) {
 
       {q.data && model && status && (
         <>
+          <div className="star-section-overview" aria-label="Lore overview"><span><strong>{num(model.totals.entriesTotal)}</strong> lore entries</span><span><strong>{num(model.totals.explicit + model.totals.derived)}</strong> indexed mentions</span><span><strong>{num(model.totals.entriesWithoutMentions)}</strong> never mentioned</span><span className="star-freshness" data-tone={status.tone}>{status.headline}</span><details className="star-index-tools pp-disclosure"><summary>Index details</summary><div className="star-index-details"><AnalyticsStatus testId="lore-status" status={status} error={q.error} announcement={q.announcement || sortNote} onRefresh={() => void q.refresh()} onCancel={() => void q.cancel()} onRetry={() => void q.reload()} /><p className="muted small">Explicit mentions are the @ mentions you inserted; alias and title matches come from plain text. Ambiguous spans are listed separately and never added to an entry.</p></div></details></div>
           {reindexing && <p className="tower-notice" role="note" data-testid="lore-reindexing">The lore changed, so the manuscript is being indexed again. The numbers below are the old ones until it finishes.</p>}
-          <AnalyticsStatus testId="lore-status" status={status} error={q.error} announcement={q.announcement || sortNote} onRefresh={() => void q.refresh()} onCancel={() => void q.cancel()} onRetry={() => void q.reload()} />
 
           {model.empty && model.unresolved.length === 0 ? (
             <div className="empty" data-testid="lore-empty">
               <h3>No lore entries yet</h3>
-              <p>Add characters, places and other entries in the Writing Hall; their mentions are counted here.</p>
+              <p>Add characters, places and other entries in the Captain’s Quarters; their mentions are counted here.</p>
               <button type="button" onClick={() => go(formatRoute({ name: 'writing', projectId, tab: 'lore' }))}>Open the lore</button>
             </div>
           ) : (
             <>
-              <form className="tower-filters" role="search" aria-label="Filter and sort the lore usage" onSubmit={(e) => e.preventDefault()}>
+              <div className="star-primary-tools">
                 <label>Type{' '}
                   <select id="lore-type" value={filters.type} onChange={(e) => setFilters({ type: e.target.value as LoreFilters['type'] })}>
                     <option value="all">All types</option>
                     {model.types.map((t) => <option key={t} value={t}>{LORE_TYPE_LABELS[t]}</option>)}
                   </select>
                 </label>
+                <label>Search names{' '}<input id="lore-search" type="search" value={filters.search} onChange={(e) => setFilters({ search: e.target.value })} autoComplete="off" /></label>
+                <div className="star-view-toggle" role="group" aria-label="Lore visualization"><button type="button" aria-pressed={visualization === 'stars'} aria-controls="lore-primary-visualization" onClick={() => setVisualization('stars')}>Stars</button><button type="button" aria-pressed={visualization === 'atlas'} aria-controls="lore-primary-visualization" onClick={() => setVisualization('atlas')}>The Atlas</button></div>
+                <details className="star-secondary-tools pp-disclosure"><summary>More filters &amp; sorting</summary>
+                <form className="tower-filters" role="search" aria-label="Filter and sort the lore usage" onSubmit={(e) => e.preventDefault()}>
                 <label>Kind of match{' '}
                   <select id="lore-match" value={filters.match} onChange={(e) => setFilters({ match: e.target.value as LoreFilters['match'] })}>
                     <option value="any">Any</option>
@@ -140,9 +160,6 @@ export function LorePanel({ projectId, go }: TowerModuleProps) {
                   <input id="lore-min" type="number" min={0} step={1} inputMode="numeric" value={filters.minMentions === 0 ? '' : filters.minMentions} placeholder="0"
                     onChange={(e) => setFilters({ minMentions: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
                 </label>
-                <label>Search names{' '}
-                  <input id="lore-search" type="search" value={filters.search} onChange={(e) => setFilters({ search: e.target.value })} autoComplete="off" />
-                </label>
                 <label className="check"><input id="lore-zero" type="checkbox" checked={filters.zeroOnly} onChange={(e) => setFilters({ zeroOnly: e.target.checked })} /> Only entries never mentioned</label>
                 <label>Sort{' '}
                   <select id="lore-sort" value={sort} onChange={(e) => setSort(e.target.value as LoreSort)}>
@@ -151,9 +168,14 @@ export function LorePanel({ projectId, go }: TowerModuleProps) {
                 </label>
                 <button type="button" className="secondary" data-action="clear-filters" disabled={!model.filtered} onClick={() => setFilters(DEFAULT_LORE_FILTERS)}>Clear filters</button>
               </form>
+                </details>
+              </div>
 
-              <BarChart id="lore-chart" testId="lore-chart" title="Mentions per lore entry" unit="mentions" data={model.chart} stale={model.freshness !== 'fresh'} />
+              <div id="lore-primary-visualization">{visualization === 'stars'
+                ? <StarChart entries={model.rows} selectedId={drill?.loreId ?? selectedStar} onSelect={selectStar} onOpenEntry={entry => void openInTab(projectId, 'lore', entry.loreId, go).catch(() => undefined)}/>
+                : <AtlasHeatmap projectId={projectId} entries={model.rows} indexVersion={indexVersion} onSelect={selectChapterCell}/>}</div>
 
+              <details className="star-data-disclosure pp-disclosure"><summary>Exact counts &amp; unresolved mentions</summary>
               <div className="tower-table-wrap" role="region" aria-label="Lore usage table" tabIndex={0} data-testid="lore-table-wrap">
                 <table className="tower-table" data-testid="lore-table">
                   <caption>
@@ -235,6 +257,7 @@ export function LorePanel({ projectId, go }: TowerModuleProps) {
                   </table>
                 </div>
               )}
+              </details>
 
               <div id="tower-evidence-region">
                 {drill && (

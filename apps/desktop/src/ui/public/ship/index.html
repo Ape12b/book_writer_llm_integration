@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'"><title>The ship · Prose &amp; Plunder</title><link rel="stylesheet" href="../shared/model-arrival.css"><link rel="stylesheet" href="./ship.css"></head>
+<body data-scene="loading" data-reduced="false" data-paused="false"><main class="ship-world" aria-label="Choose a room aboard the ship">
+<canvas id="ship" tabindex="0" aria-label="Spectral ship. Drag to rotate, scroll to zoom, or use the arrow and plus/minus keys. Home resets the view." aria-describedby="rotation-hint"></canvas>
+<div class="model-arrival ship-arrival" aria-hidden="true"><div class="model-arrival__mist"><i></i><i></i><i></i></div><div class="model-arrival__center"><span class="model-arrival__seal"></span><p class="model-arrival__label">The Bloodforger gathers in the mist…</p></div></div>
+<svg id="leaders" aria-hidden="true"></svg>
+<nav class="ship-rooms" aria-label="Ship rooms">
+<div class="room room-lookout" data-anchor="lookout"><button data-room="insights">The lookout<span>Insights &amp; story threads</span></button></div>
+<div class="room room-captain" data-anchor="captain"><button data-room="write">Captain’s Quarters<span>Your next chapter awaits</span></button></div>
+<div class="room room-hold" data-anchor="hold"><button data-room="library">The hold<span>Library</span></button></div>
+<div class="room room-deck" data-anchor="deck"><button data-room="crew">Main deck<span>Your AI crew</span></button></div>
+<div class="room room-brig" data-anchor="brig"><button data-room="reflect">The brig<span>Reflect</span></button></div>
+</nav>
+<p id="scene-status" role="status">Lighting the lanterns…</p>
+<p class="rotation-hint" id="rotation-hint">Drag to rotate · Scroll to zoom</p>
+<details class="ship-atmosphere"><summary>Atmosphere <span aria-hidden="true">⌄</span></summary><div class="ship-atmosphere-panel">
+<label class="glow-control" for="glow">Spectral light<input id="glow" type="range" min="0" max="180" value="100" step="5"><output id="glow-value">100%</output></label>
+<div class="view-controls" role="group" aria-label="Ship view"><button id="rotate-left" aria-label="Rotate ship left" title="Rotate left">⟲</button><button id="reset-view">Reset view</button><button id="rotate-right" aria-label="Rotate ship right" title="Rotate right">⟳</button></div>
+<button id="pause-scene" aria-pressed="false">Pause scene</button>
+</div></details>
+</main><script type="module" src="./scene.js"></script></body></html>

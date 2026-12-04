@@ -12,11 +12,11 @@
 //                output is DISCARDED (not stored, not shown).
 //   5. result:   output is cleaned (reasoning removed), [n] citations are validated against the passages that were sent, the answer is stored,
 //                and a "rewrite" answer becomes a stored PROPOSAL. Nothing in the model output can change a setting, an approval or manuscript text.
-import { randomUUID } from 'node:crypto';
+import { createHash,randomUUID } from 'node:crypto';
 import {
-  AppError, CHAT_LIMITS, DEFAULT_RELEVANCE, RUN_PHASE_LABELS, applyRelevancePolicy, effectiveQuestion, extractText, findTextBlock, isTerminalPhase, safeDetail, validateChatSend,
+  AppError, CHAT_LIMITS, DEFAULT_ASSISTANT_ID, DEFAULT_RELEVANCE, RUN_PHASE_LABELS, applyRelevancePolicy, effectiveQuestion, extractText, findTextBlock, isTerminalPhase, safeDetail, validateChatSend,
   type AnswerCitation, type AnswerStatus, type AssistantView, type ChatMessageView, type ChatPlace, type ChatRunView, type ChatSendRequest, type ChatStatus,
-  type CitationResolution, type EditProposal, type RetrievedPassage, type RunPhase, type SentContext, type SentPassage
+  type CitationResolution, type EditProposal, type RetrievedPassage, type RunPhase, type SentContext, type SentPassage,type ChatHistoryBinding,type ChatHistorySource,type SentChatHistory
 } from '@nocturne/domain';
 import type { SourceRequest, Store } from '@nocturne/storage';
 import type { AdapterConfig } from '../adapters';
@@ -63,7 +63,7 @@ interface Run {
 }
 
 /** Everything the request depends on, captured when it started. */
-interface Snapshot { profileRevision: number; connectionId: string; connectionRevision: number; adapterType: string; endpoint: string; modelId: string; destination: string }
+interface Snapshot { profileRevision: number; connectionId: string; connectionRevision: number; adapterType: string; endpoint: string; modelId: string; destination: string;preset:{id:string;revision:number}|null }
 
 const FORGET_AFTER = 40;
 
@@ -78,6 +78,7 @@ export class ChatService {
   recover(): number { return this.store.chat.recoverInterrupted(); }
 
   dispose(): void { for (const r of this.runs.values()) r.controller.abort(); }
+  hasActiveRuns():boolean{return [...this.runs.values()].some(run=>!isTerminalPhase(run.phase));}
 
   // ---- status -------------------------------------------------------------------------------------------------------------------
 
@@ -102,6 +103,8 @@ export class ChatService {
   /** Validates, authorizes and stores the question, then answers in the background. Returns at once with the run. */
   async start(raw: unknown): Promise<ChatRunView> {
     const req = validateChatSend((raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>);
+    if(req.presetId&&req.profileId!==DEFAULT_ASSISTANT_ID)throw new AppError('VALIDATION','Reusable instructions use the app assistant connection.',{field:'profileId'});
+    const preset=req.presetId?this.store.assistants.get(req.presetId):null;
     const view = this.store.assistants.viewById(req.profileId);
     if (!view.connection) throw new AppError('VALIDATION', 'This assistant has no model connection. Choose one in the Grove first.', { kind: 'no_connection' });
     if (view.effectiveModelId === '') throw new AppError('VALIDATION', 'Choose a model for this assistant or its connection in the Grove first.', { kind: 'model_required' });
@@ -109,9 +112,9 @@ export class ChatService {
     if (conn.credential === 'missing') throw new AppError('AUTH', 'The API key of this assistant\'s connection is missing. Open the connection in the Grove and enter it again.', { kind: 'credential_missing' });
     const att = this.verifyAttachment(req); // authorize() + stored-document checks; throws before anything is stored
     const snapshot: Snapshot = {
-      profileRevision: view.profile.revision, connectionId: conn.id, connectionRevision: conn.revision, adapterType: conn.adapterType, endpoint: conn.endpoint, modelId: view.effectiveModelId, destination: view.connection.destination
+      profileRevision: view.profile.revision, connectionId: conn.id, connectionRevision: conn.revision, adapterType: conn.adapterType, endpoint: conn.endpoint, modelId: view.effectiveModelId, destination: view.connection.destination,preset:preset?{id:preset.id,revision:preset.revision}:null
     };
-    const title = req.place.kind === 'book' ? this.store.library.getEntry(req.place.itemId).title : this.store.projects.get(req.place.projectId).title;
+    const title = req.place.kind==='workspace'?'Chat with Banshee':req.place.kind === 'book' ? this.store.library.getEntry(req.place.itemId).title : this.store.projects.get(req.place.projectId).title;
     const threadId = this.store.chat.ensureThread(req.profileId, req.place, title);
     const question = effectiveQuestion(req.mode, req.question);
     const userMessageId = this.store.chat.addMessage(threadId, { role: 'user', text: question, status: 'complete', note: att ? att.label : null, meta: { mode: req.mode } });
@@ -133,6 +136,28 @@ export class ChatService {
   private verifyAttachment(req: ChatSendRequest): { label: string; text: string; sourceKind: 'project' | 'libraryItem'; sourceTargetId: string; request: SourceRequest; recheck(): string } | null {
     const a = req.attachment;
     if (a.kind === 'none') return null;
+    if(a.kind==='capturedReference'){
+      const note=this.store.notes.get(a.noteId);
+      if(req.place.kind!=='project'||req.place.projectId!==note.projectId)throw new AppError('VALIDATION','This reference is not in the journal project');
+      const provenance=this.store.capture.provenance(a.noteId);
+      if(!provenance)throw new AppError('VALIDATION','This entry has no saved source reference');
+      let text:string,label:string,request:SourceRequest;
+      if(provenance.manuscript){
+        text=provenance.manuscript.quote;label=`saved reference from “${provenance.manuscript.documentTitle}”`;
+        request={kind:'project',targetId:provenance.manuscript.projectId,part:'manuscript'};
+      }else if(provenance.reading){
+        text=provenance.reading.quote;label=`saved reference from “${provenance.reading.bookTitle}” (${provenance.reading.locator.kind})`;
+        request={kind:'libraryItem',targetId:provenance.reading.bookId};
+      }else throw new AppError('VALIDATION','This reference has no original reading or manuscript passage');
+      if(!text.trim())throw new AppError('UNSUPPORTED_FORMAT','This reference is image-only. Extract and review its text before asking the text assistant.');
+      if(text.length>CHAT_LIMITS.maxSelectionChars)throw new AppError('CONTEXT_LIMIT','This reference is too long to attach');
+      this.store.assistants.authorize(req.profileId,request);
+      return {label,text,sourceKind:request.kind,sourceTargetId:request.targetId,request,recheck:()=>{
+        this.store.notes.get(a.noteId);this.store.assistants.authorize(req.profileId,request);
+        const current=this.store.capture.provenance(a.noteId),quote=current?.manuscript?.quote??current?.reading?.quote;
+        if(quote!==text)throw new AppError('CONFLICT','The saved reference changed. Select it again.');return text;
+      }};
+    }
     if (a.kind === 'bookSelection') {
       if (req.place.kind !== 'book' || req.place.itemId !== a.itemId) throw new AppError('VALIDATION', 'The selection is not from this book.');
       const entry = this.store.library.getEntry(a.itemId);
@@ -168,6 +193,53 @@ export class ChatService {
 
   // ---- the run --------------------------------------------------------------------------------------------------------------------
 
+  private binding(snap:Snapshot):ChatHistoryBinding {
+    return {connectionId:snap.connectionId,connectionRevision:snap.connectionRevision,adapterType:snap.adapterType,endpointHash:createHash('sha256').update(snap.endpoint).digest('hex'),modelId:snap.modelId};
+  }
+
+  /** Only the three most recent completed pairs in this SAME thread are candidates.
+   * No legacy or changed-destination context, incomplete answers, or unauthorized
+   * source-derived turns are replayed. Whole pairs must fit the character cap.
+   */
+  private history(run:Run,snap:Snapshot,nonce:string):{view:SentChatHistory;sources:SourceRequest[]} {
+    const binding=this.binding(snap),before=this.store.chat.message(run.userMessageId).seq;
+    const messages=this.store.chat.messages(run.threadId).filter(m=>m.seq<before);
+    const pairs:{user:ChatMessageView;answer:ChatMessageView}[]=[];
+    for(let index=messages.length-1;index>0&&pairs.length<CHAT_LIMITS.maxHistoryPairs;index--){
+      const answer=messages[index]!,user=messages[index-1]!;
+      if(answer.role==='assistant'&&answer.status==='complete'&&user.role==='user'&&user.status==='complete'&&answer.seq===user.seq+1){pairs.unshift({user,answer});index--;}
+    }
+    const included:SentChatHistory['messages']=[],sources:SourceRequest[]=[];
+    let chars=0,includedPairs=0;
+    for(const pair of [...pairs].reverse()){
+      const sent=this.store.chat.sent(pair.answer.id),old=sent?.binding;
+      if(!sent||!old||old.connectionId!==binding.connectionId||old.connectionRevision!==binding.connectionRevision||old.adapterType!==binding.adapterType||old.endpointHash!==binding.endpointHash||old.modelId!==binding.modelId)continue;
+      if(sent.attachment?.removed||sent.passages.some(p=>p.removed)||sent.history?.messages.some(m=>m.removed)||sent.sourceRefs?.some(s=>s.removed))continue;
+      const refs:ChatHistorySource[]=[...(sent.sourceRefs??[]),...(sent.history?.messages.flatMap(m=>m.sourceRefs)??[])];
+      if(sent.attachment)refs.push({kind:sent.attachment.sourceKind,targetId:sent.attachment.sourceTargetId,...(sent.attachment.sourcePart?{part:sent.attachment.sourcePart}:{})});
+      for(const passage of sent.passages)refs.push({kind:passage.sourceKind,targetId:passage.sourceTargetId,...(passage.sourcePart?{part:passage.sourcePart}:{})});
+      const unique=[...new Map(refs.map(ref=>[`${ref.kind}:${ref.targetId}:${ref.part??''}`,ref])).values()];
+      let allowed=true;
+      for(const ref of unique){
+        if(ref.removed||(ref.kind==='project'&&!['manuscript','lore','notes'].includes(ref.part??''))){allowed=false;break;}
+        try{this.store.assistants.authorize(run.profileId,ref);}catch{allowed=false;break;}
+      }
+      if(!allowed)continue;
+      // Rebuild quotations with this request's marker. Never replay an old system
+      // message or promote a source quotation into trusted instructions.
+      const prior=buildChatPrompt({instructions:'',role:'',mode:'ask',question:sent.question,nonce,
+        passages:sent.passages.map(p=>({n:p.n,chunkId:p.chunkId,sourceTitle:p.sourceTitle,locationLabel:p.locationLabel,text:p.text})),
+        attachment:sent.attachment?{label:sent.attachment.label,text:sent.attachment.text}:null});
+      const userText=prior.messages[1]!.content,answerText=pair.answer.text;
+      const size=userText.length+answerText.length;
+      if(!answerText.trim()||chars+size>CHAT_LIMITS.maxHistoryChars)continue;
+      included.unshift({messageId:pair.user.id,role:'user',text:userText,sourceRefs:unique},{messageId:pair.answer.id,role:'assistant',text:answerText,sourceRefs:unique});
+      sources.push(...unique.map(({kind,targetId,part})=>({kind,targetId,...(part?{part}:{})})));
+      chars+=size;includedPairs++;
+    }
+    return {view:{messages:included,includedPairs,omittedPairs:pairs.length-includedPairs},sources};
+  }
+
   private set(run: Run, phase: RunPhase): void { run.phase = phase; run.seq++; }
 
   /** Throws CONFLICT (request_invalidated) when anything this request depends on changed. Reads stored state every time. */
@@ -175,6 +247,11 @@ export class ChatService {
     const gone = (reason: string, msg: string): never => { throw new AppError('CONFLICT', msg, { kind: 'request_invalidated', reason }); };
     let v: AssistantView;
     try { v = this.store.assistants.viewById(run.profileId); } catch { return gone('assistant_deleted', 'The assistant was deleted, so the request was stopped and its answer discarded.'); }
+    if(snap.preset){
+      let preset;
+      try{preset=this.store.assistants.get(snap.preset.id);}catch{return gone('preset_deleted','The instruction preset was deleted, so this answer was stopped and discarded.');}
+      if(preset.revision!==snap.preset.revision)gone('preset_changed','The instruction preset changed, so this answer was stopped and discarded. Ask again with the current instructions.');
+    }
     // Approvals first: changing an approval also bumps the profile revision, and the user should be told the precise reason.
     for (const s of sources) {
       try { this.store.assistants.authorize(run.profileId, s); } catch { gone('approval_revoked', 'An approval this request used was withdrawn or changed, so the request was stopped and its answer discarded. Nothing more was sent.'); }
@@ -201,6 +278,7 @@ export class ChatService {
       try { this.checkUnchanged(run, snap, sources); } catch (e) { run.invalid = e as AppError; ctrl.abort(); throw e; }
     };
     const profile = store.assistants.get(req.profileId);
+    const instructions=req.presetId?store.assistants.get(req.presetId):profile;
     const policy = store.settings.get('ai.relevance') ?? DEFAULT_RELEVANCE;
     let passages: RetrievedPassage[] = [];
     let retrieval: SentContext['retrieval'] = null;
@@ -247,19 +325,25 @@ export class ChatService {
     if (att) att.recheck();
     const numbered = gate.allowed.map((p, i) => ({ n: i + 1, id: p.citation.id, p, text: p.text }));
     const prompt = buildChatPrompt({
-      instructions: profile.instructions, role: profile.role, mode: req.mode, question,
+      instructions: instructions.instructions, role: instructions.role, mode: req.mode, question,
       passages: numbered.map((x) => ({ n: x.n, chunkId: x.id, sourceTitle: x.p.citation.sourceTitle, locationLabel: x.p.citation.locationLabel, text: x.text })),
       attachment: att ? { label: att.label, text: att.text } : null
     });
+    const history=req.includeHistory?this.history(run,snap,prompt.nonce):null;
+    if(history){prompt.messages.splice(1,0,...history.view.messages.map(message=>({role:message.role,content:message.text})));sources.push(...history.sources);}
     for (const p of gate.allowed) sources.push({ kind: p.citation.source.kind, targetId: p.citation.source.targetId, ...(p.citation.source.part ? { part: p.citation.source.part } : {}) });
     const sentPassages: SentPassage[] = prompt.included.map((p) => {
       const src = numbered.find((x) => x.n === p.n)!.p;
-      return { n: p.n, sourceKind: src.citation.source.kind, sourceTargetId: src.citation.source.targetId, chunkId: p.chunkId, sourceTitle: p.sourceTitle, locationLabel: p.locationLabel, score: src.score, text: p.text };
+      return { n: p.n, sourceKind: src.citation.source.kind, sourceTargetId: src.citation.source.targetId,...(src.citation.source.part?{sourcePart:src.citation.source.part}:{}), chunkId: p.chunkId, sourceTitle: p.sourceTitle, locationLabel: p.locationLabel, score: src.score, text: p.text };
     });
     const sent: SentContext = {
+      binding:this.binding(snap),...(history?{history:history.view}:{}),sourceRefs:[...new Map([
+        ...(att?[att.request]:[]),...(history?.sources??[]),
+        ...sentPassages.map(p=>({kind:p.sourceKind,targetId:p.sourceTargetId,...(p.sourcePart?{part:p.sourcePart}:{})}))
+      ].map(ref=>[`${ref.kind}:${ref.targetId}:${ref.part??''}`,ref])).values()],
       destination: snap.destination as SentContext['destination'], host: hostOf(snap.endpoint), adapterType: snap.adapterType, connectionName: store.connections.get(snap.connectionId).name,
-      modelId: snap.modelId, mode: req.mode, question, profileName: profile.name, usedSources: req.useSources, passages: sentPassages,
-      attachment: att ? { label: att.label, text: att.text, sourceKind: att.sourceKind, sourceTargetId: att.sourceTargetId } : null, retrieval, sentAt: new Date().toISOString()
+      modelId: snap.modelId, mode: req.mode, question, profileName: profile.name,...(req.presetId?{presetId:instructions.id,presetName:instructions.name}:{}), usedSources: req.useSources, passages: sentPassages,
+      attachment: att ? { label: att.label, text: att.text, sourceKind: att.sourceKind, sourceTargetId: att.sourceTargetId,...(att.request.part?{sourcePart:att.request.part}:{}) } : null, retrieval, sentAt: new Date().toISOString()
     };
     guard(); // the very last look; the request is started in the same tick below
     store.chat.updateMessage(run.assistantMessageId, { sent });

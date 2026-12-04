@@ -1,0 +1,11 @@
+{
+  "duration": 10,
+  "titleStart": 1.65,
+  "letterStagger": 0.22,
+  "letterDrawDuration": 0.75,
+  "buttonStart": 4.25,
+  "swimSpeed": 0.85,
+  "whaleScale": 3.0,
+  "floatAmplitude": 0.045,
+  "title": "storysutra"
+}

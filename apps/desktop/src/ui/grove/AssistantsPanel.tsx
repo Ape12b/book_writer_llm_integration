@@ -230,6 +230,7 @@ export function AssistantsPanel({ assistants, connections, selected, onSelect, r
     <div className="grove-split">
       <section className="grove-list" aria-labelledby="asst-list-heading">
         <h2 id="asst-list-heading">Assistants</h2>
+        <p className="muted small">Banshee uses your saved model connection. The other saved entries are optional instruction presets: selecting one in chat changes instructions, while Banshee keeps its own connection and source approvals.</p>
         <button type="button" data-action="new-assistant" onClick={() => { if (selected !== 'new') requestSwitch('grove-assistant', () => onSelect('new')); }} aria-pressed={selected === 'new'}>New assistant</button>
         {assistants.length === 0 ? (
           <div className="empty" data-empty="assistants">
@@ -280,7 +281,7 @@ export function AssistantsPanel({ assistants, connections, selected, onSelect, r
                 </Field>
                 <Field id="asst-connection" label="Connection">
                   <select id="asst-connection" value={draft.connectionId} onChange={(e) => set('connectionId', e.target.value)}>
-                    <option value="">None (the assistant cannot be used yet)</option>
+                    <option value="">None (instruction presets can still be used by Banshee)</option>
                     {connections.map((c) => <option key={c.connection.id} value={c.connection.id}>{c.connection.name} — {DESTINATION_LABELS[c.connection.destination]}</option>)}
                   </select>
                   {connections.length === 0 && <span className="muted small">There are no connections yet. Create one in the Connections tab.</span>}
@@ -317,7 +318,7 @@ export function AssistantsPanel({ assistants, connections, selected, onSelect, r
                   {' '}
                   {scope.effective.length === 0 ? <strong>No source material would be sent.</strong> : <strong>Would send: {scope.effective.map((g) => g.targetTitle).join(', ')}.</strong>}
                 </p>
-                <p className="muted small">Use the Assistant button in the reader or the Writing Hall to ask this assistant questions. This shows what it is allowed to use, and the same rules are enforced when a request is built and again just before it is sent.</p>
+                <p className="muted small">In the reader or Captain’s Quarters, open Banshee to chat. Presets supply instructions only; Banshee’s own approvals decide which sources can be sent. Selecting a preset does not copy its permissions.</p>
 
                 {scope.needsConfirmation.length > 0 && current.connection && (
                   <div className="callout warn-box" role="alert" data-needs-confirmation>

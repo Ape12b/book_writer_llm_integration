@@ -1,0 +1,25 @@
+.banshee-orb{position:relative;display:inline-flex;flex:none;width:64px;height:64px;vertical-align:middle;isolation:isolate;pointer-events:none}
+.banshee-orb-small{width:42px;height:42px}.banshee-canvas{position:relative;z-index:2;display:block;width:100%;height:100%}
+.banshee-orb-fallback{position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(230,255,250,.85) 0%,rgba(79,209,197,.42) 40%,rgba(29,64,68,.1) 72%,transparent 100%);pointer-events:none}
+.banshee-launcher{position:fixed;right:24px;bottom:38px;z-index:40;display:flex;align-items:center;gap:4px;padding:0 16px 0 2px;min-height:54px;border:1px solid #6dcbbd88;border-radius:32px;color:var(--pp-ivory);background:#07191df2;box-shadow:0 4px 20px #0006;font:inherit}
+.banshee-launcher:hover{background:#103337}.banshee-launcher:focus-visible{outline:2px solid var(--pp-gold);outline-offset:4px}
+.banshee-dock{position:fixed;z-index:45;right:12px;top:70px;bottom:36px;width:360px;max-width:calc(100vw - 24px);display:flex;flex-direction:column;min-height:0;border:1px solid #6dcbbd60;border-radius:12px;background:var(--pp-panel,#091e23);box-shadow:0 8px 35px #0008;overflow:hidden;color:var(--pp-ivory)}
+.banshee-dock-head{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--pp-line-soft)}.banshee-dock-head h2{margin:0;font:24px var(--pp-font-display)}.banshee-dock-head>button{margin-left:auto}.banshee-dock-context{font-size:12px;color:var(--pp-ivory-muted);margin:0}
+.banshee-dock-tabs{display:flex;gap:4px;padding:8px 12px}.banshee-dock-tabs button{flex:1;min-width:0}.banshee-dock-content{flex:1;overflow:auto;min-height:0;padding:0 12px 12px;scrollbar-gutter:stable}.banshee-dock .assistant{padding:0;min-width:0;background:transparent;border:0}.banshee-dock .assistant>.assistant-head{display:none}.banshee-dock .assistant-log{max-height:40vh;overflow:auto}.banshee-dock .assistant textarea{width:100%;box-sizing:border-box}
+.banshee-preferences{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid var(--pp-line-soft);font-size:12px}.banshee-preferences label{display:flex;align-items:center;gap:6px}.banshee-guide p{line-height:1.6}.banshee-guide button{margin:4px 4px 4px 0}.banshee-context-label{margin:0 0 8px;font-size:12px;color:var(--pp-ivory-muted)}
+.shell[data-banshee-open="true"]>.content{margin-right:380px;min-width:0}.banshee-identity{display:flex;gap:6px;align-items:center}.banshee-identity h2{margin:0}.banshee-identity small{display:block;color:var(--pp-ivory-muted);font:12px var(--pp-font-ui)}
+.banshee-reference{padding:10px;border:1px solid var(--pp-line-soft);border-radius:8px;margin:8px 0;font-size:13px}.banshee-reference button{margin-top:6px}
+.banshee-sound-control{display:inline-flex;align-items:center;gap:6px;font-size:12px;margin:8px 0}.banshee-library .banshee-discuss{display:block;width:100%;margin:2px 0 12px}
+@media(max-width:900px){.shell[data-banshee-open="true"]>.content{margin-right:0}.banshee-dock{top:64px;right:8px;bottom:12px;width:min(390px,calc(100vw - 16px))}.banshee-launcher{bottom:20px;right:14px}}
+@media(prefers-reduced-motion:reduce){.banshee-orb *{animation:none!important}}
+
+/* Supplied spectral pill finish; original position, dimensions and interaction remain unchanged. */
+.banshee-launcher{background:rgba(12,24,27,.92);border-color:rgba(79,209,197,.42);color:#f0fdfa;box-shadow:0 12px 32px #000b,0 0 20px #4fd1c529,inset 0 1px 0 #e6fffa1f;transition:border-color .25s ease,box-shadow .25s ease,background-color .25s ease}
+.banshee-launcher:hover,.banshee-launcher:focus-visible,.banshee-launcher:has([data-spectral-state=hover]){background:rgba(16,34,38,.96);border-color:#81e6d9e0;box-shadow:0 14px 36px #000c,0 0 28px #4fd1c557,inset 0 0 16px #81e6d929}
+.banshee-launcher:has([data-spectral-state=active]){background:rgba(18,41,45,.97);border-color:#81e6d9;box-shadow:0 14px 38px #000c,0 0 34px #4fd1c580,inset 0 0 20px #81e6d93d}
+.banshee-launcher:has([data-spectral-state=outburst]){background:rgba(23,55,60,.98);border-color:#e6fffa;box-shadow:0 0 44px #81e6d9bf,0 0 85px #4fd1c56b,inset 0 0 26px #e6fffa52;animation:banshee-pill-tremor .13s ease-in-out infinite alternate}
+.banshee-launcher>span:last-child{position:relative;z-index:2;text-shadow:0 1px 4px #0009}
+.banshee-launcher:has([data-spectral-state=active])>span:last-child{color:#fff;text-shadow:0 0 14px #81e6d9c7}
+@keyframes banshee-pill-tremor{from{transform:translate(-.7px,.4px)}to{transform:translate(.7px,-.4px)}}
+.banshee-launcher:has([data-paused=true]){animation:none!important;transform:none!important;transition:none}
+@media(prefers-reduced-motion:reduce){.banshee-launcher{animation:none!important;transform:none!important;transition:none}}

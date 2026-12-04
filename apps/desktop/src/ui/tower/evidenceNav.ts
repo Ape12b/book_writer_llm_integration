@@ -27,7 +27,7 @@ export async function openEvidence(item: MentionEvidenceItem, go: (path: string)
     end: t.kind === 'passage' ? t.end : undefined,
     notice: t.notice ?? undefined,
     label: t.back.label,
-    origin: 'the Astronomy Tower',
+    origin: 'the Lookout',
     returnTo: t.back.route
   });
   await openInTab(t.projectId, 'manuscript', t.documentId, go);

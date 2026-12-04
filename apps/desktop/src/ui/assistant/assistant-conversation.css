@@ -1,0 +1,13 @@
+.assistant .assistant-connection{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:var(--pp-ivory-muted);overflow-wrap:anywhere}
+.assistant .assistant-advanced{font-size:12px;border-bottom:1px solid var(--pp-line-soft);padding-bottom:8px}
+.assistant .assistant-advanced>summary,.assistant .assistant-notes>summary{cursor:pointer;color:var(--pp-ivory-muted);padding:4px 0}
+.assistant .assistant-advanced>label:not(.check){display:block;margin:9px 0 4px}
+.assistant .assistant-advanced .check{margin-top:10px;line-height:1.4}
+.assistant .assistant-advanced select{font:inherit;min-width:0;max-width:100%}
+.assistant .assistant-advanced p{line-height:1.5}
+.assistant .assistant-modes{display:flex;flex-wrap:wrap;gap:4px}
+.assistant .assistant-consent{padding:8px;border:1px solid var(--pp-line-soft);border-radius:6px;background:var(--pp-input);line-height:1.5}
+.assistant .assistant-consent p{margin:3px 0 7px}
+.assistant .assistant-compose textarea{min-height:64px;max-height:180px;resize:vertical}
+.assistant .assistant-notes{font-size:12px;color:var(--pp-ivory-muted)}
+.assistant .assistant-notes p{line-height:1.5;margin:6px 0}

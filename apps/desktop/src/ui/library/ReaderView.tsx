@@ -6,7 +6,14 @@ import { saves } from '../manuscript/registry';
 import { DocxReader } from '../reader/DocxReader';
 import { EpubReader } from '../reader/EpubReader';
 import { PdfReader } from '../reader/PdfReader';
+import { PageToneField, usePageTone } from '../reader/PageTone';
+import { Popover } from '../components/Primitives';
+import { CaptureContextMenu, type Capturable } from '../capture/CaptureContextMenu';
+import { openCapture } from '../capture/captureStore';
+import { closestEl, selectionParts } from '../capture/selectionContext';
+import { quoteProblem } from '../capture/captureLogic';
 import { formatLabel, formatSize } from './LibraryDetails';
+import { openBanshee, registerBansheeContext, type BansheeContext } from '../assistant/bansheeStore';
 
 function renderInline(nodes: EditorNode[] | undefined): ReactNode {
   return (nodes ?? []).map((n, i) => {
@@ -24,11 +31,11 @@ function renderInline(nodes: EditorNode[] | undefined): ReactNode {
 function renderBlocks(nodes: EditorNode[] | undefined): ReactNode {
   return (nodes ?? []).map((n, i) => {
     switch (n.type) {
-      case 'paragraph': return <p key={i}>{renderInline(n.content)}</p>;
+      case 'paragraph': return <p key={i} data-block-id={typeof n.attrs?.id === 'string' ? n.attrs.id : undefined}>{renderInline(n.content)}</p>;
       case 'heading': {
         const level = Math.min(6, Math.max(3, Number(n.attrs?.level ?? 1) + 2));
         const H = `h${level}` as 'h3';
-        return <H key={i}>{renderInline(n.content)}</H>;
+        return <H key={i} data-block-id={typeof n.attrs?.id === 'string' ? n.attrs.id : undefined}>{renderInline(n.content)}</H>;
       }
       case 'bulletList': return <ul key={i}>{renderBlocks(n.content)}</ul>;
       case 'orderedList': return <ol key={i}>{renderBlocks(n.content)}</ol>;
@@ -46,11 +53,57 @@ const firstHeadingText = (nodes: EditorNode[]): string => {
 
 export function ReaderView({ itemId, go }: { itemId: string; go(path: string): void }) {
   const app = useApp();
+  const { theme, setTheme, error: toneError } = usePageTone();
   const [preview, setPreview] = useState<AuthoredPreview | null>(null);
   const [imported, setImported] = useState<LibraryEntry | null>(null);
   const opened = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const snap = useSyncExternalStore(saves.subscribe, saves.getSnapshot);
+  const authoredRoot = useRef<HTMLElement>(null);
+  const authoredCapture = useRef<Capturable | null>(null);
+  const [captureMessage, setCaptureMessage] = useState('');
+  const describeAuthored = useCallback((): Capturable | null => {
+    if (!preview) return null;
+    const selected = document.getSelection();
+    if (!selected || selected.isCollapsed || !selected.rangeCount || !authoredRoot.current?.contains(selected.getRangeAt(0).commonAncestorContainer)) return null;
+    const range = selected.getRangeAt(0);
+    const from = closestEl(range.startContainer, '[data-document-id]');
+    const to = closestEl(range.endContainer, '[data-document-id]');
+    if (!from || !to || from !== to) { setCaptureMessage('Select a passage within one chapter or scene.'); return null; }
+    const parts = selectionParts(range, document, node => closestEl(node, '[data-block-id]'), selected.toString());
+    if (!parts) return null;
+    const section = parts.startBlock.closest<HTMLElement>('[data-document-id]');
+    const source = preview.sections.find(item => item.documentId === section?.dataset.documentId);
+    const blockId = parts.startBlock.dataset.blockId;
+    if (!source || !blockId) return null;
+    const problem = quoteProblem(parts.quote);
+    if (problem) { setCaptureMessage(problem); return null; }
+    const sameBlock=closestEl(range.endContainer,'[data-block-id]')===parts.startBlock;
+    return { text: parts.quote, ...(sameBlock?{selection:{kind:'manuscript' as const,documentId:source.documentId,blockId,start:parts.startOffset,end:parts.startOffset+parts.quote.length,text:parts.quote}}:{}), seed: { kind: 'manuscript', sourceTitle: preview.item.title, locationLabel: source.title,
+      source: { kind: 'manuscript', documentId: source.documentId, documentRevision: source.revision, blockId,
+        quote: parts.quote, prefix: parts.prefix, suffix: parts.suffix } } };
+  }, [preview]);
+  const captureAuthored = useCallback(() => {
+    if (document.querySelector('dialog[open]')) return;
+    const active = document.getSelection();
+    const hasLiveSelection = !!active && !active.isCollapsed && !!active.rangeCount;
+    const selection = describeAuthored() ?? (hasLiveSelection ? null : authoredCapture.current);
+    if (!selection) { if (!hasLiveSelection) setCaptureMessage('Select a passage in the manuscript, then add it to Brainstorming.'); return; }
+    setCaptureMessage(''); openCapture(selection.seed);
+  }, [describeAuthored]);
+  useEffect(() => {
+    authoredCapture.current = null;
+    const onSelection = () => {
+      const next = describeAuthored();
+      if (next) { authoredCapture.current = next; setCaptureMessage(''); }
+      else { const active = document.getSelection(); if (active && !active.isCollapsed && active.rangeCount) authoredCapture.current = null; }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (preview && event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'b') { event.preventDefault(); captureAuthored(); }
+    };
+    document.addEventListener('selectionchange', onSelection); window.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('selectionchange', onSelection); window.removeEventListener('keydown', onKey); };
+  }, [preview, describeAuthored, captureAuthored]);
 
   const load = useCallback(async () => {
     try {
@@ -66,6 +119,14 @@ export function ReaderView({ itemId, go }: { itemId: string; go(path: string): v
   }, [itemId]);
 
   useEffect(() => { setPreview(null); setImported(null); void load(); }, [load, app.dataVersion]);
+  const spiritContext=useRef<BansheeContext|null>(null);
+  spiritContext.current=preview?{place:{kind:'project',projectId:preview.project.id},placeTitle:preview.project.title,host:'writer',go,
+    selection:null,onClearSelection:()=>undefined,returnPath:`/library/read/${itemId}`,prepare:async(documentId)=>{
+      const shown=preview.sections.find(section=>section.documentId===documentId);
+      const current=await call('document:get',{id:documentId});
+      return shown&&current.revision===shown.revision?{ok:true,revision:shown.revision}:{ok:false,reason:'This manuscript changed. Reopen it before asking about the passage.'};
+    }} : null;
+  useEffect(()=>preview?registerBansheeContext(()=>spiritContext.current!):undefined,[preview?.project.id,itemId]);
 
   if (error) {
     return (
@@ -82,7 +143,7 @@ export function ReaderView({ itemId, go }: { itemId: string; go(path: string): v
   if (imported) {
     const src = imported.source;
     return (
-      <article className="reader" aria-label={imported.title} data-item-id={imported.id} data-imported="true">
+      <article className="reader pp-page-tone" data-page-tone={theme} aria-label={imported.title} data-item-id={imported.id} data-imported="true">
         <div className="reader-bar">
           <button type="button" className="secondary" onClick={() => go('/library')}>Back to Library</button>
         </div>
@@ -107,16 +168,26 @@ export function ReaderView({ itemId, go }: { itemId: string; go(path: string): v
   });
 
   return (
-    <article className="reader" aria-label={preview.item.title} data-item-id={preview.item.id}>
+    <article ref={authoredRoot} className="reader pp-page-tone" data-page-tone={theme} aria-label={preview.item.title} data-item-id={preview.item.id}>
+      <CaptureContextMenu root={authoredRoot} describe={describeAuthored} onExplain={passage=>{
+        if(!preview||!passage.selection){setCaptureMessage('Select a passage within one paragraph to explain it.');return;}
+        openBanshee({place:{kind:'project',projectId:preview.project.id},placeTitle:preview.project.title,mode:'discuss',action:'explain',selection:passage.selection});
+      }}/>
       <div className="reader-bar">
-        <button type="button" data-action="edit" onClick={() => { app.selectProject(preview.project.id); go(`/writing/${preview.project.id}/manuscript`); }}>Edit in Writing Hall</button>
+        <button type="button" data-action="edit" onClick={() => { app.selectProject(preview.project.id); go(`/writing/${preview.project.id}/manuscript`); }}>Edit in Captain’s Quarters</button>
         <button type="button" data-action="refresh" onClick={() => void load()}>Refresh preview</button>
         <button type="button" className="secondary" onClick={() => go('/library')}>Back to Library</button>
+        <button type="button" data-action="capture" aria-keyshortcuts="Control+Shift+B" onMouseDown={event => event.preventDefault()} onClick={captureAuthored}>Add to story</button>
+        <Popover label="Typography" action="text-settings" className="reader-authored-tone">
+          <div className="reader-page-tone-panel"><PageToneField theme={theme} onChange={value => void setTheme(value)} id="authored-reader-theme" /></div>
+        </Popover>
       </div>
+      {toneError && <p className="error" role="alert">{toneError}</p>}
+      {captureMessage && <p role="status" className="muted">{captureMessage}</p>}
       {(pending.length > 0 || stale) && (
         <p role="status" className={failed ? 'save-alert' : 'muted'} data-testid="reader-pending">
           {failed
-            ? `${failed} edit${failed === 1 ? ' is' : 's are'} not saved (save failed). This preview shows the last saved revision. Retry in the Writing Hall.`
+            ? `${failed} edit${failed === 1 ? ' is' : 's are'} not saved (save failed). This preview shows the last saved revision. Retry in Captain’s Quarters.`
             : pending.length > 0
               ? 'A draft save is pending. This preview shows the last saved revision; refresh once it has saved.'
               : 'Newer saved text exists. Refresh to see it.'}

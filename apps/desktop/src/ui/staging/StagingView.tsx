@@ -207,7 +207,7 @@ export function StagingView({ project, go }: { project: Project; go(path: string
       <div className="staging" data-testid="staging-view" data-phase="choose">
         {live}
         <h2 ref={heading} tabIndex={-1}>Import files</h2>
-        <p>Bring a folder of Word (.docx), Markdown (.md) and text (.txt) files into Nocturne. You will see what Nocturne proposes, can correct it, and nothing is saved until you press <em>Import</em>. Your files are only read, never changed.</p>
+        <p>Bring a folder of Word (.docx), Markdown (.md) and text (.txt) files into Prose &amp; Plunder. Review the proposed chapters and notes, make corrections, then press <em>Import</em> to save them. Your source files stay unchanged.</p>
         <fieldset className="staging-target">
           <legend>Where should it go?</legend>
           <label><input type="radio" name="staging-target" checked={target === 'existing'} onChange={() => setTarget('existing')} data-action="staging-target-existing" /> Add to “{project.title}”</label>

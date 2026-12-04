@@ -1,0 +1,30 @@
+.capture-context-menu{position:fixed;z-index:1500;display:grid;width:min(268px,calc(100vw - 16px));padding:6px;background:var(--pp-surface-raised,#10292f);color:var(--pp-text,#eef3f0);border:1px solid var(--pp-border,#526064);border-radius:10px;box-shadow:0 16px 44px #0008}
+.capture-context-menu button{width:100%;text-align:left;padding:10px 12px;border:0;background:transparent;color:inherit;border-radius:6px;font:inherit;font-size:13px}
+.capture-context-menu button:hover,.capture-context-menu button:focus-visible{background:var(--pp-surface-hover,#243e43);color:var(--pp-gold,#e5c88e);outline:2px solid var(--pp-gold,#e5c88e);outline-offset:-2px}
+.capture-copy-status{position:fixed;bottom:24px;left:24px;z-index:1501;max-width:calc(100vw - 48px);padding:10px 14px;background:#10292f;color:#eef3f0;border-radius:8px}
+.capture-journal-dialog .capture-intro{margin:0 0 12px;line-height:1.5}
+.capture-journal-dialog .capture-form-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border:0;padding:0;margin:14px 0;min-width:0}
+.capture-journal-dialog .capture-form-fields>label,.capture-journal-dialog .capture-extra>label{display:block;margin:6px 0 0}
+.capture-journal-dialog .capture-form-fields>input,.capture-journal-dialog .capture-form-fields>select{width:100%;min-width:0;margin:0}
+.capture-journal-dialog .capture-purpose{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;border:0;margin:8px 0;padding:0}
+.capture-journal-dialog .capture-purpose legend{padding:0;margin-bottom:8px}
+.capture-journal-dialog .capture-purpose label{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid var(--pp-line-soft);border-radius:7px;cursor:pointer;background:var(--pp-input)}
+.capture-journal-dialog .capture-purpose label:has(input:checked){border-color:var(--pp-gold);background:var(--pp-surface-hover)}
+.capture-journal-dialog .capture-purpose input{flex:none;width:16px;height:16px;margin:3px 0 0;accent-color:var(--pp-gold)}
+.capture-journal-dialog .capture-purpose span{line-height:1.4;overflow-wrap:anywhere}
+.capture-journal-dialog .capture-purpose small{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
+.capture-journal-dialog .capture-unassigned{margin:2px 0 6px;line-height:1.55}
+.capture-journal-dialog .capture-extra{margin:2px 0 0;padding:0;min-width:0}
+.capture-journal-dialog .capture-extra>summary{padding:9px 0;color:var(--pp-gold);cursor:pointer;line-height:1.5;overflow-wrap:anywhere}
+.capture-journal-dialog .capture-extra>input,.capture-journal-dialog .capture-extra>textarea{width:100%;box-sizing:border-box;min-width:0}
+.capture-journal-dialog .capture-assignment-disclosure{margin:2px 0}
+.capture-journal-dialog .capture-source dd{min-width:0;overflow-wrap:anywhere}
+.capture-journal-dialog .capture-source .capture-quote{max-height:9em;overflow:auto}
+.capture-journal-dialog .capture-source .capture-region-preview{max-height:180px;object-fit:contain;object-position:left center}
+.capture-journal-dialog .capture-lore-options{max-height:190px;overflow:auto;margin:8px 0;border:1px solid var(--pp-line-soft);border-radius:6px;padding:4px}
+.capture-journal-dialog .capture-lore-option{display:flex;align-items:flex-start;gap:10px;padding:8px;margin:0;cursor:pointer;line-height:1.4}
+.capture-journal-dialog .capture-lore-option input{flex:none;width:16px;height:16px;margin:3px 0 0;accent-color:var(--pp-gold)}
+.capture-journal-dialog .capture-lore-option span{min-width:0;overflow-wrap:anywhere}
+.capture-journal-dialog .capture-lore-option small{display:block;color:var(--muted);font-size:12px}
+.capture-journal-dialog .capture-lore-option:has(input:checked){background:var(--pp-surface-hover);border-radius:4px}
+@media(max-width:520px){.capture-journal-dialog .capture-purpose{grid-template-columns:minmax(0,1fr)}.capture-journal-dialog .capture-source dl{grid-template-columns:minmax(0,1fr)}.capture-journal-dialog .capture-source dd{margin-bottom:5px}}

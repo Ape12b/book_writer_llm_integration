@@ -1,50 +1,30 @@
-# Nocturne — Kiro implementation handoff
+# Start in Kiro — Prose & Plunder
 
-Build a Windows-first, local-first book reader and writing application around the supplied enchanted academy GUI. Nocturne is the working name. This repository currently contains artwork, animation prototypes, and this specification; it does not yet contain the functional application.
+Open this entire repository in Kiro. The application is implemented; the older Nocturne/academy specifications are development history, not instructions to rebuild an empty shell.
 
-## Start here
+1. Read [README.md](README.md) for the current application, Windows setup, supported features and limitations.
+2. Read `.kiro/steering/` and `.kiro/specs/nocturne-refinement/` for constraints and the current refinement record. Original `.kiro/specs/nocturne/` documents preserve the initial design and implementation sequence.
+3. Follow [.kiro/specs/submission-release/tasks.md](.kiro/specs/submission-release/tasks.md) for the bounded final release review. Preserve existing work and internal package/data compatibility. Do not read or publish private application profiles, credentials or conversation transcripts.
+4. Use [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) to create the original Bloodforger project in an isolated catalogue. The demo exercises real manuscript, lore and analytics code; no live model is required.
+5. Use [docs/KIROWEEN_SUBMISSION.md](docs/KIROWEEN_SUBMISSION.md) for delivery status and official requirements, [docs/KIRO_USAGE.md](docs/KIRO_USAGE.md) for actual development attribution, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for runtime licenses/provenance.
 
-1. Open this entire folder in Kiro, not just an image or the `prototype` folder.
-2. Read `.kiro/steering/product.md`, `tech.md`, `structure.md`, and `hackathon.md`. Follow `docs/KIROWEEN_SUBMISSION.md` for repository and release gates.
-3. Read `.kiro/specs/nocturne/requirements.md`, `design.md`, and `tasks.md` in that order. These are authored Markdown handoff documents using the requirements/design/tasks convention; review and refine them in Kiro before implementation.
-4. Open `design/navigation/index.html` in a browser. It demonstrates building hover/focus highlights, role descriptions, four internal screen layouts, and return-to-Academy navigation. It uses sample data and is not a persistence or reading implementation.
-5. Open `design/layers/index.html` for the existing animated scene. Read `docs/UI_ASSET_HANDOFF.md` and `design/asset-manifest.json` before changing artwork or animation code.
-6. Implement tasks in dependency order. Run the acceptance scenarios in `docs/ACCEPTANCE_TESTS.md`; do not report placeholders as complete features.
+## Current rooms
 
-## Non-negotiable experience
+The Hold contains the library and readers. Captain's Quarters contains the manuscript and journal. The Lookout contains manuscript analytics. Main Deck / AI Crew configures optional model connections. The Brig provides Meditate and Reflect. The Banshee's surviving spirit is the single text-only assistant; the historical crew gallery is separate.
 
-- Library: imported books plus completed and in-progress authored books; EPUB/PDF/DOCX reading, scrolling/paged modes, full screen, focus mode, bookmarks and position restoration.
-- Middle building / Writing Hall: manuscript, lore and brainstorming workspaces for the selected project.
-- Astronomy Tower: editable entity/relationship constellations with evidence links into the manuscript and lore.
-- Grove: local/online model connections, assistant profiles, source permissions, RAG indexing and cited assistance.
-- Hover **or keyboard focus** on a building highlights it and reveals its name and purpose. Click/Enter opens its real workspace.
-- A persistent, accessible **Academy** button returns home from every workspace. Preserve work, selection and reading position across navigation.
-- The Grove remains accessible when models are offline so connections can be repaired. Its portal/status may become dormant; do not hide configuration access.
-- Use the preferred angular cartoon artwork in `design/layers`. Preserve the animated sky, owl journey, same-color cat transformations and gently rippling water. The old realistic `prototype` is a historical reference.
+Preserve local storage, recovery, export/import, provenance, source approvals, reduced motion and existing art. No geographical map, new autonomous agent, character rigging, voice system, cloud synchronization or curse-breaking game belongs in the release-polish scope.
 
-## First implementation milestone
+## Verification
 
-Create the application shell, local database and project storage, real room routing, building interaction, persistent preferences, project creation, manuscript editing/autosave, and Library access to that manuscript. Validate a full close/reopen cycle before adding import formats or AI.
+```powershell
+npm ci
+npm run typecheck
+npm test -- --maxWorkers=2
+npm run check:repo
+npm run build
+npm run package --workspace @nocturne/desktop -- --out=kiroween-submission
+```
 
-The architecture is Windows-first desktop shell + TypeScript web UI + local storage. `design.md` describes boundaries without locking you into unverified third-party library versions. Evaluate maintained libraries, licenses and Windows packaging in the first technical spike. Keep the supplied HTML/Canvas scene reusable.
+Native smoke checks open application windows in temporary profiles. Coordinate them with any screen recording. Windows junction tests require ordinary filesystem permissions unavailable inside some sandboxes; a permissions failure is not a passing test, so rerun those cases in a suitable local test environment and record the result.
 
-## Suggested first prompt to Kiro
-
-> Read KIRO_START_HERE.md and the .kiro steering/spec files. Inspect the existing GUI, navigation reference, animation modules and asset manifest. Summarize the implementation plan and verify desktop library choices, then implement task 1 and its acceptance checks. Reuse the supplied academy artwork and animation behavior. Build genuine hover/focus building highlights, real routes to four internal workspaces, and a persistent Academy return button. Do not replace the academy with a generic dashboard. Do not claim the reference screens or animation inspector implement the functional app. Continue through tasks in dependency order, keeping completion status and verification evidence accurate.
-
-## Included files and limitations
-
-- `.kiro/`: product/technical steering plus detailed requirements, architecture and implementation tasks.
-- `docs/`: asset handoff, data contracts and acceptance tests.
-- `design/navigation/`: runnable navigation/layout reference; no install or server required.
-- `design/layers/`: scene layers, sprites, animation source, generation prompts and module notes.
-- `design/mockups/`: selected home/writing concept images. The writing mockup establishes layout; adapt its decoration to the preferred cartoon visual language.
-- `prototype/`: older interactive room-popup experiment, not the production shell.
-
-Animation math and source checks have been performed. The full scene has not had automated visual playback verification because local-file browser automation was blocked. Verify visually in Windows before acceptance. Generated layers may need edge/alignment cleanup. Windows installers, real editors/readers, database persistence and live AI/RAG remain to be implemented.
-
-
-## Refinement PM board — 2026-11-24
-
-Read `docs/pm/README.md`, `docs/pm/board-data.js` and `.kiro/specs/nocturne-refinement/requirements.md` for the current refinement backlog. Open `docs/pm/board.html` for the Kanban view. Tower analytics comes before separately deferred relationship graphs; do not start original Tasks 10 or 13b from older instructions. Implement one selected card at a time and record validation before marking it Done.
-
+Do not claim a live model response, clean-machine installer acceptance, Kiro session, publication or contest submission unless it actually occurred. The original handoff/specs and later Codex work must not be relabeled as Kiro implementation. Keep new Kiro review evidence factual and separate from prior work.

@@ -2,7 +2,7 @@
 // output, word diffs and reviewed edit proposals. Pure types and rules: no network, no storage, no secrets. Used by the main process
 // (services) and by the renderer (display), so nothing here may touch node:* modules.
 import { AppError } from './errors';
-import type { CapabilityResult, Destination } from './grove';
+import type { CapabilityResult, Destination, GrantPart } from './grove';
 import type { CitationResolution } from './knowledge';
 import { MENTION_NODE_TYPE, readMentionNode } from './mentions';
 import type { EditorDoc, EditorNode } from './records';
@@ -32,7 +32,9 @@ export const CHAT_LIMITS = {
   /** A proposed replacement is at most this long. */
   maxProposalChars: 12_000,
   /** Threads kept per assistant and place; messages per thread. */
-  maxMessagesPerThread: 400
+  maxMessagesPerThread: 400,
+  maxHistoryPairs:3,
+  maxHistoryChars:12_000
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -43,13 +45,15 @@ export type ChatMode = (typeof CHAT_MODES)[number];
 export const isChatMode = (v: unknown): v is ChatMode => (CHAT_MODES as readonly unknown[]).includes(v);
 export const CHAT_MODE_LABELS: Record<ChatMode, string> = { ask: 'Ask', explain: 'Explain selection', summarize: 'Summarize', rewrite: 'Suggest a rewrite' };
 
-/** Where a conversation belongs: an imported book (reader) or a project (Writing Hall). */
-export type ChatPlace = { kind: 'book'; itemId: string } | { kind: 'project'; projectId: string };
-export const placeKey = (p: ChatPlace): string => (p.kind === 'book' ? `book:${p.itemId}` : `project:${p.projectId}`);
+/** App-wide conversation, an imported book, or a writing project. Workspace chat adds no implicit document context. */
+export type ChatPlace = { kind:'workspace' } | { kind: 'book'; itemId: string } | { kind: 'project'; projectId: string };
+export const placeKey = (p: ChatPlace): string => p.kind==='workspace'?'workspace':(p.kind === 'book' ? `book:${p.itemId}` : `project:${p.projectId}`);
 
 /** What the user attached to a request. The renderer names it; the main process verifies it against stored data where it can. */
 export type ChatAttachment =
   | { kind: 'none' }
+  /** A saved immutable reference. Main resolves the quote and checks its ORIGINAL source approval. */
+  | { kind:'capturedReference';noteId:string }
   /** Text the user selected in a book. Needs the assistant to be approved for that book. */
   | { kind: 'bookSelection'; itemId: string; text: string }
   /** A range inside one manuscript block. The main process checks it against the stored document. */
@@ -59,10 +63,14 @@ export type ChatAttachment =
 
 export interface ChatSendRequest {
   profileId: string;
+  /** Optional reusable role/instructions only. Model, conversation and source permissions stay with profileId. */
+  presetId?:string;
+  /** Explicitly opts into bounded history for this request; omitted means no replay. */
+  includeHistory?:boolean;
   place: ChatPlace;
   mode: ChatMode;
   question: string;
-  /** Search the assistant's approved, indexed sources and cite them. Off: the model gets only the question and the attachment. */
+  /** Search approved indexed sources and cite them. Off: question/attachment and any separately opted-in eligible history only. */
   useSources: boolean;
   attachment: ChatAttachment;
 }
@@ -70,6 +78,7 @@ export interface ChatSendRequest {
 /** Validates the place of a conversation (an imported book or a project). */
 export function parseChatPlace(raw: unknown): ChatPlace {
   const pl = raw as Record<string, unknown> | null | undefined;
+  if(pl&&pl.kind==='workspace')return {kind:'workspace'};
   if (pl && pl.kind === 'book' && isUuid(pl.itemId)) return { kind: 'book', itemId: pl.itemId };
   if (pl && pl.kind === 'project' && isUuid(pl.projectId)) return { kind: 'project', projectId: pl.projectId };
   throw new AppError('VALIDATION', 'The conversation has no valid place.', { field: 'place' });
@@ -81,6 +90,8 @@ const hasControl = (s: string): boolean => /[\u0000-\u0008\u000b\u000c\u000e-\u0
 export function validateChatSend(raw: Record<string, unknown>): ChatSendRequest {
   const bad = (m: string, field?: string): AppError => new AppError('VALIDATION', m, field ? { field } : {});
   if (!isUuid(raw.profileId)) throw bad('Choose an assistant first.', 'profileId');
+  if(raw.presetId!==undefined&&raw.presetId!==null&&!isUuid(raw.presetId))throw bad('Choose a saved instruction preset.','presetId');
+  if(raw.includeHistory!==undefined&&typeof raw.includeHistory!=='boolean')throw bad('Conversation history must be on or off.','includeHistory');
   if (!isChatMode(raw.mode)) throw bad('Choose what to ask.', 'mode');
   const place = parseChatPlace(raw.place);
   const q = typeof raw.question === 'string' ? raw.question.replace(/\r\n?/g, '\n').trim() : '';
@@ -95,6 +106,10 @@ export function validateChatSend(raw: Record<string, unknown>): ChatSendRequest 
   };
   let attachment: ChatAttachment;
   if (a.kind === 'none') attachment = { kind: 'none' };
+  else if(a.kind==='capturedReference') {
+    if(!isUuid(a.noteId))throw bad('Choose a saved reference.','attachment');
+    attachment={kind:'capturedReference',noteId:a.noteId};
+  }
   else if (a.kind === 'bookSelection') {
     if (!isUuid(a.itemId)) throw bad('Invalid book.', 'attachment');
     attachment = { kind: 'bookSelection', itemId: a.itemId, text: sel(a.text) };
@@ -109,7 +124,7 @@ export function validateChatSend(raw: Record<string, unknown>): ChatSendRequest 
     attachment = { kind: 'scene', projectId: a.projectId, documentId: a.documentId };
   } else throw bad('Unknown attachment.', 'attachment');
   const mode = raw.mode;
-  if ((mode === 'explain' || mode === 'rewrite') && attachment.kind !== 'bookSelection' && attachment.kind !== 'manuscriptRange') {
+  if ((mode === 'explain' || mode === 'rewrite') && attachment.kind !== 'bookSelection' && attachment.kind !== 'manuscriptRange' && !(mode==='explain'&&attachment.kind==='capturedReference')) {
     throw bad(mode === 'rewrite' ? 'Select the passage to rewrite first.' : 'Select the passage to explain first.', 'attachment');
   }
   if (mode === 'rewrite' && attachment.kind !== 'manuscriptRange') throw bad('Rewrites are suggested only for your own manuscript, never for imported books.', 'mode');
@@ -117,7 +132,7 @@ export function validateChatSend(raw: Record<string, unknown>): ChatSendRequest 
   if (mode === 'ask' && q === '') throw bad('Type a question first.', 'question');
   if (attachment.kind === 'bookSelection' && place.kind !== 'book') throw bad('A book selection belongs in the reader.', 'attachment');
   if ((attachment.kind === 'manuscriptRange' || attachment.kind === 'scene') && place.kind !== 'project') throw bad('A manuscript selection belongs in the Writing Hall.', 'attachment');
-  return { profileId: raw.profileId, place, mode, question: q, useSources: raw.useSources, attachment };
+  return { profileId: raw.profileId,...(isUuid(raw.presetId)?{presetId:raw.presetId}:{}),...(raw.includeHistory===undefined?{}:{includeHistory:raw.includeHistory as boolean}), place, mode, question: q, useSources: raw.useSources, attachment };
 }
 
 /** The question text actually used when the user left it empty (explain, summarize, rewrite have a default). */
@@ -140,6 +155,7 @@ export interface SentPassage {
   /** The approved source this passage came from (so revoking it can remove the stored text). */
   sourceKind: 'project' | 'libraryItem';
   sourceTargetId: string;
+  sourcePart?:GrantPart;
   chunkId: string;
   sourceTitle: string;
   locationLabel: string;
@@ -150,7 +166,18 @@ export interface SentPassage {
 }
 
 /** Everything that left the computer for one answer, for the "What was sent" view. */
+export interface ChatHistoryBinding {connectionId:string;connectionRevision:number;adapterType:string;endpointHash:string;modelId:string}
+export interface ChatHistorySource {kind:'project'|'libraryItem';targetId:string;part?:GrantPart;removed?:boolean}
+export interface SentHistoryMessage {messageId:string;role:'user'|'assistant';text:string;sourceRefs:ChatHistorySource[];removed?:boolean}
+export interface SentChatHistory {messages:SentHistoryMessage[];includedPairs:number;omittedPairs:number}
+
 export interface SentContext {
+  /** Saved endpoint fingerprint, not an endpoint/key. Legacy unbound turns cannot be replayed. */
+  binding?:ChatHistoryBinding;
+  /** Exact earlier messages sent with this request, after current permission checks. */
+  history?:SentChatHistory;
+  /** Cumulative source provenance, including answers derived from approved history. */
+  sourceRefs?:ChatHistorySource[];
   destination: Destination;
   /** Host and port only, never a path or a key. */
   host: string;
@@ -162,10 +189,13 @@ export interface SentContext {
   question: string;
   /** The profile's role and instructions were sent as the system message. */
   profileName: string;
+  /** Optional instructions used for this answer; never changes the model or source permissions. */
+  presetId?:string;
+  presetName?:string;
   usedSources: boolean;
   passages: SentPassage[];
   /** The user's selection or scene text that was sent, or null. */
-  attachment: { label: string; text: string; sourceKind: 'project' | 'libraryItem'; sourceTargetId: string; removed?: boolean } | null;
+  attachment: { label: string; text: string; sourceKind: 'project' | 'libraryItem'; sourceTargetId: string;sourcePart?:GrantPart; removed?: boolean } | null;
   /** Retrieval details: the policy and scores that decided what counted as support. */
   retrieval: { bestScore: number | null; minTopScore: number; band: number; considered: number; kept: number } | null;
   sentAt: string;
@@ -213,7 +243,7 @@ export interface ChatThreadSummary {
   id: string;
   profileId: string;
   profileName: string | null;
-  placeKind: 'book' | 'project';
+  placeKind: ChatPlace['kind'];
   placeId: string;
   title: string;
   messageCount: number;

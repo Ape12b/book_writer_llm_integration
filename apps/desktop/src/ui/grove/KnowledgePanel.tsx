@@ -296,7 +296,7 @@ export function KnowledgePanel({ active, assistants, connections, refreshConnect
                 ))}
               </ul>
             )}
-            <p className="muted small">At most one source is indexed at a time. Nothing is indexed when Nocturne starts. Scanned or image-only PDFs have no text to read, and Nocturne does not do OCR.</p>
+            <p className="muted small">At most one source is indexed at a time. Nothing is indexed when Prose & Plunder starts. Scanned or image-only PDFs have no text to read, and Prose & Plunder does not do OCR.</p>
           </>
         )}
       </section>

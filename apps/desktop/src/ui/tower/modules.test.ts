@@ -53,11 +53,11 @@ describe('TowerModuleRegistry', () => {
   });
 });
 
-describe('the built-in registry has Words and Lore usage only', () => {
-  it('registers exactly two modules, offline, and nothing for graphs or time (NF-11 and NF-12 are deferred)', async () => {
+describe('the built-in registry presents existing counts, commitments and lore', () => {
+  it('registers three offline presentations and no relationship graphs or temporal analysis', async () => {
     const { towerRegistry } = await import('./registry');
     const l = towerRegistry.list(ctx);
-    expect(l.map((x) => x.module.id)).toEqual(['words', 'lore']);
+    expect(l.map((x) => x.module.id)).toEqual(['words', 'captains-log', 'lore']);
     expect(l.every((x) => x.availability.available)).toBe(true);
     expect(l.map((x) => x.module.label.toLowerCase()).join(' ')).not.toMatch(/graph|constellation|relationship|timeline|temporal/);
   });

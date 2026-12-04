@@ -49,7 +49,7 @@ describe('PDF analysis: known page counts, outline and text layers (L05)', () =>
     expect(pdfTextNotices(info.textMap)).toEqual([]);
   });
 
-  it('detects a scanned PDF: three pages, none with a text layer, with a clear no-OCR notice', async () => {
+  it('detects a scanned PDF and explains selected-region OCR without claiming a text layer', async () => {
     const info = await runner().analyze(fixture('lantern-almanac-scanned.pdf'), ref());
     expect(info.pageCount).toBe(3);
     expect(info.textMap).toBe('NNN');
@@ -57,7 +57,8 @@ describe('PDF analysis: known page counts, outline and text layers (L05)', () =>
     expect(textCoverage(info.textMap).kind).toBe('scanned');
     const [n] = pdfTextNotices(info.textMap);
     expect(n).toMatch(/None of this document's 3 pages has a text layer/);
-    expect(n).toMatch(/does not provide OCR/);
+    expect(n).toMatch(/Select region.*local English OCR/);
+    expect(n).toMatch(/does not add a searchable text layer/);
   });
 
   it('reports which pages of a mixed PDF have no text', async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LORE_TYPES, LORE_TYPE_LABELS, parseListField,
   type BrainstormNote, type LinkEndpointType, type LinkView, type LoreType, type NoteDraft, type OutlineItem, type Project, type PromotionRequest, type PromotionView
@@ -11,15 +11,18 @@ import { openInTab } from './LoreView';
 import type { DraftController } from './drafts';
 import { CitationLanding } from '../knowledge/CitationLanding';
 import { ProvenancePanel } from '../capture/ProvenancePanel';
+import { NotePlacementsPanel } from './NotePlacements';
+import { AssistantSidebar } from '../assistant/AssistantSidebar';
+import './brainstorm-polish.css';
 
 interface Prefs { selectedId: string | null; query: string; tag: string }
 const DEFAULT_PREFS: Prefs = { selectedId: null, query: '', tag: '' };
 const LINK_KINDS: LinkEndpointType[] = ['document', 'lore', 'note'];
 
-const toDraft = (n: BrainstormNote): NoteDraft => ({ title: n.title, body: n.body, tags: n.tags });
-interface Loaded { note: BrainstormNote; initial: NoteDraft; controller: DraftController<NoteDraft, BrainstormNote> }
+const toDraft = (n: BrainstormNote): NoteDraft => ({ title: n.title, body: n.body, tags: n.tags, adaptation:n.adaptation ?? '' });
+export interface Loaded { note: BrainstormNote; initial: NoteDraft; controller: DraftController<NoteDraft, BrainstormNote> }
 
-async function loadNote(id: string): Promise<Loaded> {
+export async function loadNote(id: string): Promise<Loaded> {
   const key = `note:${id}`;
   await drafts.settled();
   const held = drafts.get<NoteDraft, BrainstormNote>(key);
@@ -38,6 +41,9 @@ export function BrainstormView({ project, go }: { project: Project; go(path: str
   const [deleted, setDeleted] = useState<BrainstormNote[]>([]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [newTitle, setNewTitle] = useState('');
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [draftRequest, setDraftRequest] = useState<{text:string;nonce:number} | undefined>();
+  const assistantPlace = useMemo(() => ({ kind:'project' as const, projectId:project.id }), [project.id]);
   const { busy, error, setError, guarded } = useBusy();
   const prefsRef = useRef<Prefs>(DEFAULT_PREFS);
   const focusTitle = useRef(false);
@@ -148,16 +154,24 @@ export function BrainstormView({ project, go }: { project: Project; go(path: str
 
   const filtersOn = Boolean(prefs.query || prefs.tag);
   const selected = loaded && loaded.note.id === selectedId ? loaded : null;
+  const organize = () => {
+    const subject = selected ? `the brainstorming idea titled “${selected.note.title}”` : 'the brainstorming notes';
+    setDraftRequest(current => ({ nonce:(current?.nonce ?? 0) + 1,
+      text:`Help me organize ${subject} in this project. Use only the project sources I have approved. Suggest suitable characters, scenarios, acts, chapters or sections, explain the idea’s narrative or emotional significance, and propose an intended adaptation. If you cannot retrieve the notes, tell me what source approval is missing. Present suggestions for my review; do not change or create notes, assignments or manuscript text.` }));
+    setAssistantOpen(true);
+  };
 
   return (
-    <div className="lore-view" data-testid="brainstorm-view">
+    <div className="lore-view brainstorm-workspace" data-testid="brainstorm-view" data-assistant-open={assistantOpen}>
       <nav className="lore-list-pane" aria-label="Brainstorming notes">
         <form className="lore-new" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-          <h2>New note</h2>
+          <h2>Capture an idea</h2>
+          <p className="muted brainstorm-intro">Keep a line, question or scene idea with this project.</p>
           <label htmlFor="note-new-title">Title</label>
-          <input id="note-new-title" type="text" maxLength={300} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+          <input id="note-new-title" type="text" placeholder="Give the idea a title" maxLength={300} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
           <button type="submit" disabled={busy || !newTitle.trim()}>Add note</button>
         </form>
+        <button type="button" id="brainstorm-assistant-toggle" className="secondary" aria-expanded={assistantOpen} aria-controls="brainstorm-assistant" onClick={organize}>Organize with assistant</button>
         <div className="lore-filters" role="search" aria-label="Search and filter notes">
           <label htmlFor="note-search" className="sr-only">Search notes</label>
           <input id="note-search" type="search" placeholder="Search notes" value={prefs.query}
@@ -204,25 +218,35 @@ export function BrainstormView({ project, go }: { project: Project; go(path: str
           <NoteEditor key={selected.note.id} loaded={selected} project={project} go={go} busy={busy} autoFocus={focusTitle}
             onSaved={onSaved} onDelete={() => void remove(selected.note)} onSelectNote={select} />
         ) : selectedId ? <p role="status" className="muted">Opening note…</p> : (
-          <div className="empty"><h2>No note selected</h2><p>Choose a note, or capture a new one.</p></div>
+          <div className="empty brainstorm-empty"><h2>A place for unfinished ideas</h2><p>Choose a note to keep writing, or capture a new idea. Notes save as you edit.</p><button type="button" onClick={() => document.getElementById('note-new-title')?.focus()}>Capture an idea</button><p className="muted">When an idea is ready, its tools can copy it into a scene or lore entry while keeping the original note.</p></div>
         )}
       </section>
+      {assistantOpen && <aside id="brainstorm-assistant" className="assistant-col brainstorm-assistant" aria-label="Brainstorming assistant">
+        <p className="brainstorm-assistant-help muted small">Review the drafted request before sending. Suggestions leave your notes unchanged; apply the ones you choose using the assignment and reference tools.</p>
+        <AssistantSidebar place={assistantPlace} placeTitle={project.title} host="writer" go={go}
+          onClose={() => { setAssistantOpen(false); requestAnimationFrame(() => document.getElementById('brainstorm-assistant-toggle')?.focus()); }}
+          selection={null} onClearSelection={() => undefined} returnPath={`/writing/${project.id}/brainstorm`} draftRequest={draftRequest} />
+      </aside>}
     </div>
   );
 }
 
-function NoteEditor({ loaded, project, go, busy, autoFocus, onSaved, onDelete, onSelectNote }: {
+export function NoteEditor({ loaded, project, go, busy, autoFocus, onSaved, onDelete, onSelectNote, onMetadataBusy, showPlacements = true }: {
   loaded: Loaded; project: Project; go(path: string): void; busy: boolean; autoFocus: { current: boolean };
   onSaved(n: BrainstormNote): void; onDelete(): void; onSelectNote(id: string): void;
+  onMetadataBusy?(busy:boolean):void;showPlacements?:boolean;
 }) {
-  const { controller, initial, note } = loaded;
+  const [active, setActive] = useState(loaded);
+  const { controller, initial, note } = active;
+  const [assignmentBusy, setAssignmentBusy] = useState(false);
   const [title, setTitle] = useState(initial.title);
   const [tags, setTags] = useState(initial.tags.join(', '));
   const [body, setBody] = useState(initial.body);
+  const [adaptation, setAdaptation] = useState(initial.adaptation ?? '');
 
-  const push = (next: { title?: string; tags?: string; body?: string }) => {
-    const v = { title, tags, body, ...next };
-    controller.edit({ title: v.title, tags: parseListField(v.tags), body: v.body });
+  const push = (next: { title?: string; tags?: string; body?: string; adaptation?:string }) => {
+    const v = { title, tags, body, adaptation, ...next };
+    controller.edit({ title: v.title, tags: parseListField(v.tags), body: v.body, adaptation:v.adaptation });
   };
   useEffect(() => controller.subscribe(() => {
     if (controller.state === 'saved' && controller.receipt) onSaved(controller.receipt);
@@ -236,29 +260,57 @@ function NoteEditor({ loaded, project, go, busy, autoFocus, onSaved, onDelete, o
     if (l.otherType === 'note') onSelectNote(l.otherId);
     else void openInTab(project.id, l.otherType === 'lore' ? 'lore' : 'manuscript', l.otherId, go).catch(() => undefined);
   };
+  const prepareMetadataChange = async (other?:{type:LinkEndpointType;id:string}) => {
+    await controller.flush();
+    if (controller.state !== 'saved') throw new Error('Resolve the note’s save problem before changing assignments or references.');
+    // A reference between two notes invalidates both. Save the other held draft before its revision can change too.
+    if (other?.type === 'note' && other.id !== note.id) {
+      const held = drafts.get(`note:${other.id}`);
+      await held?.flush();
+      if (held && held.state !== 'saved') throw new Error('The referenced note has an unsaved edit. Resolve its save problem first.');
+    }
+  };
+  const refreshAfterMetadataChange = async () => {
+    const next = await loadNote(note.id);
+    setActive(next); setTitle(next.initial.title); setTags(next.initial.tags.join(', ')); setBody(next.initial.body); setAdaptation(next.initial.adaptation ?? '');
+    onSaved(next.note);
+  };
+  const metadataBusy=(value:boolean)=>{setAssignmentBusy(value);onMetadataBusy?.(value);};
 
   return (
-    <div className="lore-editor">
+    <div className="lore-editor" aria-busy={assignmentBusy}>
       <div className="lore-editor-head">
         <h2>{title.trim() || note.title}</h2>
         <DraftState controller={controller} className="note-save-state" />
       </div>
-      <FailureAlert controller={controller} exportName={`${title || 'note'}.txt`} exportText={() => [title, `Tags: ${tags}`, '', body].join('\n')} />
+      <FailureAlert controller={controller} exportName={`${title || 'note'}.txt`} exportText={() => [title, `Tags: ${tags}`, '', 'Notes and interpretation', body, '', 'Intended adaptation', adaptation].join('\n')} />
       <div className="field-grid">
         <label htmlFor="note-title">Title</label>
-        <input id="note-title" type="text" maxLength={300} value={title} aria-invalid={!title.trim()} onChange={(e) => { setTitle(e.target.value); push({ title: e.target.value }); }} />
+        <input id="note-title" type="text" disabled={assignmentBusy} maxLength={300} value={title} aria-invalid={!title.trim()} onChange={(e) => { setTitle(e.target.value); push({ title: e.target.value }); }} />
         <label htmlFor="note-tags">Tags (comma separated)</label>
-        <input id="note-tags" type="text" value={tags} onChange={(e) => { setTags(e.target.value); push({ tags: e.target.value }); }} />
-        <label htmlFor="note-body">Note</label>
-        <textarea id="note-body" rows={10} value={body} onChange={(e) => { setBody(e.target.value); push({ body: e.target.value }); }} />
+        <input id="note-tags" type="text" disabled={assignmentBusy} value={tags} onChange={(e) => { setTags(e.target.value); push({ tags: e.target.value }); }} />
+        <label htmlFor="note-body">Notes and interpretation</label>
+        <textarea id="note-body" rows={10} disabled={assignmentBusy} value={body} onChange={(e) => { setBody(e.target.value); push({ body: e.target.value }); }} />
+        <label htmlFor="note-adaptation">Intended adaptation (optional)</label>
+        <textarea id="note-adaptation" rows={5} disabled={assignmentBusy} value={adaptation} placeholder="How might this idea change your story, a character or an emotional moment?"
+          onChange={event => { setAdaptation(event.target.value); push({ adaptation:event.target.value }); }} />
       </div>
       <div className="dialog-actions">
-        <button type="button" disabled={busy} onClick={onDelete}>Delete note</button>
+        <button type="button" disabled={busy || assignmentBusy} onClick={onDelete}>Delete note</button>
         <span className="muted">Deleting is recoverable from “Recently deleted”.</span>
       </div>
       <ProvenancePanel key={'prov-' + note.id} noteId={note.id} projectId={project.id} go={go} />
-      <PromotePanel key={note.id} note={note} title={title} controller={controller} project={project} go={go} />
-      <LinksPanel projectId={project.id} type="note" id={note.id} allow={LINK_KINDS} onOpen={openLink} />
+      {showPlacements&&<NotePlacementsPanel noteId={note.id} projectId={project.id} beforeChange={prepareMetadataChange} disabled={assignmentBusy}
+        onBusyChange={metadataBusy} afterChange={refreshAfterMetadataChange} />}
+      <details className="pp-disclosure brainstorm-tools" open>
+        <summary>Characters, scenarios and references</summary>
+        <LinksPanel projectId={project.id} type="note" id={note.id} allow={LINK_KINDS} onOpen={openLink} disabled={assignmentBusy}
+          beforeChange={prepareMetadataChange} onBusyChange={metadataBusy} afterChange={refreshAfterMetadataChange} />
+      </details>
+      <details className="pp-disclosure brainstorm-tools">
+        <summary>Turn this idea into a scene or lore entry</summary>
+        <PromotePanel key={note.id} note={note} title={title} controller={controller} project={project} go={go} />
+      </details>
     </div>
   );
 }

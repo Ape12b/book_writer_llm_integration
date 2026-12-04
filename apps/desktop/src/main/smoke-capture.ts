@@ -1,6 +1,6 @@
-// Refinement task 14 (NF-10) smoke phases k1 (write) and k2 (restart): "Save to brainstorm" from a reader selection (EPUB, PDF, DOCX) and
-// "Save idea to brainstorm" from an assistant answer (reader and Writing Hall), the confirm dialog, the provenance shown on the note and
-// "Open source" with a way back. REAL renderer, preload, IPC, SQLite and the real readers. Input is injected through Electron
+// Capture smoke phases k1 (write) and k2 (restart): reading references (EPUB, PDF, DOCX), assistant ideas (reader and Writing Hall),
+// the confirm dialog, journal References bookmark, keyboard planned-use assignment, immutable provenance, and "Open source" with a way back.
+// REAL renderer, preload, IPC, SQLite and the real readers. Input is injected through Electron
 // (synthetic, not OS-level). Text selections inside the books are made with the DOM selection API, because a script cannot drag.
 //
 // The chat server is a local MOCK that streams scripted text. It proves what the APP sends (nothing, during capture) and does with a
@@ -13,6 +13,8 @@ import { join, resolve } from 'node:path';
 import { assertSmokeDataDir } from './smoke-guard';
 import type { SmokeContext } from './smoke-ui';
 import { ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke, reloadSmokeApp } from './smoke-navigation';
+import { DEFAULT_ASSISTANT_ID, type JournalContext } from '@nocturne/domain';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -42,8 +44,8 @@ async function startChatMock(): Promise<{ url: string; seen: Seen[]; setScript(s
   return { url: `http://127.0.0.1:${port}`, seen, setScript: (s) => { script = s; }, close: () => new Promise<void>((r) => { server.closeAllConnections(); server.close(() => r()); }) };
 }
 
-interface NoteRow { id: string; title: string; body: string; tags: string[]; projectId: string }
-interface Prov { kind: string; reading: null | { state: string; quote: string; bookTitle: string; reason: string | null; open: { to: string }; locator: { kind: string; pageIndex?: number; blockId?: string } }; assistant: null | { state: string; modelId: string; profileName: string; messageId: string } }
+interface NoteRow { id: string; title: string; body: string; tags: string[]; projectId: string; purpose?:'idea'|'reference' }
+interface Prov { kind: string; reading: null | { state: string; quote: string; bookTitle: string; reason: string | null; open: { to: string }; locator: { kind: string; pageIndex?: number; blockId?: string } }; assistant: null | { state: string; modelId: string; profileId: string; profileName: string; messageId: string } }
 
 export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: SmokeContext, checks: Check[]): Promise<Check[]> {
   const wc = win.webContents;
@@ -68,14 +70,35 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
     await sleep(200);
   };
   const where = (sel: string, text?: string) => `(() => {
-    const els = [...document.querySelectorAll(${JSON.stringify(sel)})].filter((x) => x.getClientRects().length > 0 && !x.disabled);
+    const els = [...document.querySelectorAll(${JSON.stringify(sel)})].filter((x) => {
+      if (!x.getClientRects().length || x.disabled || (x.checkVisibility && !x.checkVisibility({checkVisibilityCSS:true,checkOpacity:true}))) return false;
+      for (let p=x.parentElement;p;p=p.parentElement) if(p.tagName==='DETAILS'&&!p.open&&!p.querySelector(':scope > summary')?.contains(x))return false;
+      return true;
+    });
     const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim().includes(${JSON.stringify(text)}))`};
     if (!el) return null;
     el.scrollIntoView({ block: 'center' });
     const r = el.getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    const x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);
+    // Refuse an occluded control rather than sending a plausible click into the book iframe beneath it.
+    return hit&&el.contains(hit)?{x,y}:null;
   })()`;
+  /** Menus and optional metadata now use disclosures. Open the real enclosing summary before targeting its control. */
+  const reveal = async (sel:string,text?:string) => {
+    for(let depth=0;depth<5;depth++){
+      const next=await js<{x:number;y:number}|null>(`(() => {
+        const els=[...document.querySelectorAll(${JSON.stringify(sel)})];
+        const el=${text===undefined?'els[0]':`els.find(x=>x.textContent.trim().includes(${JSON.stringify(text)}))`};if(!el)return null;
+        // Closed details may still expose layout rectangles in Chromium. Their open state is authoritative.
+        const closed=[];for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS'&&!p.open&&!p.querySelector(':scope > summary')?.contains(el))closed.push(p);
+        const details=closed.at(-1),summary=details?.querySelector(':scope > summary');if(!summary)return null;
+        summary.scrollIntoView({block:'center'});const r=summary.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};
+      })()`);
+      if(!next)return;await mouseClick(next.x,next.y);
+    }
+  };
   const realClick = async (sel: string, text?: string) => {
+    await reveal(sel,text);
     const c = await js<{ x: number; y: number } | null>(where(sel, text));
     if (!c) throw new Error('Nothing enabled and visible to click for ' + sel + (text ? ' "' + text + '"' : ''));
     await mouseClick(c.x, c.y);
@@ -96,11 +119,13 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
   const press = async (keyCode: string, modifiers: ('control' | 'shift')[] = []) => {
     await ensureWindowFocus(win, 20000);
     wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
+    if (keyCode === 'Enter') wc.sendInputEvent({ type: 'char', keyCode: '\r', modifiers });
     wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
     await sleep(250);
   };
   const insert = async (t: string) => { await ensureWindowFocus(win, 20000); wc.insertText(t); await sleep(160); };
   const type = async (sel: string, t: string) => {
+    await reveal(sel);
     await js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({ block: 'center' }); el.focus(); el.select(); })()`);
     await insert(t);
   };
@@ -114,6 +139,27 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
   const dialogOpen = () => js<boolean>(`!!document.querySelector('[data-testid="capture-dialog"][open]')`);
   const focusInDialog = () => js<boolean>(`(() => { const d = document.querySelector('dialog[open]'); return !!d && d.contains(document.activeElement); })()`);
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
+  const captureFocus = `(() => {const active=document.activeElement;return !!active&&active.getClientRects().length>0&&(active.matches('[data-action="capture"]')||active.matches('.reader-actions-menu > summary'));})()`;
+  /** Store-side fixture setup needs a fresh AppState, but the opening scene is a valid reload entry point. */
+  const reloadToLibrary = async () => {
+    await reloadSmokeApp(win);
+    // Read navigation intentionally resumes a book. The reader's own Back action is the route to its catalog.
+    if(!(await js<boolean>(`!!document.querySelector('.hold-library, .reader-shell [data-action="back"]')`)))await navigateSmoke(win,'library');
+    await must(`document.querySelector('.hold-library, .reader-shell [data-action="back"]')`,'the restored reading workspace',20000);
+    if(await js<boolean>(`!!document.querySelector('.reader-shell [data-action="back"]')`))await realClick('.reader-shell [data-action="back"]');
+    await must(`location.hash==='#/library' && document.querySelector('.hold-library')`,'The Hold after reload',20000);
+  };
+  /** Journal handoffs may already have opened the requested floating card; otherwise use its References bookmark. */
+  const openJournalReference = async (title:string) => {
+    await must(`document.querySelector('[data-testid="journal-workspace"]') && !document.querySelector('.journal-opening')`, 'the author’s journal and restored preferences',20000);
+    if(await js<boolean>(`!!document.querySelector('.journal-floating-card')`))await must(`document.querySelector('.journal-floating-card #note-title, .journal-floating-card .journal-record-editor [role="alert"]')`,'the restored journal card',15000);
+    if(await js<boolean>(`document.querySelector('.journal-floating-card #note-title')?.value===${JSON.stringify(title)}`))return;
+    if(await js<boolean>(`!!document.querySelector('.journal-floating-card')`))await realClick('[aria-label="Close journal card"]');
+    await realClick('#journal-tab-references');
+    await must(`[...document.querySelectorAll('.journal-thread-open h3')].some(el=>el.textContent===${JSON.stringify(title)})`,'the reference card',15000);
+    await realClick('.journal-thread-open',title);
+    await must(`document.querySelector('.journal-floating-card #note-title')?.value===${JSON.stringify(title)}`,'the selected journal entry',15000);
+  };
   const guardIsolated = () => {
     assertSmokeDataDir(ctx.isolatedDataDir);
     if (resolve(store.dataDir).toLowerCase() !== resolve(ctx.isolatedDataDir).toLowerCase()) throw new Error('Refusing to change the store: it is not the isolated smoke data directory.');
@@ -141,16 +187,16 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       await ctx.imports.whenIdle();
       const books = store.library.list({ kind: 'imported' });
       const epub = books.find((b) => b.format === 'epub')!, pdf = books.find((b) => b.format === 'pdf')!, docx = books.find((b) => b.format === 'docx')!;
-      check('the three books are imported (EPUB, PDF, DOCX) and there is no project and no assistant yet', !!epub && !!pdf && !!docx && store.projects.list().length === 0 && store.assistants.list().length === 0);
-      await wc.reload();
-      await must(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 'the Academy', 30000);
+      check('the three books are imported (EPUB, PDF, DOCX) without a writing project, configured model or source grants', !!epub && !!pdf && !!docx && store.projects.list().length === 0 && store.connections.list().length === 0 && store.assistants.list().every(profile => profile.id === DEFAULT_ASSISTANT_ID && profile.connectionId === null && profile.grants.length === 0));
+      await reloadToLibrary();
 
       // ---- EPUB: no project, no assistant, nothing configured ----
       await js(`location.hash = '#/library/read/${epub.id}'`);
       await must(`document.querySelector('[data-testid="epub-reader"]') && document.querySelector('[data-testid="reader-frame"]')?.contentDocument?.querySelector('.nct-book')?.children.length > 0`, 'the EPUB reader', 20000);
+      await realClick('[data-action="contents"]');
       await realClick('.reader-contents button', 'Chapter One: The Gate Beneath the Trees');
       await must(`(document.querySelector('[data-testid="reader-frame"]')?.contentDocument?.querySelector('.nct-book')?.innerText ?? '').length > 80`, 'chapter text', 20000);
-      check('the reader has a "Save to brainstorm" button that names its shortcut, and nothing needs to be configured for it', await js<boolean>(`(() => { const b = document.querySelector('[data-action="capture"]'); return !!b && b.getAttribute('aria-keyshortcuts') === 'Control+Shift+B' && b.title.includes('Ctrl+Shift+B'); })()`));
+      check('the reader has an "Add to story" action that names its shortcut, and nothing needs to be configured for it', await js<boolean>(`(() => { const b = document.querySelector('[data-action="capture"]'); return !!b && b.textContent.includes('Add to story') && b.getAttribute('aria-keyshortcuts') === 'Control+Shift+B' && b.title.includes('Ctrl+Shift+B'); })()`));
       await realClick('[data-action="capture"]');
       check('with no text selected it says so instead of opening an empty dialog', (await text('[data-testid="capture-note"]')).includes('Select some text') && !(await dialogOpen()));
       const selectEpub = (nth: number) => js<string>(`(() => { const d = document.querySelector('[data-testid="reader-frame"]').contentDocument; const ps = [...d.querySelectorAll('.nct-book p')].filter((p) => p.textContent.trim().length > 60); const r = d.createRange(); r.selectNodeContents(ps[Math.min(${nth}, ps.length - 1)]); const s = d.getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString().replace(/\\s+/g, ' ').trim(); })()`);
@@ -163,10 +209,10 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
         && await js<boolean>(`document.querySelector('[data-testid="capture-quote"]').tagName === 'BLOCKQUOTE' && !document.querySelector('[data-testid="capture-source"] input, [data-testid="capture-source"] textarea')`), await text('[data-testid="capture-source"]'));
       check('with no writing project the dialog says so and offers to create one; Save is disabled; nothing was stored', (await text('[data-testid="capture-no-project"]')).includes('no writing project') && await js<boolean>(`document.querySelector('[data-action="capture-save"]').disabled`) && store.projects.list().length === 0);
       check('focus is inside the dialog, on the first thing to do', await focusInDialog() && (await js<string>(`document.activeElement.id`)) === 'capture-new-project');
-      check('the dialog says that saving sends nothing and what makes an assistant able to use the note', (await text('[data-testid="capture-privacy"]')).includes('sends nothing anywhere') && (await text('[data-testid="capture-privacy"]')).includes('approved that project'), await text('[data-testid="capture-privacy"]'));
+      check('the dialog says that saving sends nothing and original sources need their own approval', (await text('[data-testid="capture-privacy"]')).includes('sends nothing anywhere') && (await text('[data-testid="capture-privacy"]')).includes('approval') && (await text('[data-testid="capture-privacy"]')).includes('original passage') && (await text('[data-testid="capture-privacy"]')).includes('source'), await text('[data-testid="capture-privacy"]'));
       await shot('dialog-no-project');
       await press('Escape');
-      check('Escape on a dialog nobody edited closes it without asking, and focus returns to the button that opened it', !(await dialogOpen()) && (await js<string>(`document.activeElement?.dataset?.action ?? ''`)) === 'capture');
+      check('Escape on an untouched dialog closes it and returns focus to the visible capture entry point', !(await dialogOpen()) && await js<boolean>(captureFocus));
       // keyboard path: shortcut from the reader
       await press('B', ['control', 'shift']);
       check('Ctrl+Shift+B opens the same dialog for the selection (keyboard path)', await until(`document.querySelector('[data-testid="capture-dialog"][open]')`, 4000));
@@ -195,7 +241,7 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       // leaving with an edited dialog: the navigation guard asks (Stay)
       await js(`location.hash = '#/library'`);
       await must(`document.querySelector('[data-testid="unsaved-dialog"]')`, 'the unsaved-changes question');
-      check('navigating away from an edited dialog asks Save / Discard / Stay and names the dialog', (await text('[data-testid="unsaved-dialog"]')).includes('Save to brainstorm'), await text('[data-testid="unsaved-dialog"]'));
+      check('navigating away from an edited dialog asks Save / Discard / Stay and names the dialog', (await text('[data-testid="unsaved-dialog"]')).includes('Add to journal'), await text('[data-testid="unsaved-dialog"]'));
       await realClick('[data-action="unsaved-stay"]');
       check('"Stay" keeps the dialog, the route and the text', (await dialogOpen()) && (await hash()) === `#/library/read/${epub.id}` && (await js<string>(`document.querySelector('#capture-title').value`)) === 'Why the gate stays shut', await hash());
 
@@ -220,7 +266,9 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       check('the saved note has the edited title, body and tags, and its provenance (book, EPUB location, passage, state ok)', n1.title === 'Why the gate stays shut' && n1.body === 'The gate matters because nobody opens it.' && n1.tags.join(',') === 'gate,motif'
         && p1?.kind === 'reading' && p1.reading?.locator.kind === 'epub' && norm(p1.reading.quote) === quote1 && p1.reading.state === 'ok' && p1.reading.open.to === 'reader', p1);
       check('the dialog is closed and the notice says it was saved, without a duplicate warning', !(await dialogOpen())
-        && (await text('[data-testid="capture-saved"]')).includes('Saved to brainstorm') && !(await js<boolean>(`!!document.querySelector('[data-testid="capture-duplicates"]')`)));
+        && (await text('[data-testid="capture-saved"]')).includes('Reference saved') && !(await js<boolean>(`!!document.querySelector('[data-testid="capture-duplicates"]')`)));
+      const unassigned=await inv<JournalContext>('journal:context',{projectId:projA.id,target:{kind:'unassigned'}});
+      check('a reading capture starts as an unassigned reference, without establishing lore',n1.purpose==='reference'&&unassigned.ok&&unassigned.data.notes.some(note=>note.id===n1.id)&&unassigned.data.lore.length===0&&unassigned.data.assignments.length===0,unassigned);
       check('the last project used is remembered in the workspace state', (store.settings.getWorkspace('capture') as { lastProjectId?: string } | null)?.lastProjectId === projA.id);
       await shot('saved-notice');
       await realClick('[data-action="capture-dismiss"]');
@@ -235,13 +283,31 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       await realClick('[data-action="capture-save"]');
       await must(`document.querySelector('[data-testid="capture-saved"]')`, 'the second saved notice');
       const notesA2 = await notesOf(projA.id);
-      check('after a normal save focus returns to the button that opened the dialog', await until(`document.activeElement?.dataset?.action === 'capture'`, 3000));
+      check('after a normal save focus returns to the visible capture entry point', await until(captureFocus,3000));
       check('saving the same passage again keeps both notes and shows a non-blocking possible-duplicate notice with a link to the earlier one', notesA2.length === 2 && (await text('[data-testid="capture-duplicates"]')).includes('Why the gate stays shut') && await js<boolean>(`!!document.querySelector('[data-action="capture-open-duplicate"]')`), await text('[data-testid="capture-saved"]'));
       await shot('duplicate-notice');
       await realClick('[data-action="capture-open-duplicate"]');
       await must(`document.querySelector('[data-testid="provenance"]')`, 'the note with its provenance', 15000);
-      check('the link opens the earlier note in the Writing Hall brainstorm tab', (await hash()) === `#/writing/${projA.id}/brainstorm` && (await js<string>(`document.querySelector('.note-item[aria-current="true"] strong')?.textContent`)) === 'Why the gate stays shut', await hash());
+      check('the link opens the earlier note as a journal card on the existing brainstorm route', (await hash()) === `#/writing/${projA.id}/brainstorm` && (await js<string>(`document.querySelector('.journal-floating-card #note-title')?.value`)) === 'Why the gate stays shut', await hash());
       check('the note shows book, location and passage, the state, and "Open source"', (await text('[data-testid="provenance-book"]')).includes('Lantern') && norm(await text('[data-testid="provenance-quote"]')) === quote1 && (await text('[data-testid="provenance-state"]')).includes('Source found') && await js<boolean>(`!document.querySelector('[data-action="open-source"]').disabled`));
+      await realClick('[aria-label="Close journal card"]');
+      await realClick('#journal-tab-references');
+      await must(`[...document.querySelectorAll('.journal-thread-open h3')].some(el=>el.textContent==='Why the gate stays shut')`,'the References bookmark');
+      check('the References bookmark displays captured material separately from Ideas and Lore',await js<boolean>(`document.querySelector('#journal-tab-references')?.getAttribute('aria-selected')==='true'&&[...document.querySelectorAll('.journal-kind-tag')].some(el=>el.textContent==='Reference')`));
+      await realClick('.journal-thread-open','Why the gate stays shut');
+      await must(`document.querySelector('.journal-floating-card #note-title')?.value==='Why the gate stays shut'`,'the reference card reopened');
+      const firstDocument=store.documents.outline(projA.id).find(doc=>doc.kind==='chapter');
+      if(!firstDocument)throw new Error('The capture-created project has no chapter for the planned-use smoke check.');
+      const manuscriptBefore=store.documents.get(firstDocument.id).derivedText;
+      await js(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{document.querySelector('.journal-floating-card .journal-card-assign')?.focus({preventScroll:true});resolve(null);})))`);
+      await must(`document.activeElement?.matches('.journal-floating-card .journal-card-assign') && !document.activeElement.disabled`,'the keyboard assignment control to receive focus');
+      await press('Enter');
+      await must(`document.querySelector('[data-testid="journal-workspace"]')?.getAttribute('data-assigning')==='true'`,'keyboard assignment mode');
+      await realClick('.journal-atlas-row',firstDocument.title);
+      await must(`(document.querySelector('.journal-footer [role="status"]')?.textContent??'').includes('assigned to')`,'the planned-use confirmation');
+      const planned=await inv<JournalContext>('journal:context',{projectId:projA.id,target:{kind:'all'}});
+      check('keyboard assignment saves a planned use without rewriting manuscript text or source evidence',planned.ok&&planned.data.assignments.some(item=>item.subjectType==='note'&&item.subjectId===n1.id&&item.target.kind==='document'&&item.target.id===firstDocument.id)&&store.documents.get(firstDocument.id).derivedText===manuscriptBefore&&norm((await provOf(n1.id))?.reading?.quote??'')===quote1,planned);
+      await must(`document.querySelector('[data-testid="provenance-reading"][data-state="ok"]') && !document.querySelector('[data-action="open-source"]')?.disabled`,'the source controls after the journal card refresh');
       await shot('provenance-ok');
       await realClick('[data-action="open-source"]');
       await must(`document.querySelector('[data-testid="epub-reader"] [data-testid="reader-frame"]')?.contentDocument?.querySelector('.nct-book')?.children.length > 0`, 'the reader opened from the note', 20000);
@@ -249,7 +315,7 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       check('"Open source" opens the book at the saved place and the page says it came from a saved note, with a way back', (await hash()) === `#/library/read/${epub.id}` && (await text('[data-testid="return-bar"]')).includes('saved note'), await text('[data-testid="return-bar"]'));
       await realClick('[data-action="return-to-citations"]');
       await must(`document.querySelector('[data-testid="provenance"]')`, 'the note after going back');
-      check('the way back returns to the same note in the brainstorm tab', (await hash()) === `#/writing/${projA.id}/brainstorm` && (await js<string>(`document.querySelector('.note-item[aria-current="true"] strong')?.textContent`)) === 'Why the gate stays shut');
+      check('the way back returns to the same journal entry', (await hash()) === `#/writing/${projA.id}/brainstorm` && (await js<string>(`document.querySelector('.journal-floating-card #note-title')?.value`)) === 'Why the gate stays shut');
 
       // ---- Discard through the navigation guard ----
       await js(`location.hash = '#/library/read/${epub.id}'`);
@@ -301,20 +367,19 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       const projB = store.projects.create({ title: 'Second Project' }).project;
       const helper = store.assistants.create({ name: 'Helper', role: 'Test helper', instructions: 'Answer briefly.' });
       const chatConn = await store.connections.save({ name: 'Chat mock', adapterType: 'openai-compatible', endpoint: chat.url + '/v1', modelId: 'chat-m' });
-      const cur = store.assistants.get(helper.id);
-      store.assistants.update(helper.id, cur.revision, { name: cur.name, role: cur.role, instructions: cur.instructions, connectionId: chatConn.id, modelId: '', temperature: null, maxOutputTokens: null });
-      store.assistants.grant({ profileId: helper.id, kind: 'libraryItem', targetId: epub.id });
-      const grantsBefore = JSON.stringify(store.assistants.get(helper.id).grants);
-      await js(`location.hash = '#/academy'`);
-      await wc.reload();
-      await must(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 'the Academy', 30000);
+      store.settings.set('ai.defaultConnectionId', chatConn.id);
+      store.assistants.ensureDefault(store.connections.list(), chatConn.id);
+      store.assistants.grant({ profileId: DEFAULT_ASSISTANT_ID, kind: 'libraryItem', targetId: epub.id });
+      const grantsBefore = JSON.stringify(store.assistants.get(DEFAULT_ASSISTANT_ID).grants);
+      await reloadToLibrary();
       await js(`location.hash = '#/library/read/${epub.id}'`);
       await must(`document.querySelector('[data-testid="reader-frame"]')?.contentDocument?.querySelector('.nct-book')?.children.length > 0`, 'the EPUB reader', 20000);
+      await realClick('[data-action="contents"]');
       await realClick('.reader-contents button', 'Chapter One: The Gate Beneath the Trees');
       await must(`(document.querySelector('[data-testid="reader-frame"]')?.contentDocument?.querySelector('.nct-book')?.innerText ?? '').length > 80`, 'chapter text', 20000);
       await realClick('[data-action="assistant"]');
-      await must(`document.querySelector('[data-testid="assistant-select"]')`, 'the assistant selector');
-      await setSelect('[data-testid="assistant-select"]', helper.id);
+      await must(`document.querySelector('[data-testid="assistant-preset"]')`, 'the optional instructions selector');
+      await setSelect('[data-testid="assistant-preset"]', helper.id);
       await must(`document.querySelector('[data-testid="assistant-state"][data-state="ready"]')`, 'the ready state');
       const quote3 = await selectEpub(0);
       await must(`document.querySelector('[data-testid="assistant-selection"]')`, 'the selection in the sidebar', 5000);
@@ -329,7 +394,7 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       await must(`document.querySelector('[data-testid="capture-dialog"][open]')`, 'the dialog for the answer');
       await must(`document.querySelector('#capture-project')`, 'the chooser');
       check('assistant: the answer is the editable body, the assistant and model are named, and the book passage it was about is shown as read-only provenance',
-        norm(await js<string>(`document.querySelector('#capture-body').value`)) === norm(answer1) && (await text('[data-testid="capture-source-assistant"]')).includes('Helper') && (await text('[data-testid="capture-source-assistant"]')).includes('chat-m')
+        norm(await js<string>(`document.querySelector('#capture-body').value`)) === norm(answer1) && (await text('[data-testid="capture-source-assistant"]')).includes('Banshee') && (await text('[data-testid="capture-source-assistant"]')).includes('chat-m')
         && norm(await text('[data-testid="capture-quote"]')) === quote3, [await text('[data-testid="capture-source"]'), answer1]);
       check('assistant: the dialog states that saving does not change what an assistant may use', (await text('[data-testid="capture-privacy"]')).includes('does not change what any assistant is approved to use'));
       await type('#capture-body', answer1 + ' (My own addition: who is the keeper?)');
@@ -338,20 +403,23 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       await must(`document.querySelector('[data-testid="capture-saved"]')`, 'the assistant notice');
       const asstNote = (await notesOf(projA.id)).find((n) => n.body.includes('who is the keeper'))!;
       const asstProv = await provOf(asstNote?.id ?? '');
-      check('assistant: the note keeps the edited text and records the stored answer, model, assistant and the book selection', !!asstNote && asstProv?.kind === 'assistant' && asstProv.assistant?.state === 'ok' && asstProv.assistant.modelId === 'chat-m' && asstProv.assistant.profileName === 'Helper'
+      check('assistant: the idea keeps the edited text and records the stored answer, model, Banshee identity and the book selection', !!asstNote && asstNote.purpose === 'idea' && asstProv?.kind === 'assistant' && asstProv.assistant?.state === 'ok' && asstProv.assistant.modelId === 'chat-m' && asstProv.assistant.profileId === DEFAULT_ASSISTANT_ID && asstProv.assistant.profileName === 'Banshee'
         && asstProv.reading?.locator.kind === 'epub' && norm(asstProv.reading.quote) === quote3, asstProv);
-      check('capturing an answer sent NOTHING: no request reached the model server, none left the renderer, and no approval changed', chat.seen.length === sentBefore && rendererRequests.length === rendererBefore && JSON.stringify(store.assistants.get(helper.id).grants) === grantsBefore, { seen: chat.seen.length, sentBefore, rendererRequests });
+      check('capturing an answer sent NOTHING: no request reached the model server, none left the renderer, no approval changed and the instruction preset stayed unbound', chat.seen.length === sentBefore && rendererRequests.length === rendererBefore && JSON.stringify(store.assistants.get(DEFAULT_ASSISTANT_ID).grants) === grantsBefore && store.assistants.get(helper.id).connectionId === null && store.assistants.get(helper.id).grants.length === 0 && store.chat.listThreads(helper.id).length === 0, { seen: chat.seen.length, sentBefore, rendererRequests });
       await realClick('[data-action="capture-dismiss"]');
 
       // ---- Writing Hall: ask without a selection, capture the answer; the dialog opens on the Writing Hall's own project ----
       chat.setScript(stream(['A keeper could be ', 'someone who left on purpose.']));
       await js(`location.hash = '#/writing/${projB.id}/manuscript'`);
-      await must(`document.querySelector('#assistant-toggle')`, 'the manuscript toolbar', 20000);
-      if (!(await js<boolean>(`!!document.querySelector('[data-testid="assistant"][data-host="writer"]')`))) await realClick('#assistant-toggle');
-      await must(`document.querySelector('[data-testid="assistant-select"]')`, 'the writer sidebar');
-      await setSelect('[data-testid="assistant-select"]', helper.id);
+      await must(`document.querySelector('#focus-toggle')`, 'the manuscript toolbar', 20000);
+      if (!(await js<boolean>(`!!document.querySelector('[data-testid="assistant"][data-host="writer"]')`))) {
+        await must(`document.querySelector('.banshee-launcher')`, 'the floating writer assistant launcher');
+        await realClick('.banshee-launcher');
+      }
+      await must(`document.querySelector('[data-testid="assistant-preset"]')`, 'the writer sidebar');
+      await setSelect('[data-testid="assistant-preset"]', helper.id);
       await must(`document.querySelector('[data-testid="assistant-state"][data-state="ready"]')`, 'the ready state in the Writing Hall');
-      await realClick('[data-mode="ask"]');
+      if (await js<boolean>(`!!document.querySelector('[data-mode="ask"]')`)) await realClick('[data-mode="ask"]');
       if (await js<boolean>(`document.querySelector('[data-testid="use-sources"]').checked`)) await realClick('[data-testid="use-sources"]');
       await type('[data-testid="assistant-input"]', 'Who could the keeper be?');
       await realClick('[data-action="assistant-send"]');
@@ -364,13 +432,13 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       await must(`document.querySelector('[data-testid="capture-saved"]')`, 'the Writing Hall notice');
       const wNote = (await notesOf(projB.id))[0];
       const wProv = await provOf(wNote?.id ?? '');
-      check('Writing Hall: the note is saved in this project with assistant provenance and no book, and nothing was sent', !!wNote && wProv?.kind === 'assistant' && wProv.reading === null && chat.seen.length === sentBefore2);
+      check('Writing Hall: the idea is saved in this project with Banshee provenance and no book, and nothing was sent', !!wNote && wNote.purpose === 'idea' && wProv?.kind === 'assistant' && wProv.assistant?.profileId === DEFAULT_ASSISTANT_ID && wProv.reading === null && chat.seen.length === sentBefore2);
       await realClick('[data-action="capture-open-note"]');
       await must(`document.querySelector('[data-testid="provenance-assistant"]')`, 'the assistant provenance on the note', 15000);
-      check('the note shows the assistant, model and that the answer is still kept', (await text('[data-testid="provenance-assistant"]')).includes('Helper') && (await text('[data-testid="provenance-assistant"]')).includes('chat-m') && (await text('[data-testid="provenance-assistant"]')).includes('Answer kept'));
+      check('the note shows Banshee, model and that the answer is still kept', (await text('[data-testid="provenance-assistant"]')).includes('Banshee') && (await text('[data-testid="provenance-assistant"]')).includes('chat-m') && (await text('[data-testid="provenance-assistant"]')).includes('Answer kept'));
       await shot('provenance-assistant');
       // the conversation is deleted: the note keeps its text and says the answer is gone
-      const thread = store.chat.listThreads(helper.id).find((t) => t.placeKind === 'project')!;
+      const thread = store.chat.listThreads(DEFAULT_ASSISTANT_ID).find((t) => t.placeKind === 'project')!;
       store.chat.deleteThread(thread.id);
       await js(`location.hash = '#/writing/${projB.id}/lore'`);
       await sleep(300);
@@ -382,8 +450,7 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
       const removed = await inv('library:remove', { itemId: pdf.id, mode: 'catalog' });
       check('a book can be removed from the Library (setup for the missing state)', removed.ok === true, removed);
       await js(`location.hash = '#/writing/${projA.id}/brainstorm'`);
-      await must(`document.querySelector('.note-item')`, 'the notes');
-      await realClick('.note-item', pdfNote.title);
+      await openJournalReference(pdfNote.title);
       await must(`document.querySelector('[data-testid="provenance-reading"][data-state="missing"]')`, 'the missing state', 15000);
       check('book removed: the note says the book is not in the Library, keeps the passage, and "Open source" is disabled', (await text('[data-testid="provenance-state"]')).includes('not in the Library') && norm(await text('[data-testid="provenance-quote"]')) === pdfQuote && await js<boolean>(`document.querySelector('[data-action="open-source"]').disabled`) && (await text('[data-testid="provenance-reason"]')).length > 10, await text('[data-testid="provenance"]'));
       await shot('provenance-missing');
@@ -401,7 +468,7 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
   const projA = store.projects.list().find((p) => p.title === 'Capture Notes');
   const projB = store.projects.list().find((p) => p.title === 'Second Project');
   if (!projA || !projB) throw new Error('k2 needs the data directory of k1');
-  await must(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 'the Academy', 30000);
+  await must(`!!document.querySelector('.sections button, .hold-topbar, .story-hub')`, 'the Academy', 30000);
   const aNotes = await notesOf(projA.id);
   check('the captured notes survived the restart (EPUB x2, PDF, DOCX, assistant in the reader)', aNotes.length === 5, aNotes.map((n) => n.title));
   const byTitle = (t: string) => aNotes.find((n) => n.title === t);
@@ -412,16 +479,17 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
   check('every captured note kept its kind of place (docx, epub x3, pdf)', kinds === 'docx,epub,epub,epub,pdf', kinds);
   const wNote = (await notesOf(projB.id))[0];
   const wProv = await provOf(wNote?.id ?? '');
-  check('the Writing Hall note survived with the deleted-answer state and its text', !!wNote && wNote.body.length > 5 && wProv?.assistant?.state === 'message-deleted', wProv);
+  check('the Writing Hall idea survived with Banshee provenance, the deleted-answer state and its text', !!wNote && wNote.purpose === 'idea' && wNote.body.length > 5 && wProv?.assistant?.profileId === DEFAULT_ASSISTANT_ID && wProv.assistant.state === 'message-deleted', wProv);
   const lastProject = (store.settings.getWorkspace('capture') as { lastProjectId?: string } | null)?.lastProjectId;
   check('the last project chosen (the Writing Hall project, where the last save went) survived the restart', lastProject === projB.id, lastProject);
 
   // The note shows its provenance after a restart, and Open source works from it.
   await js(`location.hash = '#/writing/${projA.id}/brainstorm'`);
-  await must(`document.querySelector('.note-item')`, 'the notes', 20000);
-  await realClick('.note-item', 'Why the gate stays shut');
+  await openJournalReference('Why the gate stays shut');
   await must(`document.querySelector('[data-testid="provenance-reading"][data-state="ok"]')`, 'the provenance after restart', 15000);
   check('after the restart the note still shows its book, passage and "Source found"', (await text('[data-testid="provenance-state"]')).includes('Source found') && (await text('[data-testid="provenance-quote"]')).length > 20);
+  const restoredJournal=await inv<JournalContext>('journal:context',{projectId:projA.id,target:{kind:'all'}});
+  check('the reference purpose and planned manuscript use survive the restart',first?.purpose==='reference'&&restoredJournal.ok&&restoredJournal.data.assignments.some(item=>item.subjectType==='note'&&item.subjectId===first.id&&item.target.kind==='document'),restoredJournal);
 
   // stale: the stored book changed after the note was saved
   const epubId = store.library.list({ kind: 'imported' }).find((b) => b.format === 'epub')!.id;
@@ -430,8 +498,7 @@ export async function runCaptureSmoke(win: BrowserWindow, phase: string, ctx: Sm
     await js(`location.hash = '#/writing/${projA.id}/lore'`);
     await sleep(300);
     await js(`location.hash = '#/writing/${projA.id}/brainstorm'`);
-    await must(`document.querySelector('.note-item')`, 'the notes again', 15000);
-    await realClick('.note-item', 'Why the gate stays shut');
+    await openJournalReference('Why the gate stays shut');
     await must(`document.querySelector('[data-testid="provenance-reading"][data-state="stale"]')`, 'the stale state', 15000);
     check('book changed: the note says so with a reason, still shows the passage, and the button warns the place may have moved', (await text('[data-testid="provenance-state"]')).includes('changed') && (await text('[data-testid="provenance-reason"]')).length > 10 && (await text('[data-action="open-source"]')).includes('may have moved'), await text('[data-testid="provenance"]'));
     await shot('provenance-stale');

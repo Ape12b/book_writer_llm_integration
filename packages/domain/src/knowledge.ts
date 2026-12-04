@@ -123,7 +123,7 @@ export const INDEX_STATE_LABELS: Record<IndexDisplayState, string> = {
 
 export const LIMITATIONS = ['no_text_layer', 'some_pages_without_text', 'too_many_chunks', 'empty', 'unsupported_format', 'source_missing', 'extraction_partial'] as const;
 export type ExtractionLimitation = (typeof LIMITATIONS)[number];
-export const OCR_LIMITATION = 'Nocturne does not provide OCR, so text that exists only as a picture cannot be indexed.';
+export const OCR_LIMITATION = 'Whole-document OCR is not performed during indexing. Use Select region in the PDF reader to extract text locally and save a reviewed passage to brainstorming.';
 export function limitationMessage(l: ExtractionLimitation, n?: number): string {
   switch (l) {
     case 'no_text_layer': return `This document has no text layer (a scanned or image-only PDF), so there is nothing to index. ${OCR_LIMITATION}`;

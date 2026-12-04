@@ -14,7 +14,7 @@ describe('model picker wording and rules', () => {
     expect(unknownLoadedText('m', null)).not.toMatch(/is listed but not loaded/);
   });
 
-  it('explains that Nocturne will not load a model that is not loaded', () => {
+  it('explains that Prose & Plunder will not load a model that is not loaded', () => {
     const t = notLoadedText('qwen');
     expect(t).toMatch(/will not load it/);
     expect(t).toMatch(/LM Studio/);

@@ -1,0 +1,70 @@
+/* Prose & Plunder: one material system for cinematic scenes and focused workspaces.
+   Legacy token names remain aliases so existing integrations and component styles keep working. */
+@font-face { font-family: 'Prose UI'; src: url('/whale/assets/Outfit.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+:root {
+  /* grounds */
+  --pp-abyss: #061419;
+  --pp-ocean: #0d2228;
+  --pp-navy-950: var(--pp-abyss);
+  --pp-navy-900: var(--pp-ocean);
+  --pp-bar: #0a1d23;
+  --pp-panel: #0d2228;
+  --pp-panel-2: #183239;
+  --pp-panel-3: #153037;
+  --pp-panel-4: #1b3940;
+  --pp-panel-5: #204047;
+  --pp-panel-6: #2b4c52;
+  --pp-surface-2: #112b32;
+  --pp-input: #10282f;
+  --pp-charcoal: #202a29;
+  --pp-charcoal-2: #243331;
+  /* lines */
+  --pp-line: #68878b;
+  --pp-line-soft: #30484d;
+  /* text */
+  --pp-ivory: #e2ebe8;
+  --pp-ivory-muted: #a8bec0;
+  --pp-metadata: #859fa2;
+  /* accents */
+  --pp-brass: #c8aa72;
+  --pp-brass-light: #e6cd99;
+  --pp-teal: #65d8cd;
+  --pp-teal-hover: #7fdcd0;
+  --pp-teal-pale: #bfeee8;
+  --pp-selected: #244c51;
+  --pp-hover: #24434a;
+  --pp-focus: #65d8cd;
+  --pp-danger: #ffb4b4;
+  /* decay tints (project covers and the emblem) */
+  --pp-tarnish: #8a7a5a;
+  --pp-mould: #6f9a63;
+  --pp-haunt: #7ee0d0;
+  --pp-font-display: Georgia, 'Times New Roman', serif;
+  --pp-font-ui: 'Prose UI', 'Segoe UI', system-ui, sans-serif;
+  --pp-parchment: #f3eddf;
+  --pp-ink: #272b27;
+  --pp-text-xs: 12px;
+  --pp-text-sm: 13px;
+  --pp-text-control: 14px;
+  --pp-text-body: 15px;
+  --pp-text-label: 13px;
+  --pp-heading-panel: 18px;
+  --pp-heading-section: 22px;
+  --pp-heading-room: clamp(28px, 2.3vw, 36px);
+  --pp-text-metric: clamp(28px, 2.2vw, 36px);
+  --pp-leading-body: 1.55;
+  --pp-leading-control: 1.35;
+  --pp-space-1: 4px;
+  --pp-space-2: 8px;
+  --pp-space-3: 12px;
+  --pp-space-4: 16px;
+  --pp-space-5: 20px;
+  --pp-space-6: 24px;
+  --pp-radius-sm: 6px;
+  --pp-radius-md: 10px;
+  --pp-radius-lg: 16px;
+  --pp-control-height: 34px;
+  --pp-shadow-panel: 0 20px 70px #0008;
+  --pp-duration-fast: 140ms;
+  --pp-duration-scene: 350ms;
+}

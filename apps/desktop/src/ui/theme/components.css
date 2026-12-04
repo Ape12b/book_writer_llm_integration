@@ -1,0 +1,30 @@
+/* Shared controls. Cinematic scene artwork remains independent of workspace surfaces. */
+.pp-button,.pp-input { font-family:var(--pp-font-ui); }
+.pp-button { min-height:var(--pp-control-height); border-radius:var(--pp-radius-sm); padding:6px 12px; }
+.pp-button-primary { color:var(--pp-abyss); background:linear-gradient(125deg,var(--pp-brass-light),var(--pp-brass)); border-color:var(--pp-brass-light); font-weight:600; }
+.pp-button-primary:hover { color:var(--pp-abyss); background:#ecd39e; border-color:#f1dfb9; }
+.pp-button-quiet { background:transparent; border-color:transparent; }
+.pp-panel { padding:var(--pp-space-5); border:1px solid var(--pp-line-soft); border-radius:var(--pp-radius-md); background:var(--pp-panel); min-width:0; }
+.pp-drawer { position:fixed; inset:12px 12px 12px auto; margin:0; width:min(440px,calc(100vw - 24px)); height:calc(100dvh - 24px); max-height:none; max-width:none; padding:0; color:var(--pp-ivory); background:var(--pp-panel); border:1px solid var(--pp-line); border-radius:var(--pp-radius-lg); box-shadow:var(--pp-shadow-panel); font:14px/1.5 var(--pp-font-ui); overflow:hidden; }
+.pp-drawer[open] { display:flex; flex-direction:column; }
+.pp-drawer::backdrop { background:#02090d80; backdrop-filter:blur(3px); }
+.pp-drawer-header { flex:none; display:flex; gap:12px; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--pp-line-soft); }
+.pp-drawer-header h2 { margin:0; font:400 24px/1.2 var(--pp-font-display); color:var(--pp-brass-light); }
+.pp-drawer-header button { flex:none; }
+.pp-drawer-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:20px; }
+.pp-popover { position:relative; display:inline-block; flex:none; text-align:left; font:14px/1.4 var(--pp-font-ui); }
+.pp-popover>summary { display:flex; gap:10px; align-items:center; justify-content:space-between; min-height:var(--pp-control-height); padding:6px 12px; border:1px solid var(--pp-line); border-radius:var(--pp-radius-sm); background:var(--pp-panel-2); color:var(--pp-ivory); list-style:none; cursor:pointer; white-space:nowrap; }
+.pp-popover>summary::-webkit-details-marker { display:none; }
+.pp-popover>summary:hover,.pp-popover[open]>summary { background:var(--pp-hover); border-color:var(--pp-brass); }
+.pp-popover-panel { position:absolute; z-index:70; top:calc(100% + 8px); right:0; width:max-content; max-width:min(420px,85vw); min-width:220px; max-height:min(65dvh,520px); overflow:auto; padding:12px; display:grid; gap:10px; color:var(--pp-ivory); background:var(--pp-panel); border:1px solid var(--pp-line); border-radius:var(--pp-radius-md); box-shadow:var(--pp-shadow-panel); }
+.pp-popover[data-align=start]>.pp-popover-panel { left:0; right:auto; }
+.pp-popover-panel button { text-align:left; }
+.pp-popover-panel label { display:grid; gap:4px; margin:0; }
+.pp-disclosure { border-top:1px solid var(--pp-line-soft); margin-top:16px; padding-top:8px; }
+.pp-disclosure>summary { cursor:pointer; color:var(--pp-brass-light); padding:8px 0; font:500 14px var(--pp-font-ui); }
+.pp-disclosure[open]>summary { margin-bottom:8px; }
+.pp-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+.pp-tabs { display:flex; gap:4px; padding:3px; border-bottom:1px solid var(--pp-line-soft); }
+.pp-tabs button { border-color:transparent; background:transparent; }
+.pp-tabs button[aria-selected=true],.pp-tabs button[aria-current=page] { color:var(--pp-brass-light); background:var(--pp-panel-2); box-shadow:inset 0 -2px var(--pp-brass); }
+@media(prefers-reduced-motion:reduce) { .pp-drawer,.pp-popover-panel { animation:none; transition:none; } }

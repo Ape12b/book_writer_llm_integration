@@ -18,10 +18,10 @@ const LINK_KINDS: LinkEndpointType[] = ['document', 'lore', 'note'];
 
 const toDraft = (e: LoreEntry): LoreDraft => ({ type: e.type, customType: e.customType, title: e.title, aliases: e.aliases, body: e.body, tags: e.tags });
 
-interface Loaded { entry: LoreEntry; initial: LoreDraft; controller: DraftController<LoreDraft, LoreEntry> }
+export interface Loaded { entry: LoreEntry; initial: LoreDraft; controller: DraftController<LoreDraft, LoreEntry> }
 
 /** Opens a lore entry for editing, preferring unsaved text still held by its draft controller. */
-async function loadLore(id: string): Promise<Loaded> {
+export async function loadLore(id: string): Promise<Loaded> {
   const key = `lore:${id}`;
   await drafts.settled();
   const held = drafts.get<LoreDraft, LoreEntry>(key);
@@ -236,9 +236,10 @@ export function LoreView({ project, go }: { project: Project; go(path: string): 
   );
 }
 
-function LoreEditor({ loaded, onSaved, onDelete, busy, autoFocus, project, go, onSelectLore }: {
+export function LoreEditor({ loaded, onSaved, onDelete, busy, autoFocus, project, go, onSelectLore, onMetadataBusy }: {
   loaded: Loaded; onSaved(e: LoreEntry): void; onDelete(): void; busy: boolean; autoFocus: { current: boolean };
   project: Project; go(path: string): void; onSelectLore(id: string): void;
+  onMetadataBusy?(busy:boolean):void;
 }) {
   const { controller, initial, entry } = loaded;
   const [type, setType] = useState<LoreType>(initial.type);
@@ -249,6 +250,16 @@ function LoreEditor({ loaded, onSaved, onDelete, busy, autoFocus, project, go, o
   const [body, setBody] = useState(initial.body);
   const [replace, setReplace] = useState<ReplaceTarget | null>(null);
   const [replaceNote, setReplaceNote] = useState<string | null>(null);
+  const [referenceBusy,setReferenceBusy]=useState(false);
+  const prepareReference=async(other?:{type:LinkEndpointType;id:string})=>{
+    await controller.flush();
+    if(controller.state!=='saved')throw new Error('Resolve this lore entry’s save problem before changing references.');
+    if(other?.type==='note'){
+      const held=drafts.get(`note:${other.id}`);await held?.flush();
+      if(held&&held.state!=='saved')throw new Error('The referenced idea has an unsaved edit. Resolve its save problem first.');
+    }
+  };
+  const referencesBusy=(value:boolean)=>{setReferenceBusy(value);onMetadataBusy?.(value);};
 
   /** The entry is saved first, so the preview uses the title that is stored (the canonical name), not text still being typed. */
   const openReplace = async (mode: 'canonical' | 'text'): Promise<void> => {
@@ -288,26 +299,26 @@ function LoreEditor({ loaded, onSaved, onDelete, busy, autoFocus, project, go, o
         exportText={() => [title, `Type: ${type}`, `Aliases: ${aliases}`, `Tags: ${tags}`, '', body].join('\n')} />
       <div className="field-grid">
         <label htmlFor="lore-title">Title</label>
-        <input id="lore-title" type="text" maxLength={300} value={title} aria-invalid={!title.trim()} onChange={(e) => { setTitle(e.target.value); push({ title: e.target.value }); }} />
+        <input id="lore-title" type="text" disabled={referenceBusy} maxLength={300} value={title} aria-invalid={!title.trim()} onChange={(e) => { setTitle(e.target.value); push({ title: e.target.value }); }} />
         <label htmlFor="lore-type">Type</label>
-        <select id="lore-type" value={type} onChange={(e) => { setType(e.target.value as LoreType); push({ type: e.target.value as LoreType }); }}>
+        <select id="lore-type" disabled={referenceBusy} value={type} onChange={(e) => { setType(e.target.value as LoreType); push({ type: e.target.value as LoreType }); }}>
           {LORE_TYPES.map((t) => <option key={t} value={t}>{LORE_TYPE_LABELS[t]}</option>)}
         </select>
         {type === 'custom' && (
           <>
             <label htmlFor="lore-custom-type">Custom type name</label>
-            <input id="lore-custom-type" type="text" maxLength={60} value={customType} onChange={(e) => { setCustomType(e.target.value); push({ customType: e.target.value }); }} />
+            <input id="lore-custom-type" type="text" disabled={referenceBusy} maxLength={60} value={customType} onChange={(e) => { setCustomType(e.target.value); push({ customType: e.target.value }); }} />
           </>
         )}
         <label htmlFor="lore-aliases">Aliases (comma separated)</label>
-        <input id="lore-aliases" type="text" value={aliases} onChange={(e) => { setAliases(e.target.value); push({ aliases: e.target.value }); }} />
+        <input id="lore-aliases" type="text" disabled={referenceBusy} value={aliases} onChange={(e) => { setAliases(e.target.value); push({ aliases: e.target.value }); }} />
         <label htmlFor="lore-tags">Tags (comma separated)</label>
-        <input id="lore-tags" type="text" value={tags} onChange={(e) => { setTags(e.target.value); push({ tags: e.target.value }); }} />
+        <input id="lore-tags" type="text" disabled={referenceBusy} value={tags} onChange={(e) => { setTags(e.target.value); push({ tags: e.target.value }); }} />
         <label htmlFor="lore-body">Description</label>
-        <textarea id="lore-body" rows={10} value={body} onChange={(e) => { setBody(e.target.value); push({ body: e.target.value }); }} />
+        <textarea id="lore-body" rows={10} disabled={referenceBusy} value={body} onChange={(e) => { setBody(e.target.value); push({ body: e.target.value }); }} />
       </div>
       <div className="dialog-actions">
-        <button type="button" disabled={busy} onClick={onDelete}>Delete entry</button>
+        <button type="button" disabled={busy||referenceBusy} onClick={onDelete}>Delete entry</button>
         <span className="muted">Deleting is recoverable from “Recently deleted”.</span>
       </div>
       <section className="lore-replace" aria-label="Change wording in the manuscript">
@@ -322,7 +333,7 @@ function LoreEditor({ loaded, onSaved, onDelete, busy, autoFocus, project, go, o
       <LoreEvidencePanel loreId={entry.id} projectId={project.id} openDocument={(documentId) => openInTab(project.id, 'manuscript', documentId, go)} />
       {replace && <ReplaceDialog target={replace} onClose={() => setReplace(null)} />}
       <ProvenancePanel kind="lore" id={entry.id} onOpenNote={(noteId) => void openInTab(project.id, 'brainstorm', noteId, go).catch(() => undefined)} />
-      <LinksPanel projectId={project.id} type="lore" id={entry.id} allow={LINK_KINDS} onOpen={openLink} />
+      <LinksPanel projectId={project.id} type="lore" id={entry.id} allow={LINK_KINDS} onOpen={openLink} disabled={busy||referenceBusy} beforeChange={prepareReference} onBusyChange={referencesBusy}/>
     </div>
   );
 }

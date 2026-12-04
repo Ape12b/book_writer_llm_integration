@@ -1,14 +1,17 @@
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, session, shell } from 'electron';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { isCommandName, type ExportFormat } from '@nocturne/domain';
-import { ChatService, ConnectionTester, KnowledgeService } from '@nocturne/ai';
+import { ChatService, ConnectionTester, KnowledgeService, JournalSummaryService } from '@nocturne/ai';
 import { DocxService, EpubSearchRunner, EpubService, ExportService, ImportService, PdfAssets, PdfRunner, StagingService } from '@nocturne/documents';
 import { loadExportManuscript, openStore, probeSqlite, type Store } from '@nocturne/storage';
 import { createCommands, dispatch } from './commands';
+import { testClock } from './test-clock';
 import { safeStorageCipher } from './credentials';
 import { GroveRuntime } from './grove';
-import { createExternalLinkGate } from './external-links';
+import { createExternalLinkGate, testOpener } from './external-links';
+import { createBooksSearchProbe } from './books-search-connection';
+import { appendFileSync } from 'node:fs';
 import { installCloseGuard, type CloseGuard } from './close-guard';
 import { runUiSmoke } from './smoke-ui';
 import { resolveSmokeMode } from './smoke-guard';
@@ -50,6 +53,7 @@ let store: Store;
 let imports: ImportService;
 let staging: StagingService;
 let grove: GroveRuntime;
+let summaries:JournalSummaryService|undefined;
 let knowledge: KnowledgeService;
 let chat: ChatService;
 let mainWindow: BrowserWindow | null = null;
@@ -92,7 +96,7 @@ const exportPicker = {
     return r.canceled || !r.filePath ? null : r.filePath;
   }
 };
-const externalLinks = createExternalLinkGate((url) => shell.openExternal(url));
+const externalLinks = createExternalLinkGate(testOpener(app.isPackaged, process.env, (f, l) => appendFileSync(f, l)) ?? ((url) => shell.openExternal(url)));
 const isTrusted = (url: string): boolean => (devUrl ? url.startsWith(devUrl) : url.startsWith('file://'));
 
 function registerIpc(): void {
@@ -136,7 +140,7 @@ async function createWindow(): Promise<BrowserWindow> {
     minHeight: 600,
     show: !isSmoke,
     backgroundColor: '#12102b',
-    title: 'Nocturne',
+    title: 'Plunder & Prose',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -162,7 +166,7 @@ async function createWindow(): Promise<BrowserWindow> {
 /** Exercises the real renderer -> preload -> IPC -> storage path. Phase 'write' then 'read' in a second process proves restart durability. */
 async function runSmoke(win: BrowserWindow): Promise<void> {
   const requested = process.env.NOCTURNE_SMOKE_PHASE ?? 'write';
-  if (['a', 'b', 'c', 'noart', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'l1', 'l2', 'l3', 'l4', 'i1', 'i2', 'r1', 'r2', 'c1', 'c2', 'c3', 'p1', 'p2', 'd1', 'd2', 'g1', 'g2', 'g3', 's1', 's2', 'n1', 'n2', 'k1', 'k2', 't1', 't2'].includes(requested)) {
+  if (['a', 'b', 'b1', 'c', 'noart', 'v1', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'l1', 'l2', 'l3', 'l4', 'i1', 'i2', 'r1', 'r2', 'c1', 'c2', 'c3', 'p1', 'p2', 'd1', 'd2', 'g1', 'g2', 'g3', 's1', 's2', 'n1', 'n2', 'k1', 'k2', 't1', 't2'].includes(requested)) {
     const checks = await runUiSmoke(win, requested, { store, closeGuard: closeGuard!, isolatedDataDir: smokeDataDir!, imports, importPicker, stagingPicker, staging, exportPicker, pdfRunner: pdfRunner!, commands, grove, chat, knowledge, externalLinks });
     if (checks.some((c) => !c.ok)) await diag?.capture('failed checks: ' + checks.filter((c) => !c.ok).map((c) => c.name).join('; '));
     console.log('NOCTURNE_SMOKE_RESULT ' + JSON.stringify({ phase: requested, packaged: app.isPackaged, checks }));
@@ -172,7 +176,7 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
   const script = `(async () => {
     const n = window.nocturne;
     for (let i = 0; i < 100 && !document.querySelector('h1'); i++) await new Promise((r) => setTimeout(r, 100));
-    const out = { heading: document.querySelector('h1')?.textContent, nodeLeak: typeof require + typeof process };
+    const out = { heading: document.querySelector('h1')?.textContent ?? document.title, nodeLeak: typeof require + typeof process };
     out.info = await n.invoke('app:info');
     if (${JSON.stringify(phase)} === 'write') {
       out.created = await n.invoke('project:create', { title: 'Smoke project', clientRequestId: 'smoke-1' });
@@ -226,6 +230,7 @@ app.whenReady().then(async () => {
   if (interrupted > 0) console.warn('[nocturne] interrupted indexing job(s) marked failed (resumable)');
   // Contextual assistance: every request re-checks approvals before retrieval and again before it is sent (see packages/ai/src/chat/service.ts).
   chat = new ChatService({ store, knowledge });
+  summaries=new JournalSummaryService({store,isForegroundBusy:()=>chat.hasActiveRuns()});
   const unfinished = chat.recover();
   if (unfinished > 0) console.warn('[nocturne] interrupted assistant answer(s) kept as incomplete');
   // Persisted word counts (derived data): documents without a fresh count (first start after the upgrade, or a counting-rules change) are recounted in the
@@ -234,7 +239,7 @@ app.whenReady().then(async () => {
   // Persisted lore mention index (derived data): the same catch-up for documents without a fresh index (first start after the upgrade, a mention
   // contract version change, or lore edited while the app was closed).
   void store.mentions.catchUp().catch((err: unknown) => console.warn('[nocturne] background mention index rebuild failed', String(err)));
-  commands = createCommands({ store, appInfo, imports, grove, knowledge, chat, epub: epubService, docx: docxService, exports: new ExportService({ load: (id) => loadExportManuscript(store.projects, store.documents, id, store.acts) }), pickExportPath: (f, n) => exportPicker.pick(f, n), pdf: { runner: pdfRunner, assets: pdfAssets }, epubSearch: { search: (a, r, q) => epubSearch!.search(a, r, q), cancel: () => epubSearch?.cancel() }, pickImportFiles: () => importPicker.pick(), staging, pickStagingPath: (m) => stagingPicker.pick(m) });
+  commands = createCommands({ now: testClock(app.isPackaged, process.env) ?? undefined, store, appInfo, imports, grove, knowledge, chat, summaries, epub: epubService, docx: docxService, exports: new ExportService({ load: (id) => loadExportManuscript(store.projects, store.documents, id, store.acts) }), pickExportPath: (f, n) => exportPicker.pick(f, n), pdf: { runner: pdfRunner, assets: pdfAssets }, epubSearch: { search: (a, r, q) => epubSearch!.search(a, r, q), cancel: () => epubSearch?.cancel() }, pickImportFiles: () => importPicker.pick(), openBooksSearch: (u) => externalLinks.openBooksSearch(u), isOnline: () => net.isOnline(), checkBooksSearchReachable: createBooksSearchProbe((url, init) => net.fetch(url, init)), staging, pickStagingPath: (m) => stagingPicker.pick(m) });
   hardenSession();
   registerIpc();
   const win = await createWindow();
@@ -252,6 +257,8 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  summaries?.dispose();
+  chat?.dispose();
   staging?.discardAll();
   knowledge?.dispose();
   epubSearch?.dispose();

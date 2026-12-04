@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Collection, LibraryEntry, RemovalMode, RemovedEntry } from '@nocturne/domain';
 import { call } from '../app/api';
+import { combinedSaves } from '../app/combinedSaves';
+import { dirtyForms } from '../app/navGuard';
 
 /** Modal dialog. Escape closes only this dialog (it never navigates). */
 export function ModalDialog({ title, titleId, onClose, children }: { title: string; titleId: string; onClose(): void; children: ReactNode }) {
@@ -20,53 +22,69 @@ export function ModalDialog({ title, titleId, onClose, children }: { title: stri
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong');
 
-export function RemoveDialog({ entry, onClose, onDone }: { entry: LibraryEntry; onClose(): void; onDone(removed: RemovedEntry): void }) {
+/** Shared by the book dialog and the writing-project picker; it never opens a second modal. */
+export function RemovalControls({ entry, onClose, onDone, onBusyChange }: { entry: LibraryEntry; onClose(): void; onDone(removed: RemovedEntry): void; onBusyChange?(busy:boolean):void }) {
   const imported = entry.kind === 'imported';
   const [mode, setMode] = useState<RemovalMode>(imported ? 'catalog' : 'project');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
+    if(busyRef.current)return;
+    busyRef.current=true;
     setBusy(true);
+    onBusyChange?.(true);
     setError(null);
     try {
+      if(!imported){
+        if(dirtyForms().length>0)throw new Error('Finish or cancel your unsaved forms before deleting a project. Your changes are still here.');
+        if(await combinedSaves.flushAllAndCount()>0)throw new Error('Some writing or journal changes could not be saved. Resolve them before deleting this project.');
+      }
       onDone(await call('library:remove', { itemId: entry.id, mode }));
     } catch (e) {
       setError(errText(e));
-      setBusy(false);
+    } finally {
+      busyRef.current=false;setBusy(false);onBusyChange?.(false);
     }
   }
 
   return (
-    <ModalDialog title={`Remove “${entry.title}”`} titleId="remove-title" onClose={onClose}>
+    <>
       {imported ? (
-        <fieldset className="remove-choices">
-          <legend>What should be removed?</legend>
+        <fieldset className="remove-choices" disabled={busy}>
+          <legend>Choose what to delete</legend>
           <label>
             <input type="radio" name="remove-mode" value="catalog" checked={mode === 'catalog'} onChange={() => setMode('catalog')} />
-            <span><strong>Remove from the Library only.</strong> The stored copy of the file stays in Nocturne&rsquo;s storage. You can restore the book from Removed.</span>
+            <span><strong>Delete from the Library only.</strong> Keep the stored copy. Restore the book from Removed whenever you need it.</span>
           </label>
           <label>
             <input type="radio" name="remove-mode" value="original" checked={mode === 'original'} onChange={() => setMode('original')} />
-            <span><strong>Remove and move the stored original to the trash.</strong> You can restore both from Removed until you delete them permanently there.</span>
+            <span><strong>Also move the stored copy to trash.</strong> Restore both from Removed until you explicitly delete them permanently there.</span>
           </label>
         </fieldset>
       ) : (
         <p>
-          <strong>This moves the written work and its whole project to Removed.</strong> Chapters, scenes, lore and brainstorming notes are hidden, not deleted,
-          and everything comes back when you restore it.
+          <strong>This moves the project and its book to Removed.</strong> Chapters, scenes, lore, journal entries and their references stay together. Restore brings everything back.
         </p>
       )}
       <p className="muted">
-        {imported ? 'The file you originally imported, outside Nocturne, is never changed or deleted.' : 'Nothing is erased in this step.'}
+        {imported ? 'The file you originally imported, outside Prose & Plunder, is never changed or deleted.' : 'Nothing is erased in this step.'}
       </p>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="dialog-actions">
-        <button type="button" data-action="confirm-remove" disabled={busy} onClick={() => void submit()}>Remove</button>
-        <button type="button" className="secondary" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="button" className="danger" data-action="confirm-remove" disabled={busy} onClick={() => void submit()}>{busy?'Deleting…':imported?'Delete book':'Delete project'}</button>
+        <button type="button" className="secondary" autoFocus disabled={busy} onClick={onClose}>Cancel</button>
       </div>
-    </ModalDialog>
+    </>
   );
+}
+
+export function RemoveDialog({entry,onClose,onDone}:{entry:LibraryEntry;onClose():void;onDone(removed:RemovedEntry):void}) {
+  const [busy,setBusy]=useState(false);
+  return <ModalDialog title={`Delete ${entry.kind==='imported'?'book':'project'} “${entry.title}”?`} titleId="remove-title" onClose={()=>{if(!busy)onClose();}}>
+    <RemovalControls entry={entry} onClose={onClose} onDone={onDone} onBusyChange={setBusy}/>
+  </ModalDialog>;
 }
 
 export function PurgeDialog({ entry, onClose, onDone }: { entry: RemovedEntry; onClose(): void; onDone(): void }) {
@@ -86,8 +104,8 @@ export function PurgeDialog({ entry, onClose, onDone }: { entry: RemovedEntry; o
   return (
     <ModalDialog title={`Delete “${entry.title}” permanently?`} titleId="purge-title" onClose={onClose}>
       <p>
-        <strong>This cannot be undone.</strong> The stored copy of the book and its Library entry are deleted from Nocturne.
-        The file you originally imported, outside Nocturne, is not affected.
+        <strong>This cannot be undone.</strong> The stored copy of the book and its Library entry are deleted from Prose &amp; Plunder.
+        The file you originally imported, outside Prose &amp; Plunder, is not affected.
       </p>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="dialog-actions">

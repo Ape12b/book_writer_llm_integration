@@ -26,13 +26,39 @@ export async function ensureWindowFocus(win: BrowserWindow, timeoutMs = 5000): P
   const has = (): Promise<boolean> => win.webContents.executeJavaScript('document.hasFocus()') as Promise<boolean>;
   if (await has()) return false;
   const end = Date.now() + timeoutMs;
+  let clickedMainDocument=false;
   while (Date.now() < end) {
     if (win.isMinimized()) win.restore();
     win.show(); win.focus(); win.webContents.focus();
     await new Promise((r) => setTimeout(r, 100));
     if (await has()) { console.log('SMOKE_NOTE window had lost OS focus; restored it'); return true; }
+    // Chromium can keep input focus on a ship iframe that was just removed, even while its BrowserWindow is focused.
+    // Use real pointer input on a noninteractive heading to return to the main document, then require hasFocus() again.
+    // This never clicks through another OS window, a modal dialog, a link or an editable control.
+    if(!clickedMainDocument&&win.isFocused()){
+      const point=await win.webContents.executeJavaScript(`(() => {
+        if(document.querySelector('dialog[open]'))return null;
+        for(const heading of document.querySelectorAll('#workspace-heading, #academy-heading')){
+          if(!heading.checkVisibility({checkVisibilityCSS:true,checkOpacity:true}))continue;
+          const r=heading.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+          if(r.width<20||r.height<10||x<0||y<0||x>=innerWidth||y>=innerHeight)continue;
+          const hit=document.elementFromPoint(x,y);
+          if(hit&&heading.contains(hit)&&!hit.closest('button,a,summary,label,input,textarea,select,[contenteditable="true"]'))return{x,y};
+        }
+        return null;
+      })()`) as {x:number;y:number}|null;
+      if(point){
+        clickedMainDocument=true;
+        const x=Math.round(point.x),y=Math.round(point.y);
+        win.webContents.sendInputEvent({type:'mouseMove',x,y});
+        win.webContents.sendInputEvent({type:'mouseDown',x,y,button:'left',clickCount:1});
+        win.webContents.sendInputEvent({type:'mouseUp',x,y,button:'left',clickCount:1});
+        await new Promise(resolve=>setTimeout(resolve,100));
+        if(await has()){console.log('SMOKE_NOTE restored main-document focus with a neutral heading click after leaving a child frame');return true;}
+      }
+    }
   }
-  throw new Error(`The window lost OS focus and did not get it back within ${timeoutMs}ms (another program is holding the foreground).`);
+  throw new Error(`The document did not regain focus within ${timeoutMs}ms (window focused=${win.isFocused()}, web contents focused=${win.webContents.isFocused()}, main frame focused=${win.webContents.focusedFrame===win.webContents.mainFrame}, focused frame detached=${win.webContents.focusedFrame?.detached??'none'}).`);
 }
 
 export function installDiagnostics(win: BrowserWindow, phase: string, getStore: () => Store | undefined): Diagnostics {

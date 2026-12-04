@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  AppError, LORE_TYPE_LABELS, MAX_BODY, MAX_TITLE, bodyToParagraphs, isLinkEndpointType, isLoreType, matchesQuery,
+  AppError, LORE_TYPE_LABELS, MAX_BODY, MAX_TITLE, bodyToParagraphs, brainstormSearchText, isLinkEndpointType, isLoreType, matchesQuery,
   normalizeList, orderEndpoints,
   type BrainstormNote, type EditorDoc, type LinkEndpointType, type LinkView, type LoreDraft, type LoreEntry, type LoreFilter,
   type LoreType, type NoteDraft, type NoteFilter, type PromotionRequest, type PromotionResult, type PromotionTargetKind,
@@ -8,6 +8,7 @@ import {
 } from '@nocturne/domain';
 import { type Db, type Row, all, get, now, run, transaction } from './db';
 import { insertDocument } from './documents';
+import { NotePlacementRepository } from './note-placements';
 
 const MAX_LIST = 2000;
 
@@ -56,6 +57,8 @@ export function rowToNote(r: Row): BrainstormNote {
     projectId: r.project_id as string,
     title: r.title as string,
     body: r.body as string,
+    adaptation: (r.adaptation as string | null) ?? '',
+    purpose:r.purpose==='reference'?'reference':'idea',
     tags: jsonList(r.tags_json),
     createdAt: r.created_at as string,
     updatedAt: r.updated_at as string,
@@ -187,15 +190,28 @@ export class LoreRepository {
 }
 
 function cleanNote(input: Partial<NoteDraft>, base?: BrainstormNote): NoteDraft {
+  const purpose=input.purpose ?? base?.purpose ?? 'idea';
+  if(purpose!=='idea'&&purpose!=='reference') throw new AppError('VALIDATION','Choose idea or reference');
   return {
     title: cleanTitle(input.title ?? base?.title),
     body: cleanBody(input.body ?? base?.body ?? ''),
+    adaptation: cleanBody(input.adaptation ?? base?.adaptation ?? ''),
+    purpose,
     tags: normalizeList(input.tags ?? base?.tags ?? [])
   };
 }
 
 export class NoteRepository {
   constructor(private readonly db: Db) {}
+
+  /** Only user-authored fields and destination labels enter approved note retrieval; original reference material stays separate. */
+  searchText(id:string):string {
+    const note = this.get(id);
+    const labels = new NotePlacementRepository(this.db).list(id).filter(p => p.state === 'ok').map(p => `${p.target.kind}: ${p.targetTitle}`);
+    const references = new LinkRepository(this.db).list('note',id).filter(link => !link.otherDeleted)
+      .map(link => `${link.otherKind}: ${link.otherTitle}${link.label ? ` (${link.label})` : ''}`);
+    return brainstormSearchText(note,labels,references);
+  }
 
   create(input: Partial<NoteDraft> & { projectId: string }): BrainstormNote {
     const d = cleanNote(input);
@@ -206,13 +222,15 @@ export class NoteRepository {
       run(this.db,
         `INSERT INTO brainstorm_notes (id,project_id,title,body,tags_json,created_at,updated_at,revision) VALUES (?,?,?,?,?,?,?,1)`,
         id, input.projectId, d.title, d.body, JSON.stringify(d.tags), ts, ts);
+      run(this.db, 'INSERT INTO note_details (note_id,adaptation) VALUES (?,?)',id,d.adaptation ?? '');
+      run(this.db,'INSERT INTO note_purposes(note_id,purpose) VALUES (?,?)',id,d.purpose ?? 'idea');
       run(this.db, 'UPDATE projects SET updated_at=? WHERE id=?', ts, input.projectId);
       return this.get(id);
     });
   }
 
   get(id: string, opts: { includeDeleted?: boolean } = {}): BrainstormNote {
-    const r = get(this.db, `SELECT * FROM brainstorm_notes WHERE id = ?${opts.includeDeleted ? '' : ' AND deleted_at IS NULL'}`, id);
+    const r = get(this.db, `SELECT n.*,d.adaptation,p.purpose FROM brainstorm_notes n LEFT JOIN note_details d ON d.note_id=n.id LEFT JOIN note_purposes p ON p.note_id=n.id WHERE n.id = ?${opts.includeDeleted ? '' : ' AND n.deleted_at IS NULL'}`, id);
     if (!r) throw new AppError('NOT_FOUND', 'Note not found');
     return rowToNote(r);
   }
@@ -221,14 +239,14 @@ export class NoteRepository {
   list(projectId: string, filter: NoteFilter = {}): BrainstormNote[] {
     const q = typeof filter.query === 'string' ? filter.query.slice(0, 200) : undefined;
     const tag = filter.tag?.toLocaleLowerCase();
-    return all(this.db, 'SELECT * FROM brainstorm_notes WHERE project_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC, id', projectId)
+    return all(this.db, 'SELECT n.*,d.adaptation,p.purpose FROM brainstorm_notes n LEFT JOIN note_details d ON d.note_id=n.id LEFT JOIN note_purposes p ON p.note_id=n.id WHERE n.project_id = ? AND n.deleted_at IS NULL ORDER BY n.updated_at DESC,n.id', projectId)
       .map(rowToNote)
-      .filter((n) => (!tag || n.tags.some((t) => t.toLocaleLowerCase() === tag)) && matchesQuery(q, n.title, n.body, n.tags.join('\n')))
+      .filter((n) => (!tag || n.tags.some((t) => t.toLocaleLowerCase() === tag)) && (!q || matchesQuery(q,n.title,this.searchText(n.id))))
       .slice(0, MAX_LIST);
   }
 
   listDeleted(projectId: string): BrainstormNote[] {
-    return all(this.db, 'SELECT * FROM brainstorm_notes WHERE project_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC', projectId).map(rowToNote);
+    return all(this.db, 'SELECT n.*,d.adaptation,p.purpose FROM brainstorm_notes n LEFT JOIN note_details d ON d.note_id=n.id LEFT JOIN note_purposes p ON p.note_id=n.id WHERE n.project_id = ? AND n.deleted_at IS NOT NULL ORDER BY n.deleted_at DESC', projectId).map(rowToNote);
   }
 
   update(id: string, expectedRevision: number, patch: Partial<NoteDraft>): BrainstormNote {
@@ -243,6 +261,8 @@ export class NoteRepository {
         `UPDATE brainstorm_notes SET title=?, body=?, tags_json=?, updated_at=?, revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL`,
         d.title, d.body, JSON.stringify(d.tags), ts, id, cur.revision);
       if (changed !== 1) throw new AppError('CONFLICT', 'This note changed during the save', { currentRevision: cur.revision });
+      run(this.db,'INSERT INTO note_details(note_id,adaptation) VALUES (?,?) ON CONFLICT(note_id) DO UPDATE SET adaptation=excluded.adaptation',id,d.adaptation ?? '');
+      run(this.db,'INSERT INTO note_purposes(note_id,purpose) VALUES (?,?) ON CONFLICT(note_id) DO UPDATE SET purpose=excluded.purpose',id,d.purpose ?? 'idea');
       run(this.db, 'UPDATE projects SET updated_at=? WHERE id=?', ts, cur.projectId);
       return this.get(id);
     });

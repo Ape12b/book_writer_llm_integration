@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'">
+  <title>The crew · Prose &amp; Plunder</title>
+  <link rel="stylesheet" href="./scene.css">
+</head>
+<body class="crew-standalone-page" data-crew-standalone>
+  <main class="crew-viewer" data-crew-viewport data-character="captain" data-status="loading" data-reduced="false" data-paused="false" data-hidden="false" aria-label="Crew character viewer" aria-busy="true">
+    <h1 class="sr-only">A member of the cursed crew</h1>
+    <canvas id="crew-canvas" tabindex="-1" role="img" aria-hidden="true" aria-label="Petrified body of the Captain. Drag to rotate. Scroll to zoom. Arrow keys rotate, plus and minus zoom, Home resets the view." aria-describedby="view-hint"></canvas>
+    <div class="crew-atmosphere" aria-hidden="true"><span class="crew-mist crew-mist-far"></span><span class="crew-mist crew-mist-near"></span><span class="crew-loading-seal"></span></div>
+    <p id="view-hint" class="view-hint">Drag to rotate · Scroll to zoom · Arrow keys · + / −</p>
+    <div id="viewer-status" class="viewer-status" role="status" aria-live="polite">
+      <p id="status-message">Loading the Captain…</p>
+      <button id="retry-model" type="button" hidden>Try again</button>
+    </div>
+    <div class="view-controls" role="group" aria-label="Character view">
+      <button type="button" data-view="left" disabled>Rotate left</button>
+      <button type="button" data-view="right" disabled>Rotate right</button>
+      <button type="button" data-view="in" disabled>Zoom in</button>
+      <button type="button" data-view="out" disabled>Zoom out</button>
+      <button type="button" data-view="reset" disabled>Reset view</button>
+    </div>
+    <div id="render-state" hidden aria-hidden="true" data-character="captain" data-status="loading" data-model-count="0" data-first-frame-committed="false" data-reduced="false" data-paused="false" data-yaw="0" data-pitch="0" data-zoom="1" data-render-count="0"></div>
+  </main>
+  <script type="module" src="./scene.js"></script>
+</body>
+</html>

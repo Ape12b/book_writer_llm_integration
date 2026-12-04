@@ -1,0 +1,30 @@
+{
+  "windmill": [
+    0.5032584071159363,
+    0.19550025463104248
+  ],
+  "monk": [
+    0.651363730430603,
+    0.45896095037460327
+  ],
+  "rotorRect": [
+    0.39001922845840453,
+    0.08185534715652465,
+    0.22647841691970827,
+    0.22728981494903566
+  ],
+  "frames": 24,
+  "size": 1800,
+  "source_saved": false,
+  "memory": {
+    "working_set_bytes": 5591252992,
+    "peak_working_set_bytes": 8245899264,
+    "private_commit_bytes": 8093442048,
+    "peak_private_commit_bytes": 15370371072
+  },
+  "system": {
+    "total_gib": 31.734722137451172,
+    "available_gib": 7.315601348876953,
+    "load_percent": 76
+  }
+}

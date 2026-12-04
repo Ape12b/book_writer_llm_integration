@@ -1,0 +1,40 @@
+/* Layered 2D portrait: head, torso and fist have independent pivots. */
+.captain-animated-portrait{overflow:hidden;contain:layout paint}
+.captain-puppet{position:absolute;inset:5px 5px 0;transform-origin:52% 94%;will-change:transform}
+.captain-painted-pose,.captain-piece,.captain-blink-piece{position:absolute;inset:0}
+.captain-painted-pose{opacity:0;transition:opacity .28s ease;pointer-events:none}
+.captain-painted-pose[data-active=true]{opacity:1}
+.captain-piece,.captain-blink-piece{mask-size:contain;mask-repeat:no-repeat;mask-position:center bottom;-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center bottom}
+.captain-animated-portrait .captain-piece img{animation:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;transition:none}
+.captain-body-piece{transform-origin:51% 95%}
+.captain-head-piece{transform-origin:62% 48%;z-index:2}
+.captain-hand-piece{transform-origin:27% 87%;z-index:3}
+.captain-blink-piece{opacity:0;z-index:2}
+.captain-eye-light{position:absolute;z-index:1;inset:0;width:100%;height:100%;fill:#e6a145;opacity:.16;filter:drop-shadow(0 0 9px #cf6d24)}
+.captain-animated-portrait[data-performance=idle] .captain-body-piece{animation:captain-coat-breath 5.8s ease-in-out infinite}
+.captain-animated-portrait[data-performance=idle] .captain-head-piece{animation:captain-watch 8.6s ease-in-out infinite}
+.captain-animated-portrait[data-performance=idle] .captain-hand-piece{animation:captain-resting-hand 10.2s ease-in-out infinite}
+.captain-animated-portrait[data-performance=idle] .captain-blink-piece{animation:captain-blink 7.2s linear infinite}
+.captain-animated-portrait[data-performance=idle] .captain-eye-light{animation:captain-ember 4.8s ease-in-out infinite}
+@keyframes captain-coat-breath{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1px) scale(1.007,1.014)}}
+@keyframes captain-watch{0%,100%{transform:translate(0,0) rotate(0)}32%{transform:translate(1px,-2px) rotate(-1.1deg)}64%{transform:translate(-1px,-1px) rotate(.8deg)}}
+@keyframes captain-resting-hand{0%,70%,100%{transform:rotate(0)}79%{transform:translateY(-1px) rotate(-.8deg)}87%{transform:rotate(.3deg)}}
+@keyframes captain-blink{0%,43%,46%,100%{opacity:0}44%,45%{opacity:1}}
+@keyframes captain-ember{0%,100%{opacity:.12}50%{opacity:.32}}
+.captain-animated-portrait[data-performance=rebuke] .captain-puppet{animation:captain-lean 2.4s cubic-bezier(.3,.05,.3,1) 1}
+.captain-animated-portrait[data-performance=rebuke] .captain-head-piece{animation:captain-head-rebuke 2.4s ease-out 1}
+.captain-animated-portrait[data-performance=rebuke] .captain-hand-piece{animation:captain-fist-knock 2.4s ease-out 1}
+.captain-animated-portrait[data-performance=rebuke] .captain-eye-light{opacity:.5}
+@keyframes captain-lean{0%,100%{transform:translateY(0) scale(1)}22%{transform:translateY(-2px) scale(1.055)}39%{transform:translateY(3px) scale(1.065)}46%{transform:translateY(-1px) scale(1.055)}75%{transform:translateY(0) scale(1.025)}}
+@keyframes captain-head-rebuke{0%,100%{transform:rotate(0)}20%{transform:translate(1px,-2px) rotate(-2.6deg)}41%{transform:translateY(2px) rotate(2.2deg)}60%{transform:rotate(-1.4deg)}78%{transform:rotate(.4deg)}}
+@keyframes captain-fist-knock{0%,100%{transform:translateY(0) rotate(0)}22%{transform:translate(-2px,-10px) rotate(-9deg)}34%{transform:translate(-1px,-12px) rotate(-11deg)}39%{transform:translateY(3px) rotate(1deg)}46%{transform:translateY(-2px) rotate(-2deg)}58%,80%{transform:translateY(0) rotate(0)}}
+.captain-impact-dust{position:absolute;left:20%;bottom:1%;width:35%;height:10%;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 25% 85%,#b9a58066,transparent 34%),radial-gradient(ellipse at 66% 80%,#b9a58044,transparent 29%);filter:blur(2px)}
+.captain-animated-portrait[data-performance=rebuke] .captain-impact-dust{animation:captain-dust 2.4s ease-out 1}
+@keyframes captain-dust{0%,36%,100%{opacity:0;transform:translateY(0) scale(.7)}41%{opacity:.45}66%{opacity:0;transform:translateY(-10px) scale(1.4)}}
+.captain-heading{display:flex;align-items:center;justify-content:space-between;gap:9px;flex:none;padding-bottom:11px;border-bottom:1px solid #b4955f55}
+.captain-panel .captain-heading h2{border:0;padding:0;font-size:26px}
+.captain-preview-controls{display:flex;align-items:center;gap:8px;margin:0;flex:none}
+.captain-workspace .captain-preview-controls button{padding:4px 8px;font-size:11px;background:transparent;border-color:#b4955f55}
+.captain-animated-portrait[data-frozen=true] *{animation:none!important;transition:none!important;transform:none!important}
+.captain-animated-portrait[data-frozen=true] .captain-blink-piece{opacity:0}
+@media(prefers-reduced-motion:reduce){.captain-animated-portrait *{animation:none!important;transition:none!important;transform:none!important}}

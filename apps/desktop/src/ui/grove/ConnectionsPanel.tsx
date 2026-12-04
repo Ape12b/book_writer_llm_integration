@@ -35,7 +35,7 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
   selected: string | 'new' | null;
   onSelect(id: string | 'new' | null): void;
   refresh(): Promise<ConnectionView[]>;
-  /** Opens the Knowledge tab, where the embedding model Nocturne uses for indexing and searching is chosen (through the unsaved-changes guard). */
+  /** Opens the Knowledge tab, where the embedding model Prose & Plunder uses for indexing and searching is chosen (through the unsaved-changes guard). */
   openKnowledge(): void;
 }) {
   const current = selected && selected !== 'new' ? connections.find((c) => c.connection.id === selected) ?? null : null;
@@ -46,7 +46,7 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  /** The embedding model to try in "Test embedding". It is NOT saved with the connection: the model Nocturne uses to index sources is the single setting in the Knowledge tab. */
+  /** The embedding model to try in "Test embedding". It is NOT saved with the connection: the model Prose & Plunder uses to index sources is the single setting in the Knowledge tab. */
   const [embedModel, setEmbedModel] = useState('');
   /** The Knowledge-tab embedding setting (read only here), so the form can show and prefill it instead of keeping a second copy. */
   const [embeddingView, setEmbeddingView] = useState<EmbeddingView | null>(null);
@@ -328,8 +328,8 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
         {connections.length === 0 ? (
           <div className="empty" data-empty="connections">
             <p><strong>No model connections yet.</strong></p>
-            <p className="muted">A connection points Nocturne at a model server that is already running, on this computer or online. Nocturne does not start, install or fetch models.</p>
-            <p className="muted">Reading, writing and the Library work fully without any connection.</p>
+            <p className="muted">Connect a model running on this computer or an online service. Choose a provider, enter its address and select a chat model.</p>
+            <p className="muted small">The app does not start, install or fetch models. Your books and writing work without a connection.</p>
           </div>
         ) : (
           <ul className="item-list" aria-label="Saved connections">
@@ -348,30 +348,25 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
 
       <section className="grove-detail" aria-labelledby="conn-form-heading">
         {selected === null ? (
-          <div className="empty"><h2 id="conn-form-heading">Choose or create a connection</h2><p className="muted">Pick a connection from the list to edit and test it, or create a new one.</p></div>
+          <div className="empty grove-start"><h2 id="conn-form-heading">Bring your own AI</h2><p className="muted">Use an existing local model or your preferred online service.</p><ol><li>Create a connection and choose its provider.</li><li>Save an address and chat model.</li><li>Test generation, then choose it for an assistant.</li></ol><p className="muted small">Select a saved connection to edit or test it.</p></div>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); if (canSave) void save(); }} aria-describedby="conn-local-note" noValidate>
             <h2 id="conn-form-heading">{saved ? saved.name : 'New connection'}{dirty && <span className="muted small"> · unsaved changes</span>}</h2>
             <p id="conn-local-note" className="muted small">
-              A local runtime (such as Ollama or LM Studio) must already be running; Nocturne never starts it or fetches models. Test requests go only to the address below, and only when you press Test connection.
+              Choose a provider to fill its defaults. Local runtimes must already be running. Tests only contact the address you enter, when requested.
             </p>
             <div className="field-grid">
-              <Field id="conn-preset" label="Provider" hint={presetDef ? presetDef.summary : draft.provider === UNASSIGNED_PROVIDER ? 'Not assigned, so it is shown as Custom / unknown: help is generic and Detect cannot ask the server which models are loaded. Nocturne never guesses the provider from the address. Choose one to fill empty fields below; it is saved with the connection.' : 'Custom: you set everything yourself, and help is generic.'}>
+              <Field id="conn-preset" label="Provider" hint={presetDef ? presetDef.summary.replaceAll('Nocturne', 'Prose & Plunder') : draft.provider === UNASSIGNED_PROVIDER ? 'Choose a provider to fill its defaults, or enter your own values with Custom. Your provider choice is saved with this connection.' : 'Custom: enter your server address and model name.'}>
                 <select id="conn-preset" data-field="preset" data-provider={draft.provider} value={draft.provider} aria-describedby="conn-preset-hint conn-preset-status" onChange={(e) => choosePreset(e.target.value)}>
                   <option value={UNASSIGNED_PROVIDER}>Custom / unknown (not assigned)</option>
                   {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
                 </select>
                 <p id="conn-preset-status" role="status" aria-live="polite" className="muted small" data-preset-status>{presetNotice}</p>
-                {presetDef && <p className="small" data-preset-note>{presetDef.note}</p>}
+                {presetDef && <p className="small" data-preset-note>{presetDef.note.replaceAll('Nocturne', 'Prose & Plunder')}</p>}
                 {needKey && <p className="warn small" role="alert" data-preset-needs-key>{presetDef!.label} needs an API key. Enter one below before saving.</p>}
               </Field>
               <Field id="conn-name" label="Name">
                 <input id="conn-name" type="text" value={draft.name} maxLength={MAX_CONNECTION_NAME} autoComplete="off" onChange={(e) => set('name', e.target.value)} />
-              </Field>
-              <Field id="conn-adapter" label="Server type" hint={info.endpointHelp}>
-                <select id="conn-adapter" value={draft.adapterType} onChange={(e) => changeAdapter(e.target.value as AdapterType)}>
-                  {ADAPTER_TYPES.map((t) => <option key={t} value={t}>{ADAPTER_INFO[t].label}</option>)}
-                </select>
               </Field>
               <Field id="conn-endpoint" label="Server address" hint={<>Example: {info.endpointExample}</>}>
                 <input id="conn-endpoint" type="text" value={draft.endpoint} placeholder={info.endpointExample} spellCheck={false} autoComplete="off"
@@ -391,7 +386,7 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
               <Field id="conn-key" label={presetDef?.auth === 'required' && needKey ? 'API key (required)' : 'API key (optional)'} hint={
                 credentialStore === null ? 'Checking whether this computer can protect keys…'
                   : credentialStore.available ? credentialStore.description
-                    : 'This computer cannot protect API keys right now, so Nocturne will not store one. Connections that need no key still work.'
+                    : 'This computer cannot protect API keys right now, so Prose & Plunder will not store one. Connections that need no key still work.'
               }>
                 <input id="conn-key" type="password" value={draft.apiKey} maxLength={MAX_API_KEY} autoComplete="new-password" spellCheck={false}
                   disabled={credentialStore !== null && !credentialStore.available} data-secret-input
@@ -409,9 +404,12 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
               </Field>
             </div>
 
+            <details className="pp-disclosure connection-discovery">
+              <summary>Detect available models</summary>
             <DetectSection running={discRunning} canDetect={canDetect} whyNot={detectNote} result={disc?.result ?? null} stale={staleDisc} note={discNote}
               capabilities={status?.capabilities ?? null} adapterType={draft.adapterType} presetId={presetForRequest} savedTestsPossible={saved !== null} hasEverRun={hasRun}
               detectRef={detectRef} cancelRef={cancelRef} onDetect={() => void detect()} onCancel={cancelDetect} />
+            </details>
 
             <fieldset className="model-group" data-model-group="chat">
               <legend>Chat model</legend>
@@ -425,6 +423,15 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
               </div>
             </fieldset>
 
+            <details className="pp-disclosure connection-advanced">
+              <summary>Advanced configuration</summary>
+              <div className="field-grid">
+                <Field id="conn-adapter" label="Server type" hint={info.endpointHelp.replaceAll('Nocturne', 'Prose & Plunder')}>
+                  <select id="conn-adapter" value={draft.adapterType} onChange={(e) => changeAdapter(e.target.value as AdapterType)}>
+                    {ADAPTER_TYPES.map((t) => <option key={t} value={t}>{ADAPTER_INFO[t].label}</option>)}
+                  </select>
+                </Field>
+              </div>
             <fieldset className="model-group" data-model-group="embedding">
               <legend>Embedding model</legend>
               <p className="muted small">Turns text into numbers so approved sources can be searched. It is a different kind of model from the chat model, so it is entered separately. It is not saved with this connection.</p>
@@ -440,6 +447,7 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
                 </Field>
               </div>
             </fieldset>
+            </details>
 
             {error && <p role="alert" className="error" data-grove-error>{error}</p>}
             {notice && <p role="status" className="ok small" data-grove-notice>{notice}</p>}
@@ -457,6 +465,8 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
             {saved && dirty && <p className="muted small">A test checks the saved connection. Save your changes first.</p>}
 
             {saved && status && (
+              <details className="pp-disclosure connection-diagnostics">
+              <summary>Connection tests &amp; diagnostics</summary>
               <div className="test-result" data-state={status.state} role="status" aria-live="polite" aria-label="Connection status">
                 <h3>Server status <StatusPill state={status.state} /></h3>
                 <p data-status-detail>{status.detail}</p>
@@ -487,6 +497,7 @@ export function ConnectionsPanel({ connections, credentialStore, selected, onSel
                 </CapabilityRows>
                 <p className="muted small">Results exist only for this session. After a restart every connection shows &ldquo;Not tested&rdquo; until you test it again.</p>
               </div>
+              </details>
             )}
           </form>
         )}

@@ -1,0 +1,104 @@
+/* Codex-assisted readability refinement. Surfaces carry the contrast;
+   original environmental artwork, document font preferences and motion remain intact. */
+:root { font-size:var(--pp-text-body); line-height:var(--pp-leading-body); }
+.shell { color:var(--pp-ivory); }
+.shell :is(.workspace,.dialog,.pp-drawer) { font-family:var(--pp-font-ui); }
+.shell .workspace :is(button,input,select,textarea),.dialog :is(button,input,select,textarea),
+.pp-popover>summary,.pp-popover-panel :is(button,select,input) {
+  font:500 var(--pp-text-control)/var(--pp-leading-control) var(--pp-font-ui);
+}
+.shell .workspace :is(input,select,textarea),.dialog :is(input,select,textarea) {
+  color:var(--pp-ivory); background:var(--pp-input); border-color:var(--pp-line);
+}
+.shell .workspace :is(input,textarea)::placeholder { color:var(--pp-ivory-muted); opacity:1; }
+.shell .workspace button.secondary,.shell .workspace .pp-button-secondary { color:var(--pp-ivory); border-color:var(--pp-line); }
+.shell .workspace :is(.muted,.small),.dialog .muted { color:var(--pp-ivory-muted); }
+.shell .workspace .small,.dialog .small { font-size:var(--pp-text-sm); line-height:1.55; }
+.shell .workspace>h1,.captain-workspace .captain-title-row h1,.hold-library .hold-title-row h1 {
+  color:var(--pp-parchment); font-size:var(--pp-heading-room); line-height:1.2;
+}
+.shell .workspace>p.muted { font-size:var(--pp-text-body); margin-top:6px; }
+.shell .workspace .tabs { gap:6px; }
+.shell .workspace .tabs button { color:var(--pp-ivory-muted); min-height:36px; font-weight:500; }
+.shell .workspace .tabs button[aria-selected=true],.shell .workspace .tabs button[aria-current=page] {
+  color:var(--pp-ivory); background:var(--pp-selected); border-color:transparent; box-shadow:inset 0 -2px var(--pp-teal);
+}
+.shell .workspace :is(.field-grid>label,.field>label,.field-row>label,.tower-filters label) {
+  font:500 var(--pp-text-label)/1.45 var(--pp-font-ui); color:var(--pp-ivory-muted);
+}
+.shell .workspace :is(.panel>h2,.grove-list>h2,.grove-detail h3,.knowledge-section>h2) {
+  font:500 var(--pp-heading-panel)/1.35 var(--pp-font-ui); color:var(--pp-ivory);
+}
+.shell.workspace-shell>.topbar.hold-topbar { background:var(--pp-bar); border-bottom-color:var(--pp-line-soft); }
+.workspace-shell .hold-header-actions>button,.workspace-shell .hold-header-actions>.pp-popover { font-size:var(--pp-text-control); }
+.workspace-shell .hold-header-actions .save-state { font-size:var(--pp-text-xs); }
+.pp-popover-panel { background:var(--pp-panel-2); color:var(--pp-ivory); }
+.pp-popover>summary { color:var(--pp-ivory); border-color:var(--pp-line); }
+.pp-disclosure>summary { font-size:var(--pp-text-control); line-height:1.4; color:var(--pp-ivory); }
+.dialog { background:var(--pp-panel); }
+.dialog label,.pp-drawer label { font-size:var(--pp-text-control); }
+.dialog h2,.pp-drawer-header h2 { color:var(--pp-parchment); }
+.hold-shell {
+  --hold-text:var(--pp-ivory); --hold-muted:var(--pp-ivory-muted); --hold-line:var(--pp-line-soft);
+  background:linear-gradient(#06141926,#06141966),url('/hold/assets/hold-background.png') center/cover;
+}
+.library.hold-library { color:var(--pp-ivory); font-size:var(--pp-text-body); }
+.hold-library .hold-control-bar.library-toolbar { padding-block:10px; border-color:var(--pp-line-soft); }
+.hold-library .hold-control-bar.library-toolbar :is(button,#library-sort) { font-size:var(--pp-text-control); min-height:36px; }
+.hold-library .library-rail,.hold-book-drawer .library-details { color:var(--pp-ivory); }
+.hold-library .library-rail :is(.rail-item,.rail-new),.hold-library .hold-quartermaster-launcher { font-size:var(--pp-text-control); }
+.hold-library button:not(.library-item-main):not(.hold-import):not([aria-pressed=true]) { color:var(--pp-ivory); }
+.hold-library .library-actions button { font-size:var(--pp-text-sm); min-height:32px; border-color:var(--pp-line); background:var(--pp-panel); }
+.hold-library :is(.hold-book-meta,.library-item-meta,.library-list-hint) { color:var(--pp-ivory-muted); font-size:var(--pp-text-sm); }
+.hold-book-drawer .hold-book-facts { font:var(--pp-text-control)/1.5 var(--pp-font-ui); }
+.hold-book-drawer .hold-book-facts dt { color:var(--pp-ivory-muted); }
+.reader-shell .reader-toolbar { background:var(--pp-bar); }
+.reader-shell .reader-toolbar :is(button,summary) { font-size:var(--pp-text-control); }
+.reader-shell .reader-book { font-size:var(--pp-text-control); }
+.reader-shell .reader-footer { font-size:var(--pp-text-xs); color:var(--pp-ivory-muted); flex-wrap:wrap; }
+.reader-shell .reader-footer [data-testid=scroll-note] { font-size:var(--pp-text-xs); white-space:normal; }
+.reader-shell .reader-notices,.reader-shell .reader-text-form label { font-size:var(--pp-text-sm); color:var(--pp-ivory-muted); }
+.reader-shell :is(.reader-stage,.pdf-scroller) { background:var(--page-bg,var(--pp-ocean)); }
+.captain-workspace :is(.outline,.inspector,.assistant-col,.captain-panel) { background:var(--pp-panel); color:var(--pp-ivory); }
+.captain-workspace .captain-tools-panel { background:#0d2228eb; }
+.captain-workspace :is(.captain-active-project,.captain-project-condition,.ms-total,.captain-deadline-strip) { font-size:var(--pp-text-sm); }
+.captain-workspace .ms-bar>button,.captain-workspace .ms-export>button,.captain-workspace .toolbar button { font-size:var(--pp-text-sm); }
+.captain-workspace .outline-list button { font-size:var(--pp-text-control); }
+.captain-workspace .doc-status { font-size:var(--pp-text-xs); color:var(--pp-ivory-muted); }
+.captain-workspace .doc-status .save-state { font-size:var(--pp-text-xs); }
+.captain-workspace .captain-projects-heading label,.captain-workspace .captain-projects select { font-size:var(--pp-text-sm); }
+.grove :is(.grove-list,.grove-detail,.knowledge-section) { background:var(--pp-panel-2); border-color:var(--pp-line-soft); }
+.grove :is(.facts,.list-item,.thread-list,.model-group,.field-control) { font-size:var(--pp-text-control); }
+.grove :is(.facts dt,.connection-advanced .small,.field-help .small) { color:var(--pp-ivory-muted); }
+.grove .grove-connection-summary { font-size:var(--pp-text-control); }
+.tower .tower-filters label,.tower .tower-table caption,.tower .tower-chart-legend { font-size:var(--pp-text-sm); }
+.tower .tower-table { font:var(--pp-text-control)/1.5 var(--pp-font-ui); }
+.tower .tower-table thead th { background:var(--pp-panel-2); color:var(--pp-ivory-muted); }
+.tower .tower-chart-label,.tower .tower-chart-value { font-size:13px; }
+.story-hub.ship-hub .hub-header nav button { font-size:14px; }
+.story-hub.ship-hub .ship-hub-heading>p:last-child,.story-hub.ship-hub .pp-hub-project { font-size:13px; }
+.story-hub.ship-hub .hub-footer-right button { font-size:13px; }
+.hub-dialog { font:var(--pp-text-body)/1.65 var(--pp-font-ui); background:var(--pp-panel); }
+.hub-dialog .hub-caption,.hub-dialog .hub-transliteration { color:var(--pp-ivory-muted); font-size:var(--pp-text-sm); }
+.hub-dialog .hub-eyebrow { font-size:12px; letter-spacing:.1em; }
+.meditation-session-controls button { font-size:14px; }
+.meditation-duration-options .duration-choice span { font-size:13px; letter-spacing:0; }
+.whale-swim-game .swim-hud small { font-size:12px; letter-spacing:.04em; }
+.whale-swim-game .swim-controls>button>span { font-size:13px; }
+.whale-swim-game .swim-controls>small { font-size:12px; }
+.whale-swim-game .swim-note { font-size:12px; color:var(--pp-ivory-muted); }
+.statusbar { font-size:12px; color:var(--pp-ivory-muted); }
+@media(max-width:1366px) {
+  .reader-shell .reader-toolbar { gap:8px; padding-inline:14px; }
+  .reader-shell .reader-tools { gap:3px; }
+  .reader-shell .reader-toolbar :is(button,summary) { padding-inline:8px; }
+  .workspace-shell .hold-header-actions { gap:6px; }
+}
+/* Authored read-throughs share the saved document tone. Light and sepia remain optional. */
+.shell .workspace .reader-workspace>article.reader.pp-page-tone { color:var(--page-fg); background:var(--page-bg); }
+.shell .workspace .reader-workspace>article.reader.pp-page-tone :is(.muted,.small,.scene-title) { color:var(--page-muted); }
+.shell .workspace .reader-workspace>article.reader.pp-page-tone .reader-bar button,
+.shell .workspace .reader-workspace>article.reader.pp-page-tone .reader-bar>.pp-popover>summary { color:var(--page-fg); background:var(--page-control); border-color:var(--page-rule); }
+.shell .workspace .reader-workspace>article.reader.pp-page-tone .reader-bar button:hover,
+.shell .workspace .reader-workspace>article.reader.pp-page-tone .reader-bar>.pp-popover>summary:hover { color:var(--page-fg); background:var(--page-control-hover); border-color:var(--page-rule); }
+.shell .workspace .reader-workspace>article.reader.pp-page-tone :focus-visible { outline-color:var(--page-focus); }

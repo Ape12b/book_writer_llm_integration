@@ -18,8 +18,8 @@ const FONT_STACK: Record<ReaderPrefs['fontFamily'], string> = {
 };
 
 export const THEME_COLORS: Record<ReaderPrefs['theme'], { bg: string; fg: string; link: string; muted: string; rule: string }> = {
-  dark: { bg: '#17153a', fg: '#ece8ff', link: '#f2cf7a', muted: '#b9b2dd', rule: '#5a5491' },
-  light: { bg: '#fbf8ef', fg: '#1d1a2e', link: '#4a3aa8', muted: '#5d5878', rule: '#b7b0cf' },
+  dark: { bg: '#0d2228', fg: '#edf3f1', link: '#ebcf96', muted: '#b5c8c7', rule: '#658387' },
+  light: { bg: '#f3eddf', fg: '#272b27', link: '#74541e', muted: '#5d665c', rule: '#c7b99a' },
   sepia: { bg: '#f1e6cc', fg: '#3b2f1d', link: '#7a4a12', muted: '#6b5a3d', rule: '#c7b48a' }
 };
 

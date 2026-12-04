@@ -3,9 +3,9 @@
 // writes the user's confirmed text and its origin into the local catalog. See docs/DATA_CONTRACTS.md "Capture (NF-10)".
 import { AppError } from './errors';
 import type { Destination } from './grove';
-import type { ReaderLocator } from './reader';
+import type { ReaderLocator, PdfLocator } from './reader';
 import { parseLocator } from './reader';
-import type { BrainstormNote } from './lore';
+import type { BrainstormNote, NotePlacementTarget } from './lore';
 import { MAX_BODY, MAX_TITLE, normalizeList } from './lore';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -20,7 +20,10 @@ export const CAPTURE_LIMITS = {
   maxContext: 300,
   maxTags: 50,
   maxTagLength: 80,
-  maxCitedPassages: 50
+  maxCitedPassages: 50,
+  maxImageBytes: 4 * 1024 * 1024,
+  maxImagePixels: 4_000_000,
+  maxPlacements: 50
 } as const;
 
 /** A place in an imported book the idea came from. The server re-checks every field against the stored book. */
@@ -37,8 +40,33 @@ export interface CaptureReadingSource {
   suffix: string;
 }
 
+export interface CaptureManuscriptSource {
+  kind:'manuscript'; documentId:string; documentRevision:number; blockId:string;
+  quote:string; prefix:string; suffix:string;
+}
+export interface CaptureRegionExtraction {
+  status:'pending'|'extracted'|'failed'; rawText:string; correctedText:string; engine:string|null; language:string|null;
+}
+export interface CaptureRegionRect { x:number; y:number; width:number; height:number }
+export interface CapturePdfRegionSource {
+  kind:'pdf-region'; bookId:string; bookRevision:number; contentHash?:string; locator:PdfLocator;
+  rect:CaptureRegionRect; rotation:0|90|180|270; imageDataUrl:string; extraction:CaptureRegionExtraction;
+}
+export interface CaptureAttachmentView { dataUrl:string; mimeType:'image/png'; width:number; height:number; sha256:string }
+export interface ManuscriptProvenanceView {
+  documentId:string; projectId:string; documentTitle:string; documentRevision:number; blockId:string;
+  quote:string; prefix:string; suffix:string; state:CaptureSourceState; reason:string|null;
+  open:{to:'writing';projectId:string;documentId:string;blockId:string}|{to:'none';why:string};
+}
+export interface RegionProvenanceView {
+  rect:CaptureRegionRect; rotation:0|90|180|270; width:number; height:number;
+  extraction:CaptureRegionExtraction; attachmentHash:string;
+}
+
 export type CaptureSource =
   | ({ kind: 'reading' } & CaptureReadingSource)
+  | CaptureManuscriptSource
+  | CapturePdfRegionSource
   | {
       kind: 'assistant';
       /** The stored assistant answer. Profile, model, connection and destination are read from the stored message, never from the request. */
@@ -55,6 +83,10 @@ export interface CaptureRequest {
   title: string;
   body: string;
   tags: string[];
+  adaptation?:string;
+  placements?:NotePlacementTarget[];
+  purpose?:'idea'|'reference';
+  loreIds?:string[];
   source: CaptureSource;
   /** One key per opened dialog. The same key again returns the first result and writes nothing. */
   idempotencyKey: string;
@@ -114,10 +146,12 @@ export interface AssistantProvenanceView {
 export interface NoteProvenanceView {
   noteId: string;
   projectId: string;
-  kind: 'reading' | 'assistant';
+  kind: 'reading' | 'assistant' | 'manuscript' | 'pdf-region';
   /** The reading source: the selection itself, or for an assistant idea the selection the answer was about. */
   reading: ReadingProvenanceView | null;
   assistant: AssistantProvenanceView | null;
+  manuscript?:ManuscriptProvenanceView;
+  region?:RegionProvenanceView;
   /** Where the note lives, so a reader opened from here can offer a way back. */
   backTo: { to: 'writing'; projectId: string; tab: 'brainstorm'; recordId: string };
   createdAt: string;
@@ -158,6 +192,39 @@ function parseReading(raw: unknown, field: string): CaptureReadingSource {
   };
 }
 
+export function parseNotePlacementTarget(raw:unknown):NotePlacementTarget {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw bad('Choose a valid manuscript destination.','placements');
+  const o = raw as Record<string,unknown>;
+  if (typeof o.kind !== 'string' || !['act','document','section'].includes(o.kind) || !isId(o.id)) throw bad('Choose a valid manuscript destination.','placements');
+  if (o.kind === 'section' && (typeof o.blockId !== 'string' || !/^[A-Za-z0-9_.-]{1,100}$/.test(o.blockId))) throw bad('Choose a valid manuscript section.','placements.blockId');
+  return {kind:o.kind as NotePlacementTarget['kind'],id:o.id,...(o.kind === 'section' ? {blockId:o.blockId as string} : {})};
+}
+
+function parseManuscript(o:Record<string,unknown>):CaptureManuscriptSource {
+  if (!isId(o.documentId) || typeof o.documentRevision !== 'number' || !Number.isInteger(o.documentRevision) || o.documentRevision < 1 || o.documentRevision > 1_000_000) throw bad('The manuscript source is not valid.','source.documentId');
+  if (typeof o.blockId !== 'string' || !/^[A-Za-z0-9_.-]{1,100}$/.test(o.blockId)) throw bad('The manuscript section is not valid.','source.blockId');
+  return {kind:'manuscript',documentId:o.documentId,documentRevision:o.documentRevision,blockId:o.blockId,
+    quote:text(o.quote,'The quote',CAPTURE_LIMITS.maxQuote,{required:true,trim:true}),
+    prefix:text(o.prefix,'The text before the quote',CAPTURE_LIMITS.maxContext),suffix:text(o.suffix,'The text after the quote',CAPTURE_LIMITS.maxContext)};
+}
+
+function parseRegion(o:Record<string,unknown>):CapturePdfRegionSource {
+  // Reuse the complete book/locator validation while allowing an image-only region.
+  const r = parseReading({...o,quote:'Selected PDF image region',prefix:'',suffix:''},'source');
+  if (r.locator.kind !== 'pdf') throw bad('A region must belong to a PDF page.','source.locator');
+  const rect = o.rect as Record<string,unknown> | null;
+  const finite = (n:unknown):n is number => typeof n === 'number' && Number.isFinite(n);
+  if (!rect || !finite(rect.x) || !finite(rect.y) || !finite(rect.width) || !finite(rect.height) || rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0 || rect.x + rect.width > 1.000001 || rect.y + rect.height > 1.000001) throw bad('The selected PDF region is not valid.','source.rect');
+  if (![0,90,180,270].includes(o.rotation as number)) throw bad('The page rotation is not valid.','source.rotation');
+  if (typeof o.imageDataUrl !== 'string' || o.imageDataUrl.length > Math.ceil(CAPTURE_LIMITS.maxImageBytes / 3) * 4 + 32 || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(o.imageDataUrl)) throw bad('The region must be a PNG image no larger than 4 MiB.','source.imageDataUrl');
+  const e = o.extraction as Record<string,unknown> | null;
+  if (!e || typeof e.status !== 'string' || !['pending','extracted','failed'].includes(e.status)) throw bad('The extraction status is not valid.','source.extraction');
+  const nullableText = (v:unknown,field:string) => v === null || v === undefined ? null : text(v,field,80,{trim:true});
+  return {kind:'pdf-region',bookId:r.bookId,bookRevision:r.bookRevision,...(r.contentHash ? {contentHash:r.contentHash} : {}),locator:r.locator,
+    rect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height},rotation:o.rotation as CapturePdfRegionSource['rotation'],imageDataUrl:o.imageDataUrl,
+    extraction:{status:e.status as CaptureRegionExtraction['status'],rawText:text(e.rawText,'The extracted text',CAPTURE_LIMITS.maxBody),correctedText:text(e.correctedText,'The corrected text',CAPTURE_LIMITS.maxQuote),engine:nullableText(e.engine,'OCR engine'),language:nullableText(e.language,'OCR language')}};
+}
+
 /** Validates an untrusted capture request and returns a clean copy. Throws VALIDATION naming the field. No size is silently cut. */
 export function parseCaptureRequest(raw: unknown): CaptureRequest {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw bad('Invalid request.', 'request');
@@ -166,6 +233,18 @@ export function parseCaptureRequest(raw: unknown): CaptureRequest {
   if (!isId(o.idempotencyKey)) throw bad('The request has no valid idempotency key.', 'idempotencyKey');
   const title = text(o.title, 'The title', CAPTURE_LIMITS.maxTitle, { required: true, trim: true });
   const body = text(o.body ?? '', 'The text', CAPTURE_LIMITS.maxBody);
+  const adaptation = o.adaptation === undefined ? undefined : text(o.adaptation,'Intended adaptation',CAPTURE_LIMITS.maxBody);
+  if (o.purpose !== undefined && o.purpose !== 'idea' && o.purpose !== 'reference') throw bad('Choose idea or reference.','purpose');
+  let loreIds:string[]|undefined;
+  if (o.loreIds !== undefined) {
+    if (!Array.isArray(o.loreIds) || o.loreIds.length>50 || o.loreIds.some(id=>!isId(id))) throw bad('Choose at most 50 valid lore entries.','loreIds');
+    loreIds=[...new Set(o.loreIds as string[])];
+  }
+  let placements:NotePlacementTarget[]|undefined;
+  if (o.placements !== undefined) {
+    if (!Array.isArray(o.placements) || o.placements.length > CAPTURE_LIMITS.maxPlacements) throw bad('Use at most 50 manuscript destinations.','placements');
+    placements = o.placements.map(parseNotePlacementTarget);
+  }
   let tags: string[] = [];
   if (o.tags !== undefined) {
     if (!Array.isArray(o.tags) || o.tags.length > CAPTURE_LIMITS.maxTags) throw bad(`Use at most ${CAPTURE_LIMITS.maxTags} tags.`, 'tags');
@@ -178,6 +257,10 @@ export function parseCaptureRequest(raw: unknown): CaptureRequest {
   let source: CaptureSource;
   if (so.kind === 'reading') {
     source = { kind: 'reading', ...parseReading(so, 'source') };
+  } else if (so.kind === 'manuscript') {
+    source = parseManuscript(so);
+  } else if (so.kind === 'pdf-region') {
+    source = parseRegion(so);
   } else if (so.kind === 'assistant') {
     if (!isId(so.messageId)) throw bad('The assistant answer is not valid.', 'source.messageId');
     let cited: string[] = [];
@@ -187,5 +270,5 @@ export function parseCaptureRequest(raw: unknown): CaptureRequest {
     }
     source = { kind: 'assistant', messageId: so.messageId, citedChunkIds: cited, reading: so.reading === undefined || so.reading === null ? null : parseReading(so.reading, 'source.reading') };
   } else throw bad('Unknown source kind.', 'source.kind');
-  return { projectId: o.projectId, title, body, tags, source, idempotencyKey: o.idempotencyKey };
+  return { projectId: o.projectId, title, body, tags, source, idempotencyKey: o.idempotencyKey,...(adaptation === undefined ? {} : {adaptation}),...(placements === undefined ? {} : {placements}),...(o.purpose===undefined?{}:{purpose:o.purpose as 'idea'|'reference'}),...(loreIds===undefined?{}:{loreIds}) };
 }

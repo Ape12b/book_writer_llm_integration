@@ -1,0 +1,315 @@
+{
+  "$comment": "Requests for artwork that does not exist yet. Kiro cannot call the Codex image tool: a person or the Codex image workflow fulfils these. Save the finished file at outputPath (any of png/webp/jpg/svg with the same path stem works) and set status to \"delivered\"; no component changes are needed (apps/desktop/src/ui/pp/artIds.ts resolves by path). Until then the UI shows a temporary fallback.",
+  "version": 1,
+  "commonRules": [
+    "No text, letters, numerals, logos or watermarks inside any art. Text, buttons and manuscript surfaces stay real interface elements.",
+    "No raw stock references and no franchise characters. Reference images are visual direction only.",
+    "Provide only the stated variants; keep identical framing across the variants of one asset."
+  ],
+  "assets": [
+    {
+      "id": "harbour_backdrop",
+      "outputPath": "apps/desktop/src/ui/assets/pp/bg/harbour_backdrop.png",
+      "screen": "Hub (home) background behind all cards; also reusable behind the Library and librarian scenes",
+      "dimensions": {
+        "width": 2560,
+        "height": 1440,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Opaque. No transparency.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "Wide establishing backdrop of a moonlit haunted harbour seen from inside a ship captain's cabin: a large round-arched stern window showing a calm night sea, a distant spectral whale silhouette and drifting teal mist, moored ghost ships far away, a lantern-lit cabin interior frame with dark timber beams, brass fittings, rolled charts and a shelf of weathered books at the left and right edges. Keep the centre 60 percent calm and low-contrast so interface cards and a floating island sit on top of it readably; strongest detail only at the outer edges. The composition must work when cropped to 16:10 and 16:9. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "night-calm (default)",
+        "night-mist (heavier teal mist, for Cursed level)",
+        "dawn-pale (lighter, for Candlelight)"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "librarian_idle",
+      "outputPath": "apps/desktop/src/ui/assets/pp/librarian/librarian_idle.png",
+      "screen": "Library librarian panel, reaction state: idle",
+      "dimensions": {
+        "width": 768,
+        "height": 1024,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A ghost librarian, a tall translucent spectral woman in a long high-collared coat and round spectacles, one hand holding a brass lantern, pale teal glow through her body, full figure, facing the viewer at three-quarter angle, standing on an invisible floor, centred with 6 percent margin on every side, calm and slightly sardonic character. Reaction state IDLE: relaxed upright posture, lantern held low, eyes gently closed or looking down at a closed book, faint smile. This is one of four matching states: keep the identical face, costume, scale, proportions, lantern and framing across all four so they can cross-fade in place. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "single frame per state; keep the same canvas, same feet position and same lantern position in all four files"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "librarian_searching",
+      "outputPath": "apps/desktop/src/ui/assets/pp/librarian/librarian_searching.png",
+      "screen": "Library librarian panel, reaction state: searching",
+      "dimensions": {
+        "width": 768,
+        "height": 1024,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A ghost librarian, a tall translucent spectral woman in a long high-collared coat and round spectacles, one hand holding a brass lantern, pale teal glow through her body, full figure, facing the viewer at three-quarter angle, standing on an invisible floor, centred with 6 percent margin on every side, calm and slightly sardonic character. Reaction state SEARCHING: leaning forward, lantern raised high and to the side, one hand trailing a finger along an unseen shelf, brows lifted, eyes narrowed behind the spectacles. This is one of four matching states: keep the identical face, costume, scale, proportions, lantern and framing across all four so they can cross-fade in place. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "single frame per state; keep the same canvas, same feet position and same lantern position in all four files"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "librarian_found",
+      "outputPath": "apps/desktop/src/ui/assets/pp/librarian/librarian_found.png",
+      "screen": "Library librarian panel, reaction state: found",
+      "dimensions": {
+        "width": 768,
+        "height": 1024,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A ghost librarian, a tall translucent spectral woman in a long high-collared coat and round spectacles, one hand holding a brass lantern, pale teal glow through her body, full figure, facing the viewer at three-quarter angle, standing on an invisible floor, centred with 6 percent margin on every side, calm and slightly sardonic character. Reaction state FOUND: standing tall and pleased, holding a single closed old book out toward the viewer in both hands, warm brass light on the book, a quiet proud smile. This is one of four matching states: keep the identical face, costume, scale, proportions, lantern and framing across all four so they can cross-fade in place. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "single frame per state; keep the same canvas, same feet position and same lantern position in all four files"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "librarian_shriek",
+      "outputPath": "apps/desktop/src/ui/assets/pp/librarian/librarian_shriek.png",
+      "screen": "Library librarian panel, reaction state: shriek",
+      "dimensions": {
+        "width": 768,
+        "height": 1024,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A ghost librarian, a tall translucent spectral woman in a long high-collared coat and round spectacles, one hand holding a brass lantern, pale teal glow through her body, full figure, facing the viewer at three-quarter angle, standing on an invisible floor, centred with 6 percent margin on every side, calm and slightly sardonic character. Reaction state SHRIEK: head thrown back, mouth wide open in a theatrical silent scream, hair and coat flaring upward as if blown by cold wind, lantern flame flaring teal, hands clawed, startling but not gory or realistic horror. This is one of four matching states: keep the identical face, costume, scale, proportions, lantern and framing across all four so they can cross-fade in place. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "single frame per state; keep the same canvas, same feet position and same lantern position in all four files"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "spectral_doorway",
+      "outputPath": "apps/desktop/src/ui/assets/pp/props/spectral_doorway.png",
+      "screen": "Library librarian: doorway revealed when a search has no local match, offering Search Google Books / Import a book / Try another search",
+      "dimensions": {
+        "width": 900,
+        "height": 1200,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A freestanding spectral doorway: a tall pointed-arch door frame of dark weathered ship timber with brass studs and hinges, the doorway open onto a swirling spectral teal light and drifting mist, faint pages and ghostly book silhouettes floating inside the light. The inside of the arch must be a smooth luminous area with no detail near the middle third so real interface buttons can be placed over it. Centred, whole door visible with 5 percent margin, standing on a small patch of misty floor. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "closed-glow (door closed, rim of teal light)",
+        "open (default, as described)"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "zombie_pirate",
+      "outputPath": "apps/desktop/src/ui/assets/pp/characters/zombie_pirate.png",
+      "screen": "Restrained recurring shadow character: reader challenge shadows approach and Haunted-level reactions",
+      "dimensions": {
+        "width": 640,
+        "height": 960,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A restrained zombie pirate, shown full figure: a tall lean figure in a tattered tricorn hat, ragged long coat with brass buttons and a torn sash, pale grey-green skin with sunken eyes and an exposed jaw line, stooped shuffling pose, one arm reaching slightly forward, hint of seaweed and barnacles on the coat. Spooky, theatrical and slightly comic in the manner of an illustrated storybook, not gory: no blood, no exposed organs, no realistic wounds. Soft teal backlight. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "far (smaller silhouette, darker, for distant approach)",
+        "near (default, as described)",
+        "lunge (arms forward, for a bounded Cursed jump scare frame)"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "monk_cutout",
+      "outputPath": "apps/desktop/src/ui/assets/pp/characters/monk_cutout.png",
+      "screen": "Persistent \"Take a breath\" control and refuge dialogs (reuses the island monk character)",
+      "dimensions": {
+        "width": 512,
+        "height": 768,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png",
+        "apps/desktop/src/ui/hub/assets/island.png"
+      ],
+      "prompt": "Cutout of the peaceful monk from the existing floating-garden island art: a serene seated or standing monk in saffron-orange robes with a bald head, closed eyes and a gentle smile, hands together in front of the chest, soft warm brass rim light, tiny drifting teal motes around him. Match the monk already visible on design assets in apps/desktop/src/ui/hub/assets/island.png (same robe colour, same simple angular shapes). Full figure, centred, 6 percent margin, must stay readable when scaled down to 26 by 34 pixels. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "standing (default)",
+        "seated"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "decay_tarnished",
+      "outputPath": "apps/desktop/src/ui/assets/pp/decay/cover_tarnished.png",
+      "screen": "Project cover overlay: decay stage tarnished (Library and project picker covers)",
+      "dimensions": {
+        "width": 600,
+        "height": 900,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A transparent overlay for a book cover seen straight on at 2:3 portrait ratio: darkened brass-brown tarnish stains, fine hairline scratches and scuffed corners, a faint dull patina concentrated at the corners and spine edge, centre mostly clear. Overlay only, no book, no cover colour, no text. It will be composited over any cover colour at about 70 percent opacity, so keep the stains semi-transparent. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "standard (default)",
+        "light (half intensity)"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "decay_mouldy",
+      "outputPath": "apps/desktop/src/ui/assets/pp/decay/cover_mouldy.png",
+      "screen": "Project cover overlay: decay stage mouldy (green)",
+      "dimensions": {
+        "width": 600,
+        "height": 900,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A transparent overlay for a 2:3 portrait book cover seen straight on: patches of soft green and grey-green mould blooming from the bottom corners and bottom edge, creeping spots and fuzzy speckles, a few damp dark streaks, upper two-thirds mostly clear. Overlay only, no book, no text. Semi-transparent so the cover beneath remains legible; the cover must never look destroyed, only neglected. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "standard (default)",
+        "light (half intensity)"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "decay_haunted",
+      "outputPath": "apps/desktop/src/ui/assets/pp/decay/cover_haunted.png",
+      "screen": "Project cover overlay: decay stage haunted",
+      "dimensions": {
+        "width": 600,
+        "height": 900,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A transparent overlay for a 2:3 portrait book cover seen straight on: wisps of spectral teal mist curling up from the bottom edge, a faint glowing teal rim around the border, a few pale ghostly handprints and tiny floating motes, plus the lighter mould patches from the mouldy stage at the bottom corners. Overlay only, no book, no text, no faces. Semi-transparent and calm; the title area in the upper third stays clear. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "standard (default)",
+        "light (half intensity)"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "emblem_tarnish",
+      "outputPath": "apps/desktop/src/ui/assets/pp/decay/emblem_tarnish.png",
+      "screen": "In-app emblem (hub brand and top bar): tarnish layer after several days away",
+      "dimensions": {
+        "width": 512,
+        "height": 512,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A transparent circular overlay, square canvas, for a small round brass compass emblem: dull dark patina clouding the brass, brown-grey tarnish spreading from the upper left, a few fine scratches. Overlay only, no emblem drawing, no text. Must stay legible and subtle when scaled to 24 by 24 pixels. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "standard (default)"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "emblem_seepage",
+      "outputPath": "apps/desktop/src/ui/assets/pp/decay/emblem_seepage.png",
+      "screen": "In-app emblem: restrained green seepage layer after a long time away (appears on top of the tarnish layer)",
+      "dimensions": {
+        "width": 512,
+        "height": 512,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "A transparent circular overlay, square canvas, for a small round brass compass emblem: a few thin drips of pale green verdigris-like liquid seeping downward from the lower rim, small damp green blotches near the bottom, restrained and tidy, never covering more than the lower third. Overlay only, no emblem drawing, no text. Must stay legible and subtle when scaled to 24 by 24 pixels. Style: haunted nautical storybook illustration, painterly 2D with clean readable shapes, angular cartoon proportions, restrained and elegant rather than gory. Palette: deep navy and charcoal grounds, antique brass accents, ivory highlights, spectral teal glow. Soft rim light from the lower left, subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "standard (default)"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    },
+    {
+      "id": "lantern",
+      "outputPath": "apps/desktop/src/ui/assets/pp/props/lantern.png",
+      "screen": "Read before the bell: two lanterns at the top corners of the reader that dim as the bell nears (dimmed in code with opacity; one lit image only)",
+      "dimensions": {
+        "width": 256,
+        "height": 384,
+        "format": "PNG, sRGB, 8-bit"
+      },
+      "transparency": "Transparent background (alpha channel), clean anti-aliased edge, no halo or drop shadow baked in.",
+      "referenceImages": [
+        "design/plunder_and_prose/concept_v1/plunder_prose_home.png",
+        "design/plunder_and_prose/concept_v1/plunder_prose_write.png"
+      ],
+      "prompt": "Single hanging harbour lantern in the haunted nautical storybook style: antique brass frame and ring, a small cage of dark charcoal glass panes, one warm gold flame glowing inside with a soft spectral teal rim light on the metal. Vertical composition, centred, 8 percent margin, a short hanging chain or hook at the top, readable when scaled down to 28 by 40 pixels. The glow is part of the lit flame only; no large halo, no light cast on a background, because the app dims the image with opacity. Style: painterly 2D with clean readable angular shapes, restrained and elegant rather than gory. Palette: deep navy and charcoal, antique brass, ivory highlights, spectral teal accent, warm gold flame. Subtle film grain. Absolutely no text, letters, numerals, logos, watermarks, signatures or UI elements anywhere in the image. No franchise characters or copied branding.",
+      "variants": [
+        "lit (default)"
+      ],
+      "status": "requested",
+      "fallback": "Temporary CSS/SVG placeholder rendered by apps/desktop/src/ui/pp/Art.tsx until this file exists (data-art=\"temporary\")."
+    }
+  ]
+}

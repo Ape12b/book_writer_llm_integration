@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ExportFormat, ExportJob, Project } from '@nocturne/domain';
 import { call } from '../app/api';
 import { saves } from './registry';
+import './export-feedback.css';
 
 const msg = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong');
 const size = (n: number): string => (n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / (1024 * 1024)).toFixed(1)} MB`);
@@ -56,8 +57,9 @@ export function ManuscriptExport({ project }: { project: Project }) {
     <div className="ms-export" data-testid="ms-export">
       <button type="button" data-action="export-docx" disabled={starting || running} onClick={() => void start('docx')}>Export as Word (DOCX)</button>
       <button type="button" data-action="export-epub" disabled={starting || running} onClick={() => void start('epub')}>Export as EPUB</button>
-      {(job || note) && (
-        <div className="ms-export-status" role="status" aria-live="polite" data-testid="export-status" data-state={job?.state ?? 'idle'}>
+      {(starting || job || note) && (
+        <div className="ms-export-status" role="status" aria-live="polite" aria-busy={starting || running} data-testid="export-status" data-state={job?.state ?? (starting ? 'starting' : 'idle')}>
+          {starting && <p>Saving pending edits and opening the Save dialog…</p>}
           {note && <p className="small">{note}</p>}
           {job && running && (
             <p className="small">

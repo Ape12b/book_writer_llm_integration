@@ -12,6 +12,29 @@ const desktop = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const repo = resolve(desktop, '..', '..');
 const BEGIN = '<!-- BEGIN GENERATED: production dependencies (apps/desktop/scripts/licenses.mjs) -->';
 const END = '<!-- END GENERATED -->';
+// Static browser modules do not appear in npm's dependency tree. Keep their attribution
+// alongside the generator so --notices and packaged license text always include them.
+const CREW_VENDOR = 'apps/desktop/src/ui/public/crew/vendor/';
+const CREW_CODECS = [
+  {
+    name: 'Three.js Crew Draco loader and static worker', version: 'r187', license: 'MIT',
+    source: 'https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/DRACOLoader.js',
+    files: ['DRACOLoader.js', 'draco/draco-worker.js'], licenseFile: 'THREE-LICENSE.txt',
+    note: 'Three.js authors. The loader import points to the existing local Three runtime; the worker body uses local importScripts instead of a blob wrapper and forwards initialization failures.',
+  },
+  {
+    name: 'Meshopt / meshoptimizer geometry decoder', version: '1.1 (Three.js r187 distribution)', license: 'MIT',
+    source: 'https://github.com/mrdoob/three.js/blob/r187/examples/jsm/libs/meshopt_decoder.module.js',
+    files: ['meshopt_decoder.module.js'], licenseFile: 'MESHOPT-LICENSE.txt',
+    note: 'Copyright (c) 2016-2026 Arseny Kapoulkine. The upstream module is unmodified and used without its optional blob-worker path.',
+  },
+  {
+    name: 'Draco glTF geometry decoder', version: 'glTF build distributed with Three.js r187', license: 'Apache-2.0',
+    source: 'https://github.com/mrdoob/three.js/tree/r187/examples/jsm/libs/draco/gltf',
+    files: ['draco/draco_wasm_wrapper.js', 'draco/draco_decoder.wasm'], licenseFile: 'draco/LICENSE.txt',
+    note: 'Google Draco authors. The JavaScript wrapper and WebAssembly decoder are unmodified. The application adapter uses one same-origin static worker, released after decoding.',
+  },
+];
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 function locate(name, fromDir) {
@@ -71,12 +94,26 @@ export function render() {
     if (!files.length) noText.push(`${p.name}@${p.version}`);
     for (const f of files) out.push(`[${f.file}]`, f.text.trim(), '');
   }
+  out.push('Vendored Crew geometry codecs (outside npm)', '='.repeat(60), '');
+  for (const codec of CREW_CODECS) {
+    const path = CREW_VENDOR + codec.licenseFile;
+    out.push('-'.repeat(60), `${codec.name} ${codec.version}  (${codec.license})`, codec.source,
+      codec.note, `Shipped files: ${codec.files.map((f) => CREW_VENDOR + f).join(', ')}`, '',
+      `[${path}]`, readFileSync(join(repo, path), 'utf8').trim(), '');
+  }
   return { text: out.join('\n'), list, noText };
 }
 
 export function table(list) {
   const rows = list.map((p) => `| ${p.name} | ${p.version} | ${p.license} |`);
-  return [BEGIN, '', 'Generated from the installed dependency tree; do not edit by hand. Includes everything bundled into the renderer or loaded at run time (not dev tooling).', '', '| Package | Version | License |', '| --- | --- | --- |', ...rows, '', END].join('\n');
+  const crew = CREW_CODECS.flatMap((codec) => [
+    `- **${codec.name} — ${codec.version} (${codec.license}).** [Official source](${codec.source}). ${codec.note}`,
+    `  Files: ${codec.files.map((f) => `\`${CREW_VENDOR + f}\``).join(', ')}. Local license: [${codec.licenseFile}](${CREW_VENDOR + codec.licenseFile}).`,
+  ]);
+  return [BEGIN, '', 'Generated from the installed dependency tree and the explicit vendored Crew-codec inventory; do not edit by hand. Includes everything bundled into the renderer or loaded at run time (not dev tooling).', '', '| Package | Version | License |', '| --- | --- | --- |', ...rows, '',
+    '### Vendored Crew geometry codecs', '',
+    'These static modules are outside the npm scan. They are bundled locally, loaded only when a GLB declares compression, and require no runtime CDN. Their full license texts are also included in the generated packaged `THIRD_PARTY_LICENSES.txt`.', '',
+    ...crew, '', `Additional provenance and the CPU-only test-vector attribution are in [the vendor README](${CREW_VENDOR}README.md).`, '', END].join('\n');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

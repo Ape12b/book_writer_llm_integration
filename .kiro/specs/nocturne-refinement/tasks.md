@@ -130,3 +130,55 @@ Not scheduled and not part of any group gate. The owner decides order and start.
 ### Deferred (not scheduled)
 
 - NF-11 Relationship graphs and NF-12 temporal analysis: separate specs and an explicit owner decision required. Original Tasks 10 and 13b remain unchecked in the alpha spec.
+
+## Plunder & Prose integration (Codex GUI + Kiro integration)
+Added 2026-12-01. This section records the owner-requested re-theme and feature work in `design/plunder_and_prose/BRIEF.md`. It does not change the status of any task above or in `.kiro/specs/nocturne/tasks.md`; the alpha task history is preserved.
+**Attribution.** The Plunder & Prose GUI, art direction, opening whale, hub island, windmill meditation menu, ElevenLabs recordings, reflection content and whale swimming game were made with Codex (images, 3D and recordings by the owner's tools) and were supplied untracked in `apps/desktop/src/ui/hub/`, `ui/public/` and `docs/STORYSUTRA_GUI_INTEGRATION.md`. The integration below (audit, haunting model, storage, commands, librarian, cover decay, goals, atmosphere settings, reader challenge, refuge, QA scripts, packaging fix, docs) was done by Kiro Crew worker sessions. Nothing from the Codex list is claimed as Kiro work.
+**Done (verified in the real Electron app unless noted)**
+- [x] PP-1 Audit and shared model: `docs/PLUNDER_PROSE_AUDIT.md`, pure haunting model `packages/domain/src/haunting.ts` (decay, emblem, atmosphere gates, `challengeReducer`), migration 17, `haunting:*` commands. `design/plunder_and_prose/phase1_qa.cjs`.
+- [x] PP-2 Ghost Librarian over the real Library search, with the gated Google Books handoff. `phase2_qa.cjs`.
+- [x] PP-3 Project cover decay, goals, hold and emblem decay. `phase3_qa.cjs`.
+- [x] PP-4 Read before the bell in the shared reader shell (EPUB, PDF, DOCX): timed or checkpoint, pauses (blur, sleep, dialog, refuge, whale, user), reactions by atmosphere, scare only for Cursed plus explicit opt-in. Pure rules unit-tested (`readChallenge.test.ts`); behaviour in `phase4_qa.cjs`.
+- [x] PP-5 Take a breath from every workspace (Meditate, Reflect, Quiet whale swimming) as an overlay over the mounted workspace, restoring route, scroll, selection and focus, with approved engines and recordings unchanged. `phase4_qa.cjs`.
+- [x] PP-6 Packaging safety (closes R-1 for the candidate flow): `npm run package -- --out=<folder inside release/>` clears only that folder's own build outputs, refuses folders outside `release/`; test `apps/desktop/scripts/release-clean.test.ts`. A separate candidate was built in `release/plunder-prose-candidate-1`.
+**Open (stays open; do not mark done without the evidence)**
+- [ ] PP-7 Final art: every entry in `design/plunder_and_prose/asset_requests.json` is `requested`; the app shows temporary CSS/SVG art (`data-art="temporary"`). New request this phase: `lantern`.
+- [ ] PP-8 Visual review against `design/plunder_and_prose/concept_v1` at 1440x1000 and 960x600 by a person: UNPERFORMED (the screenshots exist; this session had no way to look at them).
+- [ ] PP-9 Owner verification still required (see R-7): screen reader pass, real OS keyboard walkthrough, high contrast, real 100%/200% scale, hand use of the candidate, real sleep/wake of the computer during a challenge (only simulated with a shifted clock).
+- [ ] PP-10 The authored-work preview in the Library has no "Read before the bell" (it has no reported reading position). Checkpoints are positions the reader reports, never comprehension.
+- [ ] PP-11 The whale scene keeps its own "Atmosphere" mix panel (`storysutra.atmosphere.v1`); it is not tied to the app-wide level because that needs engine edits. Documented in `docs/HAUNTING_MODEL.md`.
+- [ ] PP-12 Packaged candidate is unsigned; installer not built for the candidate (it would share the app id with an installed alpha). ElevenLabs recording redistribution terms and whale/intro audio licences are the owner's to confirm before any public release.
+
+## Reading and brainstorming extension (owner approved 2026-12-03; Codex-assisted)
+
+The approved scope extends the already accepted NF-10 tasks 13/14. The earlier task statuses, acceptance records and unresolved limitations remain unchanged. Selected-region CPU English OCR is a scoped amendment to the original OCR deferral; whole-library/background OCR and actual vision-provider integration remain deferred.
+
+**Implementation now present (final integration validation recorded separately):**
+
+- Shared selection context menu, preserving existing toolbar/keyboard capture and EPUB-frame selection snapshots; authored-manuscript capture uses saved document revision and starting block identity.
+- Existing any-project capture form extended with optional intended adaptation and manuscript placements. Original quotations, region images and source records remain separate from editable notes.
+- Brainstorming editor exposes notes/interpretation, adaptation, Unassigned/multiple destinations, existing character/scenario/reference links, and a collapsible existing-assistant pane that drafts a request for review.
+- Additive migration 18: `note_details`, `note_placements`, `note_capture_details`, plus placement-target change invalidation. Existing manuscript and note content is not rewritten.
+- Bounded PDF region selection/preview, locally bundled English OCR with cancellation and image-only fallback, durable hash-addressed PNG attachments and backup coverage.
+- Knowledge extraction includes authorized user-authored fields, assignment labels and live character/scenario/reference labels; reference mutations invalidate affected note revisions. Capture itself does not grant or widen assistant access. Image-only references remain available locally for a future compatible vision connection.
+
+**Final verification checklist (evidence and limits in `design/plunder_and_prose/reading_refinement/README.md`):**
+
+- [x] RR-V1 Cross-project captures and unchanged reader location verified in isolated browser review; original-source preservation, idempotency and restart persistence verified with native repository integration tests. Packaged UI is not claimed.
+- [x] RR-V2 Assignment creation/removal and subsequent note autosave verified; target rename/delete/reorder and missing section handling covered by integration tests. Reference add/remove also rebases the note draft and reached Saved in browser review.
+- [ ] RR-V3 Partial: real PDF rendering, pointer/numeric selection, actual English OCR, corrected text and startup cancellation/image-only save verified in browser. Geometry/rotation, worker failure and timeout covered by automated tests; physical/native zoom/rotation and keyboard-only walkthrough remain unperformed.
+- [x] RR-V4 Source/attachment removal and backup/restore verified in integration tests. Capture paths and local OCR use no external destination or source-grant mutation; existing permission tests passed.
+- [ ] RR-V5 Partial: EPUB/PDF/DOCX/authored menus and four desktop layouts verified; assistant drafts remain reviewable and offline notes work. Live-provider response, screen-reader and native keyboard/scaling review remain unperformed. Screenshots and limitations recorded.
+
+This checklist does not imply a new owner acceptance or a completed native/package smoke run. Root integration will add the actual validation evidence; browser-only fixtures remain isolated from the user's desktop data.
+
+## Journal and Banshee amendment (owner approved 2026-12-04; Codex-assisted)
+
+- [x] Reuse existing capture/lore/note editors in an open-book journal, with hierarchy, Ideas/Lore/References/Appearances, floating editable cards, pointer/keyboard multi-assignment and unassigned fallback.
+- [x] Preserve original references, any-project capture, source navigation, offline authoring, autosave/recovery and explicit lore promotion. External reference handoffs select the References page.
+- [x] Add migration 19 and typed journal APIs; preserve old capture hashes/recovery; distinguish planned placements from indexed manuscript mentions and disclose bounded lists.
+- [x] Add opt-in cached summaries, complete bounded sequential generation, freshness, cancellation and source/destination checks. Add typed preserved-reference discussion with explicit Send and original-source approval.
+- [x] Replace active assistant presentations with one animated SVG/CSS Banshee and optional quiet chime. Retire Captain reactions/portraits while keeping neutral goals and session controls. Preserve source assets and historical gallery; update Banshee continuity honestly.
+- [x] Browser review: four desktop journal sizes without horizontal overflow; cross-project capture and exact-card handoff, keyboard/pointer assignments, source preservation, goals/timer/focus controls, local search, single assistant presentation and animation pause.
+- [x] Integrated verification: 1,502 automated tests passed (20 skipped), 68 native assistant checks passed, and the final 67-check native capture/restart run passed. Production build and workspace/preview TypeScript passed. Earlier native manuscript/reader smoke attempts were blocked by foreground-focus acquisition and are not counted as passes.
+- [ ] Configured live-provider, packaged installer, OS scaling and screen-reader walkthroughs remain separate. Native validation results and remaining limits are recorded in `design/plunder_and_prose/journal_spirit_review/README.md`; no submission is implied.

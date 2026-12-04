@@ -1,0 +1,121 @@
+{
+  "files": [
+    {
+      "path": "frankenstein.pdf",
+      "format": "pdf",
+      "importState": "succeeded",
+      "sha256": "188385093185e900943e509ec0aa4939185b6257951d51c38fac6dff2112af58",
+      "bytes": 1089251
+    },
+    {
+      "path": "frankenstein.epub",
+      "format": "epub",
+      "importState": "succeeded",
+      "sha256": "105e8571df7cbf5c42bd1b88f7360c3c0893e23dd05766b4d442be0fab89b491",
+      "bytes": 199467,
+      "sections": 31,
+      "extractedCharacters": 436545,
+      "licencePresent": true
+    },
+    {
+      "path": "frankenstein.docx",
+      "format": "docx",
+      "importState": "succeeded",
+      "sha256": "fe29e3a96d441943be995371b6e4165ff9e7d621eb1c5f24e657fb94bc3c0270",
+      "bytes": 201914,
+      "words": 78114,
+      "headings": 30,
+      "paragraphs": 849,
+      "licencePresent": true,
+      "notices": [
+        {
+          "code": "not_print_layout",
+          "severity": "info",
+          "message": "This is a reading conversion of the Word file, not its exact print layout. Page size, margins, headers, footers and page breaks are not reproduced.",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "dracula.pdf",
+      "format": "pdf",
+      "importState": "succeeded",
+      "sha256": "36bdefa1e3513b641609950d175e54b8ad2177bb36481f9a2643fa383c6ac3bb",
+      "bytes": 1636136
+    },
+    {
+      "path": "dracula.epub",
+      "format": "epub",
+      "importState": "succeeded",
+      "sha256": "e9e954abb7e39b683328662d491ce604ce902d3d4db9d62b195561239d71b608",
+      "bytes": 367498,
+      "sections": 30,
+      "extractedCharacters": 856826,
+      "licencePresent": true
+    },
+    {
+      "path": "dracula.docx",
+      "format": "docx",
+      "importState": "succeeded",
+      "sha256": "a6be884f95966142f7bc8fb33add97ac0487725e46410604667294a7e365a608",
+      "bytes": 365076,
+      "words": 163977,
+      "headings": 29,
+      "paragraphs": 2279,
+      "licencePresent": true,
+      "notices": [
+        {
+          "code": "not_print_layout",
+          "severity": "info",
+          "message": "This is a reading conversion of the Word file, not its exact print layout. Page size, margins, headers, footers and page breaks are not reproduced.",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "alice-in-wonderland.pdf",
+      "format": "pdf",
+      "importState": "succeeded",
+      "sha256": "f6dd04bcb9cf62087625edc5a38f091e6fe7edbf5cb39d612479bb332f5dbbd3",
+      "bytes": 711671
+    },
+    {
+      "path": "alice-in-wonderland.epub",
+      "format": "epub",
+      "importState": "succeeded",
+      "sha256": "b711dbb6ee1f0b95ef8771a491fdc41fffcf375c030108fc23745de97bdf6ff8",
+      "bytes": 74057,
+      "sections": 15,
+      "extractedCharacters": 160615,
+      "licencePresent": true
+    },
+    {
+      "path": "alice-in-wonderland.docx",
+      "format": "docx",
+      "importState": "succeeded",
+      "sha256": "51758821108c174309c58d920a5f4f00b9e3a869cc346c3486641f360bf0ad2e",
+      "bytes": 96893,
+      "words": 29370,
+      "headings": 14,
+      "paragraphs": 858,
+      "licencePresent": true,
+      "notices": [
+        {
+          "code": "not_print_layout",
+          "severity": "info",
+          "message": "This is a reading conversion of the Word file, not its exact print layout. Page size, margins, headers, footers and page breaks are not reproduced.",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "alice-image-only-ocr-fixture.pdf",
+      "format": "pdf",
+      "fixture": true,
+      "importState": "succeeded"
+    }
+  ],
+  "totalImported": 9,
+  "userLibraryChanged": false,
+  "docxPagination": "Bundled render_docx.py was attempted, but bundled LibreOffice/soffice.exe is unavailable. Native DOCX conversion and content checks pass; Word pagination is not claimed."
+}

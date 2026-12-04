@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FORMAT_LABELS, type Collection, type ImportFormat, type LibraryEntry, type ProjectStatus } from '@nocturne/domain';
 import { call } from '../app/api';
 import { useApp } from '../app/AppState';
@@ -30,6 +30,15 @@ export function LibraryDetails({ entry, collections, go, onChanged, onRemove, on
   const [author, setAuthor] = useState(entry.author);
   const [tags, setTags] = useState(entry.tags.join(', '));
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  useEffect(() => {
+    let current = true;
+    setProgress(null);
+    if (imported) void call('reader:getState', { itemId: entry.id }).then(state => {
+      if (current && state && Number.isFinite(state.progress)) setProgress(Math.max(0, Math.min(1, state.progress)));
+    }).catch(() => undefined);
+    return () => { current = false; };
+  }, [entry.id, imported]);
 
   const guard = async (fn: () => Promise<unknown>) => {
     if (busy) return;
@@ -47,14 +56,22 @@ export function LibraryDetails({ entry, collections, go, onChanged, onRemove, on
     <aside className="library-details" aria-label={`Details: ${entry.title}`} data-item-id={entry.id}>
       <h2 className="details-title">{entry.title}</h2>
       <p className="muted">{formatLabel(entry)}{entry.author ? ` · ${entry.author}` : ''}</p>
+      <div className="hold-reading-summary">
+        {progress !== null ? <><div><span>Reading progress</span><strong>{Math.round(progress * 100)}%</strong></div><progress value={progress} max="1" aria-label="Reading progress" /></> : <p>{entry.readingStatus === 'unread' ? 'Not started' : entry.readingStatus === 'finished' ? 'Finished' : 'Reading'}</p>}
+      </div>
       <div className="details-actions">
-        <button type="button" data-action="details-read" onClick={() => go(`/library/read/${entry.id}`)}>{imported ? 'Open' : 'Read'}</button>
+        <button type="button" data-action="details-read" onClick={() => go(`/library/read/${entry.id}`)}>{entry.readingStatus === 'reading' ? 'Continue reading' : 'Open book'}</button>
         {!imported && entry.projectId && (
           <button type="button" data-action="details-edit" disabled={entry.projectStatus === 'archived'}
-            onClick={() => { app.selectProject(entry.projectId!); go(`/writing/${entry.projectId}/manuscript`); }}>Edit in Writing Hall</button>
+            onClick={() => { app.selectProject(entry.projectId!); go(`/writing/${entry.projectId}/manuscript`); }}>Edit in Captain’s Quarters</button>
         )}
-        <button type="button" className="secondary" data-action="remove" onClick={onRemove}>Remove…</button>
+        <button type="button" className="secondary hold-delete-book" data-action="remove" disabled={busy} onClick={onRemove}>{imported?'Delete book…':'Delete project…'}</button>
       </div>
+
+      <details className="hold-secondary-details">
+      <summary>Book details</summary>
+      <div className="hold-secondary-content">
+      <dl className="hold-book-facts"><dt>Status</dt><dd>{entry.readingStatus === 'unread' ? 'Unread' : entry.readingStatus === 'finished' ? 'Finished' : 'Reading'}</dd><dt>Format</dt><dd>{formatLabel(entry)}</dd><dt>Added</dt><dd>{new Date(entry.createdAt).toLocaleDateString()}</dd><dt>Last read</dt><dd>{entry.lastOpenedAt ? new Date(entry.lastOpenedAt).toLocaleDateString() : 'Not opened'}</dd></dl>
 
       {!imported && entry.projectId && entry.projectRevision !== null && entry.projectStatus && (
         <div className="field">
@@ -84,7 +101,7 @@ export function LibraryDetails({ entry, collections, go, onChanged, onRemove, on
 
       <fieldset className="field collection-membership">
         <legend>Collections</legend>
-        {collections.length === 0 && <p className="muted">No collections yet. Create one from the left panel.</p>}
+        {collections.length === 0 && <p className="muted">No collections yet. Create one from Shelves.</p>}
         {collections.map((c) => (
           <label key={c.id}>
             <input type="checkbox" checked={entry.collectionIds.includes(c.id)} disabled={busy}
@@ -115,6 +132,8 @@ export function LibraryDetails({ entry, collections, go, onChanged, onRemove, on
       {src && src.metadata.notices.length > 0 && (
         <ul className="notices" aria-label="Notices">{src.metadata.notices.map((n) => <li key={n}>{n}</li>)}</ul>
       )}
+      </div>
+      </details>
     </aside>
   );
 }

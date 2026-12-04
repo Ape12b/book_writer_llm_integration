@@ -1,0 +1,93 @@
+@font-face{font-family:BrigOutfit;src:url('/whale/assets/Outfit.ttf') format('truetype');font-weight:100 900;font-display:swap}
+dialog.brig-room{--brig-mat-left:39.4%;--brig-mat-center:51.7%;--brig-mat-top:77.7%;--brig-mat-width:24.6%;--brig-mat-height:12.8%;position:fixed;inset:0;z-index:50;width:100vw;height:100svh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:clip;background:#060d10;color:#e6d4b1;font:16px BrigOutfit,'Segoe UI',sans-serif;isolation:isolate;color-scheme:dark}
+.brig-room::backdrop{background:#050b0e}
+.brig-room *{box-sizing:border-box}
+.brig-room button{font:inherit;cursor:pointer;color:inherit}
+.brig-room button:focus-visible{outline:2px solid #d9c398;outline-offset:6px}
+.brig-surround{position:absolute;inset:-30px;background:linear-gradient(#06101499,#061014b8),url('/brig/assets/brig-room-interior-v3.png') center/cover;filter:blur(20px);z-index:-1}
+.brig-stage,.brig-hitplane{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.7778svh);aspect-ratio:16/9}
+.brig-stage{overflow:hidden;pointer-events:none}
+.brig-background{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.brig-prisoner{position:absolute;left:17%;bottom:14%;width:23%;height:auto;filter:brightness(.78) saturate(.8);transform-origin:50% 97%;animation:brig-breath 6.8s ease-in-out infinite;z-index:2}
+.brig-prisoner-shadow{position:absolute;left:15%;top:42%;width:25%;height:45%;border-radius:50%;background:#0009;filter:blur(18px);transform:skew(-12deg);opacity:.6;animation:brig-shadow 9s ease-in-out infinite}
+.brig-lantern-light{position:absolute;left:28%;top:8%;width:43%;height:89%;background:radial-gradient(ellipse at 50% 25%,#edb85c22,transparent 62%);mix-blend-mode:screen;animation:brig-lamplight 5.7s ease-in-out infinite;z-index:4}
+.brig-moonlight{position:absolute;left:55%;top:19%;width:40%;height:69%;background:radial-gradient(ellipse at 45% 20%,#7bcdcd14,transparent 65%);mix-blend-mode:screen;z-index:4;opacity:.6}
+.brig-sea-shimmer{position:absolute;left:70.5%;top:45.5%;width:13.5%;height:8%;clip-path:ellipse(50% 80% at 50% 0%);background:repeating-linear-gradient(178deg,transparent 0 9%,#a7e2dd12 11%,transparent 14% 23%);mix-blend-mode:screen;animation:brig-sea 9s ease-in-out infinite;z-index:4}
+.brig-window-ring{position:absolute;left:67.4%;top:24.9%;width:20.2%;height:35.1%;border:1px solid transparent;border-radius:50%;transition:border-color .25s,box-shadow .25s;z-index:6}
+.brig-motes{position:absolute;inset:0;z-index:5;opacity:.45}
+.brig-motes i{position:absolute;width:2px;height:2px;border-radius:50%;background:#e8c790;opacity:0;box-shadow:0 0 4px #d8bb72;animation:brig-dust 16s linear infinite}
+.brig-edge-shade{position:absolute;inset:0;z-index:6;background:linear-gradient(#02090c9c,transparent 26%,transparent 75%,#02090ca8),linear-gradient(90deg,#02090c50,transparent 20%,transparent 80%,#02090c60)}
+.brig-mat-ring{position:absolute;left:var(--brig-mat-left);top:var(--brig-mat-top);width:var(--brig-mat-width);height:var(--brig-mat-height);border:1px solid transparent;border-radius:50%;transform:rotate(-2deg);z-index:6;transition:border-color .26s,box-shadow .26s,background .26s}
+.brig-navigation{position:relative;z-index:20;isolation:isolate}
+.brig-navigation>.hold-topbar{position:relative;z-index:1}
+.brig-heading{position:relative;z-index:10;display:flex;justify-content:center;padding:14px 24px;background:linear-gradient(#02080c8c,transparent);pointer-events:none}
+.brig-heading h1{font:400 clamp(30px,3.5vw,46px)/1.1 var(--pp-font-display,Georgia,serif);color:#ecd9b5;margin:0;outline:none;text-shadow:0 3px 20px #000}
+.brig-hitplane{pointer-events:none;z-index:8}
+.brig-room .brig-hotspot{position:absolute;pointer-events:auto;appearance:none;border:0;border-radius:0;margin:0;padding:0;background:transparent;box-shadow:none;text-align:center;touch-action:manipulation}
+.brig-window-hotspot{left:67%;top:24.5%;width:21%;height:36.5%;border-radius:50%!important}
+.brig-room .brig-mat-hotspot{left:var(--brig-mat-left);top:var(--brig-mat-top);width:var(--brig-mat-width);height:var(--brig-mat-height);clip-path:ellipse(50% 50% at 50% 50%);border-radius:50%;transform:rotate(-2deg)}
+.brig-room[data-hover=window] .brig-window-ring{border-color:#accfc876;box-shadow:0 0 28px #8ed5d525,inset 0 0 22px #8ed5d515}
+.brig-room[data-hover=mat] .brig-mat-ring{border:2px solid #f0d080bc;background:radial-gradient(ellipse,#f6cf7e2c,transparent 76%);box-shadow:0 0 30px #e6c07c40,inset 0 0 26px #e6c07c24}
+.brig-mat-ring::after{content:"";position:absolute;inset:20%;border:1px dashed #fff0c0bd;border-radius:50%;opacity:0;transform:scale(.8);transition:opacity .26s,transform .26s}
+.brig-room[data-hover=mat] .brig-mat-ring::after{opacity:.85;transform:scale(1)}
+.brig-mat-ring i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff0c9;box-shadow:0 0 5px #e6ca83;opacity:0;pointer-events:none}
+.brig-room[data-hover=mat] .brig-mat-ring i{animation:brig-mat-light 1.9s ease-out infinite}
+@keyframes brig-mat-light{0%{opacity:0;transform:translate(0,0)}24%{opacity:.7}100%{opacity:0;transform:translate(5px,-28px)}}
+.brig-room .brig-window-hotspot:focus-visible,.brig-room .brig-mat-hotspot:focus-visible{outline:0}
+.brig-room .brig-mat-hotspot:focus-visible{box-shadow:inset 0 0 0 2px #f3d99db8}
+.brig-room .brig-window-hotspot:focus-visible{box-shadow:inset 0 0 0 2px #caeee4b8}
+.brig-action-label{position:absolute;display:grid;place-items:center;pointer-events:none;transform:translate(-50%,-50%);width:360px;height:140px;font:400 23px/1.25 Georgia,serif;letter-spacing:.025em;color:#f4e2bb;isolation:isolate}
+.brig-action-label strong{position:relative;z-index:1;font:inherit;white-space:nowrap;opacity:0;text-shadow:0 2px 5px #000,0 0 14px #071014}
+.brig-action-label canvas{position:absolute;inset:0;width:100%;height:100%;font:inherit;pointer-events:none}
+.brig-action-label::before{content:"";position:absolute;inset:15% 13%;background:radial-gradient(ellipse,#edd09b24,transparent 70%);filter:blur(3px);opacity:0;transition:opacity .26s}
+.brig-action-label[data-active=true] strong{opacity:1;animation:brig-label-bloom .26s cubic-bezier(.333333,1,.666667,1) both}
+.brig-action-label[data-active=true]::before{opacity:1}
+.brig-window-label{left:77.5%;top:63.5%;color:#d8e9df}
+.brig-window-label::before{background:radial-gradient(ellipse,#8dcec026,transparent 70%)}
+.brig-mat-label{left:var(--brig-mat-center);top:74.1%;font-size:30px;font-weight:700;letter-spacing:.035em;text-transform:uppercase;color:#f7e9bd}
+.brig-mat-label strong{text-shadow:0 2px 5px #000,0 0 12px #e5c36770,0 0 24px #c9a04240}
+.brig-mat-label::before{inset:23% 13%;background:radial-gradient(ellipse,#edc65b45,transparent 73%)}
+@keyframes brig-label-bloom{from{opacity:0;filter:blur(5px);transform:translateY(5px)}to{opacity:1;filter:blur(0);transform:translateY(0)}}
+.brig-room[data-still=true] .brig-action-label strong,.brig-room[data-still=true] .brig-mat-ring::after{animation:none!important}
+.brig-room[data-still=true] .brig-action-label::before,.brig-room[data-still=true] .brig-mat-ring,.brig-room[data-still=true] .brig-mat-ring::after{transition:none}
+.brig-footer{position:absolute;inset:auto 0 0;z-index:9;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;padding:22px 34px;color:#a5b4b4;background:linear-gradient(transparent,#03090cd9);pointer-events:none}
+.brig-footer p{grid-column:2;font-size:14px;letter-spacing:.03em;margin:0;text-align:center}
+.brig-escape{justify-self:end;font-size:12px;color:#7c9398}
+.brig-room[data-still=true] .brig-stage *{animation:none!important}
+.brig-room[data-still=true] .brig-motes{display:none}
+@keyframes brig-breath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.012)}}
+@keyframes brig-lamplight{0%,100%{opacity:.7}24%{opacity:.9}28%{opacity:.78}58%{opacity:1}63%{opacity:.87}}
+@keyframes brig-shadow{0%,100%{transform:skew(-12deg);opacity:.55}50%{transform:skew(-9deg);opacity:.68}}
+@keyframes brig-dust{0%{opacity:0;transform:translate(0,0)}18%{opacity:.5}75%{opacity:.25}100%{opacity:0;transform:translate(18px,-48px)}}
+@keyframes brig-sea{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:.8;transform:translateY(2px)}}
+@media(max-aspect-ratio:4/3){.brig-stage,.brig-hitplane{top:52%}.brig-footer{padding:25px}.brig-object-label{min-width:128px;padding:9px 12px;column-gap:7px}.brig-object-label strong{font-size:17px}.brig-footer p{max-width:320px;line-height:1.6}}
+@media(max-width:600px){.brig-heading{padding:12px 20px}.brig-heading h1{font-size:34px}.brig-stage,.brig-hitplane{width:125vw;left:49%}.brig-object-label{grid-template-columns:auto;min-width:112px;padding:9px}.brig-object-label>svg{display:none}.brig-object-label strong{font-size:16px}.brig-object-label small{text-align:center}.brig-footer{display:flex;justify-content:center;padding:20px}.brig-footer p{font-size:13px;max-width:290px}.brig-escape{display:none}}
+@media(max-height:560px){.brig-heading{padding:10px 24px}.brig-heading h1{font-size:28px}.brig-footer{padding:12px 24px}.brig-footer p{font-size:12px}.brig-object-label{padding:7px 12px;transform:translate(-50%,2px)}.brig-object-label strong{font-size:16px}.brig-object-label small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.brig-stage *{animation:none!important}.brig-motes{display:none}.brig-room *{transition:none!important}}
+dialog.brig-meditation{position:fixed;inset:0;width:100vw;height:100svh;max-width:none;max-height:none;margin:0;padding:24px;border:0;overflow:auto;box-sizing:border-box;color:#e9d8b8;background:linear-gradient(#071014db,#071014e8),url('/brig/assets/brig-room-interior-v3.png') center/cover;font:16px BrigOutfit,'Segoe UI',sans-serif;color-scheme:dark}
+.brig-meditation::backdrop{background:#050b0e}
+.brig-meditation button{cursor:pointer;font:inherit;color:inherit}
+.brig-meditation button:focus-visible{outline:2px solid #e7cb94;outline-offset:5px}
+.brig-meditation .brig-meditation-back{position:absolute;top:28px;left:34px;border:1px solid #c6ae734d;border-radius:4px;padding:10px 15px;background:#101d23a1;font-size:14px}
+.brig-meditation-card{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(620px,calc(100% - 40px));text-align:center}
+.brig-meditation-eyebrow{color:#bca57b;font-size:12px;letter-spacing:.22em;margin:0 0 24px}
+.brig-meditation-sigil{width:60px;height:60px;stroke:#c4ad7d;fill:none;stroke-width:1;margin-bottom:20px}
+.brig-meditation-card h1{font:400 clamp(30px,4vw,46px)/1.2 Georgia,serif;margin:0 0 15px;color:#f0ddba;outline:none}
+.brig-meditation-intro{font-size:16px;color:#afc0bf;margin:0 0 36px}
+.brig-duration-choices{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.brig-meditation .brig-duration-choices button{display:grid;justify-items:center;gap:9px;padding:24px 12px;background:linear-gradient(140deg,#77603d19,#0d1b20d9);border:1px solid #bca16c66;border-radius:5px}
+.brig-duration-choices button:hover{border-color:#f0d495;background:#8b713a24}
+.brig-duration-choices strong{font:400 40px/1 Georgia,serif;color:#e4c68c}
+.brig-duration-choices span{font-size:14px;color:#bac7c1}
+.brig-meditation-note{margin:28px 0 0;color:#91a7a7;font-size:14px;line-height:1.6}
+@media(max-width:600px){.brig-duration-choices{grid-template-columns:repeat(2,1fr)}.brig-meditation .brig-meditation-back{top:20px;left:20px}.brig-meditation-sigil{width:46px;height:46px;margin-bottom:14px}.brig-meditation-intro{margin-bottom:24px}}
+@media(max-height:560px){.brig-meditation-card{position:relative;left:auto;top:auto;transform:none;margin:65px auto 20px}.brig-meditation-sigil{display:none}.brig-meditation-eyebrow{margin-bottom:14px}.brig-meditation .brig-duration-choices button{padding:16px 10px}}
+
+.brig-room .brig-prisoner{left:15.5%;bottom:12.5%;width:27%;height:auto;aspect-ratio:4/5;object-fit:contain;animation:none;filter:brightness(.72) sepia(.08) drop-shadow(7px 12px 8px #0007) drop-shadow(-2px 0 2px #8abfbc2c)}
+.brig-room .brig-prisoner-shadow{left:15.5%;top:72%;width:28%;height:15%;animation:none;transform:skew(-12deg);opacity:.65}
+.brig-prisoner-rim{position:absolute;z-index:1;left:13%;top:33%;width:25%;height:53%;background:radial-gradient(ellipse at 48% 40%,#8ecac415,transparent 65%);opacity:.6;mix-blend-mode:screen;pointer-events:none}
+.brig-prisoner-mist{position:absolute;z-index:3;left:15%;bottom:10%;width:28%;height:8%;background:radial-gradient(ellipse at 46% 60%,#abc6bf2a,transparent 66%);filter:blur(6px);mix-blend-mode:screen;opacity:.35;pointer-events:none;animation:brig-stone-mist 11s ease-in-out infinite}
+@keyframes brig-stone-mist{0%,100%{transform:translateX(-3px);opacity:.25}50%{transform:translateX(4px);opacity:.45}}
+@media(max-width:600px){.brig-action-label{width:300px;height:120px;font-size:18px}.brig-mat-label{font-size:24px}}
+@media(max-height:560px){.brig-action-label{font-size:17px}.brig-mat-label{font-size:23px}}
+

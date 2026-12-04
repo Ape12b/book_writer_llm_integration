@@ -1,0 +1,74 @@
+/* The ship's room callouts and the header provide navigation. */
+.story-hub.ship-hub { background: #040e17; }
+.ship-hub .ship-hub-main {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(250px, 1fr);
+  gap: 0;
+  min-height: 0;
+  padding: 12px 20px 16px;
+  overflow: auto;
+  pointer-events: auto;
+}
+.ship-hub-heading { text-align: center; position: relative; z-index: 1; }
+.ship-hub-heading h1 {
+  margin: 0; color: #ead3a5; font: 400 clamp(25px, 2.9vw, 40px)/1.15 Georgia, serif;
+}
+.ship-hub-heading > p:last-child { margin: 6px 0 0; color: #a8b8bd; font-size: 14px; }
+.ship-hub-stage {
+  position: relative; min-width: 0; min-height: 250px; width: 100%; height: 100%;
+  isolation: isolate;
+}
+.ship-hub-stage > iframe { display: block; width: 100%; height: 100%; min-height: 250px; border: 0; }
+.ship-hub .hub-footer-right { margin-left: auto; }
+.ship-meditation-picker { position: relative; width: 100%; height: min(58vh, 520px); min-height: 340px; }
+.ship-meditation-picker > .meditation-picker { width: 100%; height: 100%; }
+@media (max-height: 680px) {
+  .ship-hub .ship-hub-main { padding: 7px 14px 10px; grid-template-rows: auto minmax(230px, 1fr); }
+  .ship-hub-heading > p:last-child { display: none; }
+  .ship-hub-heading h1 { font-size: 25px; }
+  .ship-hub-stage, .ship-hub-stage > iframe { min-height: 230px; }
+}
+@media (max-width: 780px) {
+  .ship-hub .ship-hub-main { padding-inline: 10px; }
+}
+
+/* Compact shared shell; the scene keeps the available height. */
+.story-hub.ship-hub{grid-template-rows:64px minmax(0,1fr)42px;min-height:0;background:var(--pp-abyss);font-family:var(--pp-font-ui)}
+.ship-hub .hub-header{padding:0 24px;gap:16px;background:var(--pp-bar);border-color:var(--pp-line-soft)}
+.ship-hub .hub-brand{font-size:26px!important}
+.ship-hub .hub-header nav button{font:14px/1.3 var(--pp-font-ui);padding:8px 10px;gap:7px}
+.ship-hub .hub-header nav{gap:4px}
+.ship-hub .ship-hub-main{padding:10px 16px 0;overflow:hidden}
+.ship-hub-heading h1{font-size:clamp(28px,2.4vw,36px)}
+.ship-hub-heading>p:last-child{font-size:12px;margin:5px 0 8px}
+.ship-hub .hub-footer{padding:0 24px;min-width:0}
+.ship-hub .pp-hub-project{font-size:11px;margin:0;min-width:0}
+.ship-hub .pp-hub-project>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ship-hub .pp-cover-mini{width:20px;height:26px;flex:none}
+.ship-hub .hub-footer-right button{font-size:12px}
+.ship-hub .hub-utilities .pp-breath{border-color:var(--pp-line-soft);border-radius:6px;background:var(--pp-panel)}
+.hub-dialog{max-height:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain;font-family:var(--pp-font-ui);border-radius:var(--pp-radius-lg)}
+@media(max-width:1366px){.ship-hub .hub-header{padding-inline:20px;gap:12px}.ship-hub .hub-brand{font-size:24px!important}.ship-hub .hub-header nav button{font-size:13px;padding:7px 9px}.ship-hub .hub-utilities{gap:4px}}
+
+/* The scene remains the navigation; the archive occupies its unused upper-left corner. */
+.ship-hub .cursed-crew-entry { position:absolute; z-index:3; top:18px; left:18px; display:flex; align-items:center; gap:12px; width:min(288px,30%); max-width:calc(100% - 36px); padding:15px 16px; text-align:left; color:var(--pp-brass-light); background:linear-gradient(115deg,#10272cf2,#0b1d23e8); border:1px solid var(--pp-line-soft); border-radius:8px; box-shadow:0 8px 28px #0003; }
+.cursed-crew-entry>span:nth-child(2) { display:grid; gap:5px; min-width:0; }
+.ship-hub .cursed-crew-entry strong { font:400 22px/1.2 var(--pp-font-display); }
+.ship-hub .cursed-crew-entry small { font:13px/1.4 var(--pp-font-ui); color:var(--pp-ivory-muted); }
+.cursed-crew-seal { flex:none; display:grid; place-items:center; width:30px; height:38px; border:1px solid #c8aa724d; border-radius:18px 18px 6px 6px; color:var(--pp-brass); }
+.cursed-crew-seal svg { width:18px; height:18px; }
+.cursed-crew-arrow { flex:none; margin-left:auto; color:var(--pp-brass); font-size:18px; }
+.ship-hub .cursed-crew-entry:hover { background:linear-gradient(115deg,var(--pp-panel-2),var(--pp-panel)); border-color:var(--pp-brass); }
+.ship-hub .cursed-crew-entry:focus-visible { outline:2px solid var(--pp-focus); outline-offset:4px; }
+.ship-notifications { position:relative; }
+.ship-notifications>i { position:absolute; top:4px; right:5px; width:5px; height:5px; background:var(--pp-brass-light); border-radius:50%; }
+.ship-project-notice { padding:16px; margin:12px 0 20px; background:var(--pp-panel-2); border:1px solid var(--pp-line-soft); border-radius:8px; }
+.ship-project-notice h3 { color:var(--pp-ivory-muted); font:500 13px var(--pp-font-ui); margin:0 0 12px; }
+.ship-project-notice .pp-hub-project { display:flex; align-items:center; gap:10px; font:14px/1.55 var(--pp-font-ui); }
+.ship-project-notice .pp-cover-mini { display:block; flex:none; width:26px; height:32px; }
+.ship-help-practices { margin:18px 0; border-block:1px solid var(--pp-line-soft); padding:12px 0; }
+.ship-help-practices summary { color:var(--pp-brass-light); cursor:pointer; }
+.ship-help-practices>div { display:flex; flex-wrap:wrap; gap:8px; }
+@media(max-height:800px) { .ship-hub .cursed-crew-entry { top:14px; left:14px; padding:12px 14px; gap:10px; } .ship-hub .cursed-crew-entry strong { font-size:20px; } .cursed-crew-seal { height:34px; width:27px; } }
+@media(max-width:1000px) { .ship-hub-stage { display:flex; flex-direction:column; } .ship-hub .cursed-crew-entry { position:relative; top:auto; left:auto; width:auto; align-self:flex-start; order:-1; margin:0 0 10px; } .ship-hub-stage>iframe { flex:1; min-height:0; } }

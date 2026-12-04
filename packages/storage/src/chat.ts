@@ -1,6 +1,6 @@
-// Conversations (Task 13a). DECISION: conversations ARE persisted, one thread per assistant and place (an imported book or a project),
-// in SQLite, with delete and clear controls in the UI. The model never sees earlier turns (each request is independent), so the
-// history is for the user to read, not extra context that travels. What was sent with each answer is stored with the message
+// Conversations are persisted per assistant and place (workspace, imported book or project),
+// with delete and clear controls. Earlier turns travel only on an explicitly opted-in request,
+// after binding, source-permission and size checks. What was sent with each answer is stored with the message
 // ("what was sent" view); when the user revokes a source, the stored passage text of that source is removed from those records.
 import { randomUUID } from 'node:crypto';
 import {
@@ -43,7 +43,7 @@ export class ChatRepository {
   constructor(private readonly db: Db) {}
 
   private threadRow(profileId: string, place: ChatPlace): Row | undefined {
-    return get(this.db, 'SELECT * FROM chat_threads WHERE profile_id = ? AND place_kind = ? AND place_id = ?', profileId, place.kind, place.kind === 'book' ? place.itemId : place.projectId);
+    return get(this.db, 'SELECT * FROM chat_threads WHERE profile_id = ? AND place_kind = ? AND place_id = ?', profileId, place.kind, place.kind==='workspace'?'workspace':place.kind === 'book' ? place.itemId : place.projectId);
   }
 
   threadId(profileId: string, place: ChatPlace): string | null {
@@ -60,7 +60,7 @@ export class ChatRepository {
       const id = randomUUID();
       const ts = now();
       run(this.db, 'INSERT INTO chat_threads (id, profile_id, place_kind, place_id, title, created_at, updated_at) VALUES (?,?,?,?,?,?,?)',
-        id, profileId, place.kind, place.kind === 'book' ? place.itemId : place.projectId, title.slice(0, 200), ts, ts);
+        id, profileId, place.kind, place.kind==='workspace'?'workspace':place.kind === 'book' ? place.itemId : place.projectId, title.slice(0, 200), ts, ts);
       return id;
     });
   }
@@ -122,7 +122,7 @@ export class ChatRepository {
       ? all(this.db, `SELECT t.*, p.name AS profile_name, (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS n FROM chat_threads t LEFT JOIN assistant_profiles p ON p.id = t.profile_id ORDER BY t.updated_at DESC`)
       : all(this.db, `SELECT t.*, p.name AS profile_name, (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS n FROM chat_threads t LEFT JOIN assistant_profiles p ON p.id = t.profile_id WHERE t.profile_id = ? ORDER BY t.updated_at DESC`, profileId);
     return rows.map((r) => ({
-      id: r.id as string, profileId: r.profile_id as string, profileName: (r.profile_name as string | null) ?? null, placeKind: r.place_kind as 'book' | 'project',
+      id: r.id as string, profileId: r.profile_id as string, profileName: (r.profile_name as string | null) ?? null, placeKind: r.place_kind as ChatPlace['kind'],
       placeId: r.place_id as string, title: r.title as string, messageCount: Number(r.n), updatedAt: r.updated_at as string
     }));
   }
@@ -156,6 +156,12 @@ export class ChatRepository {
         let touched = false;
         for (const p of s.passages) if (p.sourceKind === kind && p.sourceTargetId === targetId && !p.removed) { p.text = ''; p.removed = true; touched = true; }
         if (s.attachment && s.attachment.sourceKind === kind && s.attachment.sourceTargetId === targetId && !s.attachment.removed) { s.attachment.text = ''; s.attachment.removed = true; touched = true; }
+        for(const ref of s.sourceRefs??[])if(ref.kind===kind&&ref.targetId===targetId&&!ref.removed){ref.removed=true;touched=true;}
+        for(const message of s.history?.messages??[])if(message.sourceRefs.some(ref=>ref.kind===kind&&ref.targetId===targetId)&&!message.removed){
+          message.text='';message.removed=true;
+          for(const ref of message.sourceRefs)if(ref.kind===kind&&ref.targetId===targetId)ref.removed=true;
+          touched=true;
+        }
         if (touched) { run(this.db, 'UPDATE chat_messages SET sent_json = ? WHERE id = ?', JSON.stringify(s), r.id as string); changed++; }
       }
     });

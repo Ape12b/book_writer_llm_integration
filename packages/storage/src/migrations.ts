@@ -724,6 +724,177 @@ CREATE TABLE IF NOT EXISTS mention_ambiguity (
   PRIMARY KEY (document_id, ord)
 );
 CREATE INDEX IF NOT EXISTS mention_ambiguity_project ON mention_ambiguity(project_id);`
+  },
+  {
+    version: 17,
+    name: 'haunting model: scheduled goals, per-project hold and meaningful activity (Plunder & Prose phase 1)',
+    // IF NOT EXISTS: upgrade tests rewind user_version and drop only what their own migrations created. Only new tables: no existing row or column
+    // changes and no document is read or rewritten. None of this is manuscript content: goals and activity are small records about the user's habits,
+    // used only to tint a project cover (docs/HAUNTING_MODEL.md). project_hold is per project (presence of a row = on hold, never decays) and is
+    // separate from projects.status so archiving, completing and holding stay independent. activity_events.amount is never negative: net word loss
+    // from productive editing is recorded as an 'edit', not as negative words. days_of_week is a comma list of 0 (Sunday) to 6, due_time is local
+    // "HH:MM" in the zone chosen in settings; every timestamp is UTC ISO.
+    sql: `
+CREATE TABLE IF NOT EXISTS project_goals (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  kind TEXT NOT NULL CHECK (kind IN ('newWords','focusedWriting','editing','research','explicit')),
+  target INTEGER NOT NULL CHECK (target >= 1),
+  days_of_week TEXT NOT NULL,
+  due_time TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  archived_at TEXT,
+  revision INTEGER NOT NULL CHECK (revision >= 1)
+);
+CREATE INDEX IF NOT EXISTS project_goals_project ON project_goals(project_id);
+CREATE TABLE IF NOT EXISTS project_hold (
+  project_id TEXT PRIMARY KEY REFERENCES projects(id),
+  paused_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS activity_events (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  kind TEXT NOT NULL CHECK (kind IN ('wordsAdded','focusedMinutes','edit','research','sessionCompleted')),
+  amount INTEGER NOT NULL CHECK (amount >= 0),
+  goal_id TEXT,
+  occurred_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS activity_events_project_time ON activity_events(project_id, occurred_at);`
+  },
+  {
+    version: 18,
+    name: 'structured brainstorming, manuscript placements and durable PDF region captures',
+    sql: `
+CREATE TABLE IF NOT EXISTS note_details (
+  note_id TEXT PRIMARY KEY REFERENCES brainstorm_notes(id),
+  adaptation TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS note_placements (
+  id TEXT PRIMARY KEY,
+  note_id TEXT NOT NULL REFERENCES brainstorm_notes(id),
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  target_kind TEXT NOT NULL CHECK (target_kind IN ('act','document','section')),
+  target_id TEXT NOT NULL,
+  block_id TEXT NOT NULL DEFAULT '',
+  target_title TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE(note_id,target_kind,target_id,block_id)
+);
+CREATE INDEX IF NOT EXISTS note_placements_note ON note_placements(note_id);
+CREATE TABLE IF NOT EXISTS note_capture_details (
+  note_id TEXT PRIMARY KEY REFERENCES brainstorm_notes(id),
+  kind TEXT NOT NULL CHECK (kind IN ('manuscript','pdf-region')),
+  snapshot_json TEXT NOT NULL,
+  attachment_path TEXT,
+  attachment_hash TEXT,
+  attachment_width INTEGER,
+  attachment_height INTEGER
+);
+CREATE TRIGGER IF NOT EXISTS note_placements_document_changed
+AFTER UPDATE OF title,deleted_at,editor_json ON documents
+BEGIN
+  UPDATE brainstorm_notes SET updated_at=NEW.updated_at,revision=revision+1
+  WHERE id IN (SELECT note_id FROM note_placements WHERE target_id=NEW.id AND target_kind IN ('document','section'));
+END;
+CREATE TRIGGER IF NOT EXISTS note_placements_act_changed
+AFTER UPDATE OF title,deleted_at ON acts
+BEGIN
+  UPDATE brainstorm_notes SET updated_at=NEW.updated_at,revision=revision+1
+  WHERE id IN (SELECT note_id FROM note_placements WHERE target_id=NEW.id AND target_kind='act');
+END;
+CREATE TRIGGER IF NOT EXISTS note_references_inserted
+AFTER INSERT ON entity_links
+BEGIN
+  UPDATE brainstorm_notes SET updated_at=NEW.created_at,revision=revision+1
+  WHERE (NEW.a_type='note' AND id=NEW.a_id) OR (NEW.b_type='note' AND id=NEW.b_id);
+END;
+CREATE TRIGGER IF NOT EXISTS note_references_removed
+AFTER DELETE ON entity_links
+BEGIN
+  UPDATE brainstorm_notes SET updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),revision=revision+1
+  WHERE (OLD.a_type='note' AND id=OLD.a_id) OR (OLD.b_type='note' AND id=OLD.b_id);
+END;
+CREATE TRIGGER IF NOT EXISTS note_references_changed
+AFTER UPDATE OF a_type,a_id,b_type,b_id,label ON entity_links
+BEGIN
+  UPDATE brainstorm_notes SET updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),revision=revision+1
+  WHERE (OLD.a_type='note' AND id=OLD.a_id) OR (OLD.b_type='note' AND id=OLD.b_id)
+     OR (NEW.a_type='note' AND id=NEW.a_id) OR (NEW.b_type='note' AND id=NEW.b_id);
+END;
+CREATE TRIGGER IF NOT EXISTS note_reference_lore_changed
+AFTER UPDATE OF title,type,custom_type,deleted_at ON lore_entries
+WHEN NEW.title IS NOT OLD.title OR NEW.type IS NOT OLD.type OR NEW.custom_type IS NOT OLD.custom_type OR NEW.deleted_at IS NOT OLD.deleted_at
+BEGIN
+  UPDATE brainstorm_notes SET updated_at=NEW.updated_at,revision=revision+1
+  WHERE id IN (
+    SELECT b_id FROM entity_links WHERE a_type='lore' AND a_id=NEW.id AND b_type='note'
+    UNION SELECT a_id FROM entity_links WHERE b_type='lore' AND b_id=NEW.id AND a_type='note'
+  );
+END;
+CREATE TRIGGER IF NOT EXISTS note_reference_document_changed
+AFTER UPDATE OF title,deleted_at ON documents
+WHEN NEW.title IS NOT OLD.title OR NEW.deleted_at IS NOT OLD.deleted_at
+BEGIN
+  UPDATE brainstorm_notes SET updated_at=NEW.updated_at,revision=revision+1
+  WHERE id IN (
+    SELECT b_id FROM entity_links WHERE a_type='document' AND a_id=NEW.id AND b_type='note'
+    UNION SELECT a_id FROM entity_links WHERE b_type='document' AND b_id=NEW.id AND a_type='note'
+  );
+END;
+CREATE TRIGGER IF NOT EXISTS note_reference_note_changed
+AFTER UPDATE OF title,deleted_at ON brainstorm_notes
+WHEN NEW.title IS NOT OLD.title OR NEW.deleted_at IS NOT OLD.deleted_at
+BEGIN
+  UPDATE brainstorm_notes SET updated_at=NEW.updated_at,revision=revision+1
+  WHERE id IN (
+    SELECT b_id FROM entity_links WHERE a_type='note' AND a_id=NEW.id AND b_type='note'
+    UNION SELECT a_id FROM entity_links WHERE b_type='note' AND b_id=NEW.id AND a_type='note'
+  );
+END;`
+  }
+  ,{
+    version:19,
+    name:'author journal: reference purpose, planned lore placements and cached summaries',
+    sql:`
+CREATE TABLE IF NOT EXISTS note_purposes (note_id TEXT PRIMARY KEY REFERENCES brainstorm_notes(id), purpose TEXT NOT NULL CHECK(purpose IN ('idea','reference')));
+INSERT OR IGNORE INTO note_purposes(note_id,purpose) SELECT note_id,'reference' FROM note_provenance WHERE source_kind='reading';
+CREATE TABLE IF NOT EXISTS lore_placements (
+ id TEXT PRIMARY KEY, lore_id TEXT NOT NULL REFERENCES lore_entries(id), project_id TEXT NOT NULL REFERENCES projects(id),
+ target_kind TEXT NOT NULL CHECK(target_kind IN ('act','document','section')),target_id TEXT NOT NULL,block_id TEXT NOT NULL DEFAULT '',target_title TEXT NOT NULL,created_at TEXT NOT NULL,
+ UNIQUE(lore_id,target_kind,target_id,block_id));
+CREATE INDEX IF NOT EXISTS lore_placements_project ON lore_placements(project_id,target_kind,target_id);
+CREATE TABLE IF NOT EXISTS journal_summaries (
+ project_id TEXT NOT NULL REFERENCES projects(id),target_kind TEXT NOT NULL CHECK(target_kind IN ('act','document')),target_id TEXT NOT NULL,
+ fingerprint TEXT NOT NULL,profile_id TEXT NOT NULL,model_id TEXT NOT NULL,profile_revision INTEGER NOT NULL,connection_revision INTEGER NOT NULL,text TEXT NOT NULL,document_count INTEGER NOT NULL,generated_at TEXT NOT NULL,rules_version INTEGER NOT NULL,
+ PRIMARY KEY(project_id,target_kind,target_id));`
+  },
+  {
+    version:20,
+    name:'app-wide assistant conversations, preserving existing threads and messages',
+    // Rebuild both related tables inside the migration transaction. Back up the
+    // child rows first: dropping a referenced parent would otherwise cascade.
+    sql:`
+CREATE TEMP TABLE chat_messages_v20_backup AS SELECT * FROM chat_messages;
+DROP TABLE chat_messages;
+CREATE TABLE chat_threads_v20 (
+ id TEXT PRIMARY KEY,profile_id TEXT NOT NULL REFERENCES assistant_profiles(id) ON DELETE CASCADE,
+ place_kind TEXT NOT NULL CHECK(place_kind IN ('workspace','book','project')),place_id TEXT NOT NULL,
+ title TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL,
+ UNIQUE(profile_id,place_kind,place_id));
+INSERT INTO chat_threads_v20 SELECT * FROM chat_threads;
+DROP TABLE chat_threads;
+ALTER TABLE chat_threads_v20 RENAME TO chat_threads;
+CREATE TABLE chat_messages (
+ id TEXT PRIMARY KEY,thread_id TEXT NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+ seq INTEGER NOT NULL,role TEXT NOT NULL CHECK(role IN ('user','assistant')),content TEXT NOT NULL DEFAULT '',
+ status TEXT NOT NULL CHECK(status IN ('complete','incomplete','failed','cancelled','no_sources','discarded','running')),
+ note TEXT,error_code TEXT,error_message TEXT,sent_json TEXT,citations_json TEXT NOT NULL DEFAULT '[]',
+ unverified_json TEXT NOT NULL DEFAULT '[]',meta_json TEXT NOT NULL DEFAULT '{}',proposal_id TEXT,
+ created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(thread_id,seq));
+INSERT INTO chat_messages SELECT * FROM chat_messages_v20_backup;
+DROP TABLE chat_messages_v20_backup;
+CREATE INDEX chat_messages_thread ON chat_messages(thread_id,seq);`
   }
 ];
 

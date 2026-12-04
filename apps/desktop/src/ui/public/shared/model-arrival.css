@@ -1,0 +1,15 @@
+/* Compositor-only mist: no additional WebGL context, image textures or blur passes. */
+.model-arrival{position:absolute;inset:0;z-index:1;display:grid;place-items:center;overflow:hidden;pointer-events:none;contain:layout paint;background:radial-gradient(ellipse at 50% 52%,#173b4166,transparent 65%),linear-gradient(160deg,#0b2229,#061218);color:#c6ddd6;font:13px/1.5 Outfit,system-ui,sans-serif}
+.model-arrival__mist{position:absolute;inset:0;overflow:hidden}
+.model-arrival__mist i{position:absolute;left:-25%;top:44%;width:150%;height:25%;border-radius:50%;background:radial-gradient(ellipse,#76c3bc25,transparent 68%);animation:model-mist-drift 5s ease-in-out infinite alternate;will-change:transform}
+.model-arrival__mist i:nth-child(2){top:55%;opacity:.55;animation-duration:6.5s;animation-delay:-3s}
+.model-arrival__mist i:nth-child(3){top:25%;height:40%;opacity:.4;animation-duration:8s;animation-delay:-5s}
+.model-arrival__center{position:relative;display:grid;justify-items:center;gap:18px;text-align:center;padding:24px;max-width:32ch}
+.model-arrival__seal{width:46px;height:46px;display:grid;place-items:center;border:1px solid #b49b654d;border-radius:50%;background:radial-gradient(circle,#83cfc126,transparent 65%);animation:model-lantern-glow 2.5s ease-in-out infinite alternate}
+.model-arrival__seal::before{content:'';width:8px;height:8px;transform:rotate(45deg);background:#d9c28c;box-shadow:0 0 16px 4px #82c5b330}
+.model-arrival__label{margin:0;letter-spacing:.05em;color:#c6ddd6;font-size:13px}
+@keyframes model-mist-drift{from{transform:translate(-5%,5%) rotate(-8deg)}to{transform:translate(6%,-9%) rotate(5deg)}}
+@keyframes model-lantern-glow{from{opacity:.55;transform:scale(.96)}to{opacity:1;transform:scale(1.04)}}
+.model-arrival[data-still=true] *{animation:none!important}
+body[data-reduced=true] .model-arrival *,body[data-paused=true] .model-arrival *,body[data-hidden=true] .model-arrival *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.model-arrival *{animation:none!important}}

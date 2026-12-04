@@ -10,6 +10,7 @@ import { EpubService, buildBrokenSpineEpub, buildHostileEpub } from '@nocturne/d
 import { FIXED_LAYOUT_NOTICE, SCROLL_MODE_NOTE, type Bookmark, type EpubLocator, type LibraryEntry, type ReaderState } from '@nocturne/domain';
 import type { SmokeContext } from './smoke-ui';
 import { ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke } from './smoke-navigation';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
 /** These phases only open EPUBs, so their stored locators are EPUB locators. */
@@ -48,10 +49,16 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
     wc.sendInputEvent({ type: 'mouseUp', x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 });
     await sleep(160);
   };
-  const realClick = async (sel: string, text?: string) => {
+  const realClick = async (sel: string, text?: string):Promise<void> => {
+    // Contents is an optional drawer now. A chapter target is not mounted until its visible toggle is used.
+    if(sel.includes('.reader-contents')&&!(await js<boolean>(`!!document.querySelector('.reader-side[data-panel="contents"]')`))){
+      await realClick('[data-action="contents"]');
+      await must(`document.querySelector('.reader-side[data-panel="contents"]')`, 'the contents drawer before choosing a chapter');
+    }
+    await ensureDisclosures(sel, text);
     const c = await js<{ x: number; y: number } | null>(`(() => {
       const els = [...document.querySelectorAll(${JSON.stringify(sel)})];
-      const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim() === ${JSON.stringify(text)})`};
+      const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim() === ${JSON.stringify(text)} || x.getAttribute('aria-label') === ${JSON.stringify(text)})`};
       if (!el) return null;
       el.scrollIntoView({ block: 'center' });
       const r = el.getBoundingClientRect();
@@ -60,8 +67,25 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
     if (!c) throw new Error('Nothing to click for ' + sel + (text ? ' "' + text + '"' : ''));
     await mouseClick(c.x, c.y);
   };
+  /** Compact reader controls live in disclosures; reach them through their visible summaries first. */
+  const ensureDisclosures = async (sel: string, text?: string) => {
+    for (let depth = 0; depth < 3; depth++) {
+      const c = await js<{ x: number; y: number } | null>(`(() => {
+        const els = [...document.querySelectorAll(${JSON.stringify(sel)})];
+        const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim() === ${JSON.stringify(text)} || x.getAttribute('aria-label') === ${JSON.stringify(text)})`};
+        const closed=[];for(let p=el?.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS'&&!p.open&&!(el.tagName==='SUMMARY'&&el.parentElement===p))closed.push(p);
+        const summary = closed.at(-1)?.querySelector(':scope > summary');
+        if (!summary) return null;
+        summary.scrollIntoView({ block: 'nearest' }); const r = summary.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })()`);
+      if (!c) return;
+      await mouseClick(c.x, c.y);
+    }
+  };
   /** Clicks an element inside the book frame (scroll mode only: it scrolls the element into view first). */
   const frameClick = async (sel: string, text?: string) => {
+    if (await js<boolean>(`!!document.querySelector('.reader-panel-close')`)) await realClick('.reader-panel-close');
     const c = await F<{ x: number; y: number }>(`
       const els = [...d.querySelectorAll(${JSON.stringify(sel)})];
       const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim().startsWith(${JSON.stringify(text)}))`};
@@ -80,7 +104,7 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
     await sleep(220);
   };
   const insert = async (text: string) => { await ensureWindowFocus(win, 20000); wc.insertText(text); await sleep(200); };
-  const setSelect = (id: string, value: string) => js(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const setSelect = async (id: string, value: string) => {await ensureDisclosures('#'+id);return js(`(() => { const s = document.getElementById(${JSON.stringify(id)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);};
   const hash = () => js<string>('location.hash');
   const focusFrame = () => js(`${FRAME}.focus()`);
   const progressText = () => js<string>(`document.getElementById('reader-progress')?.textContent ?? ''`);
@@ -118,15 +142,16 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
   const expectFile = join(inbox, 'expect.json');
   mkdirSync(inbox, { recursive: true });
   const openLibrary = async (viaButton = false) => {
-    if (viaButton) await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Library').click()`);
+    if (viaButton) await navigateSmoke(win, 'library');
     else await js(`location.hash = '#/library'`);
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Library' && document.getElementById('library-search')`, 'the Library workspace');
+    await must(`document.getElementById('workspace-heading')?.textContent?.endsWith('Library') && document.getElementById('library-sort')`, 'the Library workspace');
   };
   const selectItem = async (title: string) => {
+    if (await js<boolean>(`!!document.querySelector('.pp-drawer[open]')`)) await realClick('.pp-drawer[open] .pp-drawer-header button');
     await js(`(() => { const li = [...document.querySelectorAll('.library-item')].find(x => x.querySelector('.library-item-text strong')?.textContent === ${JSON.stringify(title)}); if (!li) throw new Error('no item'); li.querySelector('[data-action="select"]').scrollIntoView({ block: 'center' }); })()`);
     const c = await js<{ x: number; y: number }>(`(() => { const li = [...document.querySelectorAll('.library-item')].find(x => x.querySelector('.library-item-text strong')?.textContent === ${JSON.stringify(title)}); const r = li.querySelector('[data-action="select"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     await mouseClick(c.x, c.y);
-    await must(`document.querySelector('.library-details .details-title')?.textContent === ${JSON.stringify(title)}`, 'details of ' + title);
+    await must(`document.querySelector('#hold-book-details[open] .details-title')?.textContent === ${JSON.stringify(title)}`, 'details of ' + title);
   };
   const openReaderByHash = async (id: string) => {
     await js(`location.hash = '#/library/read/${id}'`);
@@ -178,6 +203,7 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
     await shot('cover');
 
     // ---- contents -------------------------------------------------------------------------------------------------------
+    await showPanel('contents');
     const toc = await js<{ buttons: number; headings: string[]; first: string }>(`({ buttons: document.querySelectorAll('.reader-contents button').length, headings: [...document.querySelectorAll('.reader-contents .toc-heading')].map(x => x.textContent), first: document.querySelector('.reader-contents button[aria-current="location"]')?.textContent ?? '' })`);
     check('contents lists the nested navigation document, with part headings that are not links and the current section marked', toc.buttons === 7 && JSON.stringify(toc.headings) === JSON.stringify(['Part One: Keeping', 'Part Two: Borrowing']) && toc.first === 'Cover', toc);
     await realClick('.reader-contents button', 'Chapter One: The Gate Beneath the Trees');
@@ -187,14 +213,14 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
     const img = await F<{ n: number; loaded: boolean; alt: string }>(`const i = d.querySelector('figure img'); return { n: d.querySelectorAll('img').length, loaded: !!i && i.naturalWidth === 480, alt: i?.alt ?? '' };`);
     check('chapter images are shown from the archive (480-pixel PNG, alt text kept)', img?.n === 1 && img.loaded && /night orchard/.test(img.alt), img);
     const css = await F<{ font: string; color: string; bg: string; indent: string }>(`const p = d.querySelector('p.first'); const q = d.querySelectorAll('p')[1]; const cs = getComputedStyle(q); return { font: cs.fontFamily, color: cs.color, bg: getComputedStyle(d.body).backgroundColor, indent: cs.textIndent };`);
-    check("the book's own font, colour and background rules do not apply, but its indent does", !/Palatino|Papyrus/.test(css?.font ?? '') && css?.color === rgb('#ece8ff') && css?.bg === rgb('#17153a') && css?.indent !== '0px', css);
+    check("the book's own font, colour and background rules do not apply, but its indent does", !/Palatino|Papyrus/.test(css?.font ?? '') && css?.color === rgb('#f1ead8') && css?.bg === rgb('#08171b') && css?.indent !== '0px', css);
     await shot('chapter-1-scroll');
 
     // ---- text settings, persisted and applied in place ------------------------------------------------------------------
     for (let i = 0; i < 3; i++) await realClick('[data-action="font-larger"]');
     await must(`getComputedStyle(${FRAME}.contentDocument.body).fontSize === '24px'`, 'the frame to show 24px text');
     check('A+ three times makes the text 24px and stores the setting', store.settings.get('reader.prefs').fontSize === 24, store.settings.get('reader.prefs'));
-    await realClick('[data-action="text-settings"]');
+    await ensureDisclosures('#reader-theme');
     await must(`document.getElementById('reader-theme')`, 'text settings menu');
     await setSelect('reader-theme', 'sepia');
     await setSelect('reader-font-family', 'sans');
@@ -208,11 +234,11 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
     await shot('sepia-sans-24');
     await realClick('[data-action="text-settings"]'); // close the menu
     // back to a comfortable setting for the rest of the checks
-    await js(`(() => { const d = document.querySelector('.reader-text-menu'); d.open = true; })()`);
+    await ensureDisclosures('#reader-theme');
     await setSelect('reader-theme', 'dark'); await setSelect('reader-font-family', 'serif'); await setSelect('reader-width', 'medium');
     await js(`(() => { const s = document.getElementById('reader-line-height'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(s, '1.7'); s.dispatchEvent(new Event('input', { bubbles: true })); const f = document.getElementById('reader-font-size'); set.call(f, '20'); f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await must(`getComputedStyle(${FRAME}.contentDocument.body).fontSize === '20px'`, '20px text');
-    await js(`document.querySelector('.reader-text-menu').open = false`);
+    await realClick('[data-action="text-settings"]');
 
     // ---- paged mode, keys, reflow keeps the logical place -----------------------------------------------------------------
     await realClick('[data-action="mode-paged"]');
@@ -391,6 +417,7 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
     const broken = entryOf('Broken Spine Book');
     await openReaderByHash(broken.id);
     await readySection(0);
+    await showPanel('contents');
     const brokenToc = await js<{ notices: string; rows: string[] }>(`({ notices: document.querySelector('[data-testid="reader-notices"]')?.textContent ?? '', rows: [...document.querySelectorAll('.reader-contents button')].map(b => b.textContent) })`);
     check('a damaged reading order is reported up front and in the contents, without refusing the book', /2 sections are listed in the book but cannot be shown/.test(brokenToc.notices) && /no table of contents/.test(brokenToc.notices) && brokenToc.rows.length === 4, brokenToc);
     await realClick('[data-action="next"]');
@@ -438,7 +465,7 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
     check('"finished" survived the restart', store.library.getEntry(lantern.id).readingStatus === 'finished');
 
     // The Library button restores the last Library context, which was the hostile book's reader page (A05 across a restart).
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Library').click()`);
+    await navigateSmoke(win, 'library');
     await must(`document.querySelector('[data-testid="epub-reader"]')`, 'the reader that was open before the restart');
     check('after a restart the Library button returns to the reader page that was open', (await hash()) === `#/library/read/${exp.hostileId}`, await hash());
     // r1 left the hostile book in its second section (it followed the book's internal link), so that is where it reopens.
@@ -452,9 +479,10 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
     await must(`document.querySelector('[data-testid="epub-reader"]')`, 'the reader after restart');
     await readySection(exp.spineIndex);
     check('after a restart the book opens in the saved mode, section and place', (await modeOf()) === 'paged' && (await sectionOf()) === exp.spineIndex && (await visible(exp.quote)), { mode: await modeOf(), section: await sectionOf(), quote: exp.quote });
+    await showPanel('contents');
     const toc = await js<string>(`document.querySelector('.reader-contents button[aria-current="location"]')?.textContent ?? ''`);
     check('the contents mark the restored section', toc === 'Chapter Three: The Lamp Rule', toc);
-    check('the saved text settings are applied to the restored page', await F<boolean>(`const cs = getComputedStyle(d.body); return cs.fontSize === '20px' && cs.backgroundColor === ${JSON.stringify(rgb('#17153a'))};`) === true);
+    check('the saved text settings are applied to the restored page', await F<boolean>(`const cs = getComputedStyle(d.body); return cs.fontSize === '20px' && cs.backgroundColor === ${JSON.stringify(rgb('#08171b'))};`) === true);
     check('status and progress are shown after the restart', (await js<string>(`document.querySelector('[data-testid="reader-status"]').textContent`)).startsWith('Finished') && /Section 4 of 5 · page \d+ of \d+/.test(await progressText()), await progressText());
     await shot('restored');
 
@@ -623,7 +651,7 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
         const mid = Math.floor(f.expect.spine / 2);
         // Start from a stored place in the middle of the book, in Pages mode, the way a returning reader would find it.
         await js(`location.hash = '#/library'`);
-        await must(`document.getElementById('library-search')`, 'the Library');
+        await must(`document.getElementById('library-sort')`, 'the Library');
         store.reader.saveState(id, { sourceId: src.sourceId, locator: { v: 1, kind: 'epub', sourceId: src.sourceId, sourceRevision: src.sourceRevision, spineIndex: mid, spineId: info.spine[mid]!.id, anchor: null, offset: 0, progression: 0, quote: '' }, mode: 'paged', progress: mid / f.expect.spine });
         await openReaderByHash(id);
         await readySection(mid);
@@ -717,7 +745,7 @@ export async function runReaderSmoke(win: BrowserWindow, phase: string, ctx: Smo
       const p = places[f.file]!;
       check(`${f.file}: the stored place survived the restart`, stateOf(p.itemId)?.locator?.spineIndex === p.spineIndex && stateOf(p.itemId)?.mode === 'paged', stateOf(p.itemId)?.locator);
       await js(`location.hash = '#/library'`);
-      await must(`document.getElementById('library-search')`, 'the Library');
+      await must(`document.getElementById('library-sort')`, 'the Library');
       await openReaderByHash(p.itemId);
       await readySection(p.spineIndex);
       const same = p.textless ? await F<boolean>(`const i = d.querySelector('img'); return !!i && i.naturalWidth > 0;`) === true : await visible(p.quote);

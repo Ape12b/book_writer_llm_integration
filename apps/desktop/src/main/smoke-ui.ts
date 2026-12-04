@@ -22,6 +22,8 @@ import { runStagingSmoke } from './smoke-staging';
 import { runTowerSmoke } from './smoke-tower';
 import { runReaderSmoke } from './smoke-reader';
 import { ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke } from './smoke-navigation';
+import { runBrigRefugeSmoke, runSceneArrivalSmoke } from './smoke-scene-arrival';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -65,6 +67,9 @@ export async function runUiSmoke(win: BrowserWindow, phase: string, ctx: SmokeCo
 }
 
 async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeContext, checks: Check[]): Promise<Check[]> {
+  // Arrival checks must see Board -> ship; the common bootstrap below opens the Library first.
+  if (phase === 'v1') return runSceneArrivalSmoke(win, ctx, checks);
+  if (phase === 'b1') return runBrigRefugeSmoke(win, ctx, checks);
   const shots = process.env.NOCTURNE_SHOT_DIR;
   if (shots) mkdirSync(shots, { recursive: true });
   const wc = win.webContents;
@@ -158,8 +163,18 @@ async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeCont
   }
 
   check('window has OS focus (focus events are real)', await until('document.hasFocus()', 5000));
-  check('academy ready', await until(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 30000), await js(`document.querySelector('.statusbar')?.textContent`));
+  // The Academy scene (and its .statusbar) was replaced by the Plunder & Prose opening and hub. Ready now means the opening or the hub or the shell is on screen.
+  check('app ready (opening, hub or shell)', await until(`!!document.querySelector('.story-opening, .opening-entry, .story-hub, .shell')`, 30000), await js(`document.body.innerText.slice(0, 120)`));
   await sleep(400);
+  // Follow the visible Board the ship button and real room hotspot; no old animation API or legacy top-bar navigation.
+  const startedAtOpening=await js<boolean>(`!!document.querySelector('.opening-board, .opening-entry button')`);
+  if (startedAtOpening || await js<boolean>(`!!document.querySelector('.story-hub')`)) {
+    await navigateSmoke(win, 'library');
+    const opened=await until(`!!document.querySelector('.hold-topbar .academy-button')`, 10000);
+    if(startedAtOpening)check('the visible opening entry leads through the ship into a workspace',opened);
+    check('ship navigation opens a workspace with Return to ship and its navigation menu', opened);
+    if(!opened)throw new Error('The ship navigation did not open its reading workspace.');
+  }
 
   if (phase === 's1' || phase === 's2') {
     try { return await runAssistantSmoke(win, phase, ctx, checks); } catch (e) { check('phase ran to the end without an exception', false, String(e)); return checks; }
@@ -250,7 +265,7 @@ async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeCont
     await key('Enter');
     check('Enter opens the Library workspace', await until(`location.hash === '#/library'`), await hash());
     check('focus moves to the workspace heading', await until(`document.activeElement?.id === 'workspace-heading'`), await activeDesc());
-    check('workspace heading says Library', (await js<string>(`document.getElementById('workspace-heading').textContent`)) === 'Library');
+    check('workspace heading says Library', (await js<boolean>(`document.getElementById('workspace-heading').textContent.endsWith('Library')`)) === true);
     await shot('library-workspace');
 
     // Return: Academy button restores focus to the originating building (A05, A08).
@@ -261,7 +276,7 @@ async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeCont
 
     // Every workspace has a visible Academy button.
     for (const r of ['library', 'writing', 'tower', 'grove']) {
-      await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent === ${JSON.stringify(NAMES[r])}).click()`);
+      await js(``);
       if (r === 'writing' || r === 'tower') {
         check(`${r} without a project asks for one`, await until(`document.querySelector('dialog[open]')`));
         await js(`[...document.querySelectorAll('dialog[open] button')].find(b => b.textContent === 'Cancel').click()`);
@@ -276,7 +291,7 @@ async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeCont
     }
 
     // Create a project through the real picker (typed input, real clicks), then enter Writing Hall.
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent === 'Writing Hall').click()`);
+    await navigateSmoke(win, 'writing');
     await until(`document.querySelector('dialog[open]')`);
     await js(`document.getElementById('new-project-title').focus()`);
     wc.insertText('Smoke Novel');
@@ -294,10 +309,10 @@ async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeCont
     check('Lore tab route', await until(`/\\/lore$/.test(location.hash)`), await hash());
     await js(`document.querySelector('.academy-button').click()`);
     check('home keeps focus origin on Writing Hall', await until(`document.activeElement?.dataset?.destination === 'writing'`), await activeDesc());
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent === 'Writing Hall').click()`);
+    await navigateSmoke(win, 'writing');
     check('re-entering Writing restores the Lore tab', await until(`/\\/lore$/.test(location.hash)`), await hash());
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent === 'Grove').click()`);
-    check('Grove opens with no model configured', await until(`document.getElementById('workspace-heading')?.textContent === 'Grove' && document.body.textContent.includes('not configured')`));
+    await navigateSmoke(win, 'grove');
+    check('Grove opens with no model configured', await until(`document.getElementById('workspace-heading')?.textContent?.endsWith('Grove') && document.body.textContent.includes('not configured')`));
     await js(`document.getElementById('tab-chat').click()`);
     await until(`location.hash === '#/grove/chat'`);
 
@@ -309,8 +324,8 @@ async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeCont
       await js(`document.querySelector('.academy-button').click()`);
       await until(`document.querySelector('.stage')`);
       await sleep(500);
-      await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent === 'Library').click()`);
-      await until(`document.getElementById('workspace-heading')?.textContent === 'Library'`);
+      await navigateSmoke(win, 'library');
+      await until(`document.getElementById('workspace-heading')?.textContent?.endsWith('Library')`);
       await sleep(400);
     }
     check('no animation frames scheduled while inside a workspace', (await js<number>('window.__raf.size')) === 0, await js<number>('window.__raf.size'));
@@ -322,7 +337,7 @@ async function runUiSmokeInner(win: BrowserWindow, phase: string, ctx: SmokeCont
   if (phase === 'b') {
     // Second process: preferences and room context survive a restart.
     check('project name restored after restart', (await js<string>(`document.querySelector('.project-chip').textContent`)).includes('Smoke Novel'));
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent === 'Writing Hall').click()`);
+    await navigateSmoke(win, 'writing');
     check('Writing Hall context (Lore tab) restored after restart', await until(`/\\/lore$/.test(location.hash)`), await hash());
     await js(`document.querySelector('.academy-button').click()`);
     await until(`document.querySelector('.stage')`);

@@ -1,0 +1,7 @@
+{
+  "path": "alice-in-wonderland.docx",
+  "sha256": "51758821108c174309c58d920a5f4f00b9e3a869cc346c3486641f360bf0ad2e",
+  "bytes": 96893,
+  "reader": "Actual DocxService.open output",
+  "docxPagination": "Reading reflow only; no Word print-layout claim"
+}

@@ -1,0 +1,333 @@
+{
+  "provider": "ElevenLabs",
+  "voice": "Brian - Deep, Resonant and Comforting",
+  "model": "Eleven Multilingual v2",
+  "ui_settings": {
+    "speed": 0.85,
+    "stability": 0.7,
+    "similarity": 0.75,
+    "style_exaggeration": 0,
+    "speaker_boost": true
+  },
+  "credits_before": 10000,
+  "credits_after": 8058,
+  "credits_used": 1942,
+  "sample_rate": 24000,
+  "speech_time_stretched": false,
+  "app_modified": true,
+  "clips": {
+    "01_short_opening": {
+      "original_filename": "ElevenLabs_2026-11-30T19_54_47_Brian - Deep, Resonant and Comforting_pre_sp85_s71_sb75_se0_b_m2.mp3",
+      "source_sha256": "7f60902c207ad231860dc046286c1d02c4cb3c6b4d9e1f6065f4f3009b94e287",
+      "raw_seconds": 17.97225,
+      "paced_seconds": 26,
+      "word_count": 36,
+      "silence_edits": [
+        {
+          "original_silence": [
+            5.900375,
+            7.141667
+          ],
+          "insertion_in_paced_seconds": 6.521041666666667,
+          "added_seconds": 2.6759166666666667
+        },
+        {
+          "original_silence": [
+            9.382375,
+            10.67875
+          ],
+          "insertion_in_paced_seconds": 12.7065,
+          "added_seconds": 2.6759166666666667
+        },
+        {
+          "original_silence": [
+            13.953167,
+            15.235333
+          ],
+          "insertion_in_paced_seconds": 19.946083333333334,
+          "added_seconds": 2.6759166666666667
+        }
+      ],
+      "peak_dbfs": -4.9131378219544715
+    },
+    "02_short_return": {
+      "original_filename": "ElevenLabs_2026-11-30T19_59_26_Brian - Deep, Resonant and Comforting_pre_sp85_s71_sb75_se0_b_m2.mp3",
+      "source_sha256": "1968b54c3549f4484f3ca8a058c4e7825ddf6b25584520606474b0c847c17fba",
+      "raw_seconds": 10.631833333333333,
+      "paced_seconds": 15,
+      "word_count": 24,
+      "silence_edits": [
+        {
+          "original_silence": [
+            5.70575,
+            6.96
+          ],
+          "insertion_in_paced_seconds": 6.332875,
+          "added_seconds": 4.368166666666666
+        }
+      ],
+      "peak_dbfs": -4.091735213729566
+    },
+    "03_standard_opening": {
+      "original_filename": "ElevenLabs_2026-11-30T20_03_34_Brian - Deep, Resonant and Comforting_pre_sp85_s71_sb75_se0_b_m2.mp3",
+      "source_sha256": "c630535b93f30d64954d3a1519e93ca7c85c0c3135cba5e88c1fb1e9ff0b2488",
+      "raw_seconds": 41.639208333333336,
+      "paced_seconds": 71,
+      "word_count": 89,
+      "silence_edits": [
+        {
+          "original_silence": [
+            4.482125,
+            6.449667
+          ],
+          "insertion_in_paced_seconds": 5.465916666666667,
+          "added_seconds": 4.194416666666666
+        },
+        {
+          "original_silence": [
+            11.459583,
+            13.395125
+          ],
+          "insertion_in_paced_seconds": 16.62175,
+          "added_seconds": 4.194416666666666
+        },
+        {
+          "original_silence": [
+            17.80375,
+            19.828708
+          ],
+          "insertion_in_paced_seconds": 27.205041666666666,
+          "added_seconds": 4.194416666666666
+        },
+        {
+          "original_silence": [
+            26.460958,
+            29.250292
+          ],
+          "insertion_in_paced_seconds": 40.438875,
+          "added_seconds": 8.388791666666666
+        },
+        {
+          "original_silence": [
+            32.423375,
+            35.190917
+          ],
+          "insertion_in_paced_seconds": 54.77920833333334,
+          "added_seconds": 8.38875
+        }
+      ],
+      "peak_dbfs": -3.140782975055158
+    },
+    "04_standard_return": {
+      "original_filename": "ElevenLabs_2026-11-30T20_05_05_Brian - Deep, Resonant and Comforting_pre_sp85_s71_sb75_se0_b_m2.mp3",
+      "source_sha256": "7b539df3e1f038e7decd9d0fd2e65258358a8401b4f16e5bd8d2b8094b2f8341",
+      "raw_seconds": 27.402458333333332,
+      "paced_seconds": 40,
+      "word_count": 59,
+      "silence_edits": [
+        {
+          "original_silence": [
+            2.172875,
+            4.066417
+          ],
+          "insertion_in_paced_seconds": 3.119666666666667,
+          "added_seconds": 4.199166666666667
+        },
+        {
+          "original_silence": [
+            12.0235,
+            13.999292
+          ],
+          "insertion_in_paced_seconds": 17.210583333333332,
+          "added_seconds": 4.199166666666667
+        },
+        {
+          "original_silence": [
+            17.298583,
+            19.200833
+          ],
+          "insertion_in_paced_seconds": 26.648041666666668,
+          "added_seconds": 4.199208333333333
+        }
+      ],
+      "peak_dbfs": -5.3583709745068875
+    },
+    "05_timeless_opening": {
+      "original_filename": "ElevenLabs_2026-11-30T20_06_21_Brian - Deep, Resonant and Comforting_pre_sp85_s71_sb75_se0_b_m2.mp3",
+      "source_sha256": "5f382f3af7ed7db6b52d58cadcf090ece0edf22839e9ff627d89968eed4f8ba6",
+      "raw_seconds": 49.319208333333336,
+      "paced_seconds": 86,
+      "word_count": 113,
+      "silence_edits": [
+        {
+          "original_silence": [
+            4.136958,
+            5.925125
+          ],
+          "insertion_in_paced_seconds": 5.031041666666667,
+          "added_seconds": 4.585083333333333
+        },
+        {
+          "original_silence": [
+            10.728458,
+            13.21275
+          ],
+          "insertion_in_paced_seconds": 16.555666666666667,
+          "added_seconds": 4.585083333333333
+        },
+        {
+          "original_silence": [
+            19.6755,
+            22.0565
+          ],
+          "insertion_in_paced_seconds": 30.036166666666666,
+          "added_seconds": 4.585083333333333
+        },
+        {
+          "original_silence": [
+            27.713208,
+            30.147375
+          ],
+          "insertion_in_paced_seconds": 42.685541666666666,
+          "added_seconds": 9.170208333333333
+        },
+        {
+          "original_silence": [
+            32.633125,
+            35.164583
+          ],
+          "insertion_in_paced_seconds": 56.82429166666667,
+          "added_seconds": 9.170208333333333
+        },
+        {
+          "original_silence": [
+            41.042708,
+            44.20075
+          ],
+          "insertion_in_paced_seconds": 74.717375,
+          "added_seconds": 4.585125
+        }
+      ],
+      "peak_dbfs": -3.4822869955615476
+    }
+  },
+  "sessions": {
+    "1": {
+      "seconds": 60,
+      "decoded_samples": 1440000,
+      "ends_with_gong": true,
+      "cues": [
+        {
+          "at": 0,
+          "duration": 3,
+          "type": "gong"
+        },
+        {
+          "at": 4,
+          "duration": 26.0,
+          "type": "speech",
+          "id": "01_short_opening"
+        },
+        {
+          "at": 40,
+          "duration": 15.0,
+          "type": "speech",
+          "id": "02_short_return"
+        },
+        {
+          "at": 57,
+          "duration": 3,
+          "type": "gong"
+        }
+      ],
+      "sha256": "0f3a6d2d4d9161425d3bead4701414cffc4626587336fcbe95ac65234f32fa7f"
+    },
+    "5": {
+      "seconds": 300,
+      "decoded_samples": 7200000,
+      "ends_with_gong": true,
+      "cues": [
+        {
+          "at": 0,
+          "duration": 3,
+          "type": "gong"
+        },
+        {
+          "at": 4,
+          "duration": 71.0,
+          "type": "speech",
+          "id": "03_standard_opening"
+        },
+        {
+          "at": 255,
+          "duration": 40.0,
+          "type": "speech",
+          "id": "04_standard_return"
+        },
+        {
+          "at": 297,
+          "duration": 3,
+          "type": "gong"
+        }
+      ],
+      "sha256": "f6cde9d7a6be0802bd2bef4bbaf135c02e09b75361d22ca13687cd760523afcb"
+    },
+    "15": {
+      "seconds": 900,
+      "decoded_samples": 21600000,
+      "ends_with_gong": true,
+      "cues": [
+        {
+          "at": 0,
+          "duration": 3,
+          "type": "gong"
+        },
+        {
+          "at": 4,
+          "duration": 71.0,
+          "type": "speech",
+          "id": "03_standard_opening"
+        },
+        {
+          "at": 855,
+          "duration": 40.0,
+          "type": "speech",
+          "id": "04_standard_return"
+        },
+        {
+          "at": 897,
+          "duration": 3,
+          "type": "gong"
+        }
+      ],
+      "sha256": "ea7fdf7e497d30e1ac6fd8beda551fe2eff88b83eae5912304fe20a99b761fe8"
+    },
+    "timeless": {
+      "seconds": 90,
+      "decoded_samples": 2160000,
+      "ends_with_gong": false,
+      "cues": [
+        {
+          "at": 0,
+          "duration": 3,
+          "type": "gong"
+        },
+        {
+          "at": 4,
+          "duration": 86.0,
+          "type": "speech",
+          "id": "05_timeless_opening"
+        }
+      ],
+      "sha256": "592e4a24aebe01fcd60be4b081232d3ff075699079594c9ef9f359815b18226f"
+    }
+  },
+  "installed_utc": "2026-11-30T20:29:10.462977+00:00",
+  "approval": "User: Good. Use this.",
+  "preserved_runtime_hashes": {
+    "release/storysutra-version-1/win-unpacked/Nocturne.exe": "e509fe46eae08b6a5b77b2800e488ce68bec36fd343c77194a5f256baa323acf",
+    "release/storysutra-version-1/win-unpacked/resources/app.asar": "5012c8267f9f58d281f888fbbe095a4f293507f3161c2b98f04f4629e25c4e1e",
+    "release/storysutra-meditation-v4/win-unpacked/Nocturne.exe": "cddfaff3263edeb292a731f1fa50aff848c63950b0896dbfbb8e74c6e7176f33",
+    "release/storysutra-meditation-v4/win-unpacked/resources/app.asar": "3f12cf2e07270e347bea547d18687727b98cb40b78d44c20c1a7c56a9be92a58"
+  }
+}

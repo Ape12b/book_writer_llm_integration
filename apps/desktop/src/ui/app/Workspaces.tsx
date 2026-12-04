@@ -1,17 +1,13 @@
 import type { ReactNode } from 'react';
-import { GROVE_TABS, WRITING_TABS, formatRoute, type GroveTab, type Route, type WritingTab } from '@nocturne/domain';
+import { GROVE_TABS, formatRoute, type GroveTab, type Route } from '@nocturne/domain';
 import { GroveView } from '../grove/GroveView';
 import { LibraryView } from '../library/LibraryView';
 import { ReaderView } from '../library/ReaderView';
-import { BrainstormView } from '../lore/BrainstormView';
-import { StagingView } from '../staging/StagingView';
-import { LoreView } from '../lore/LoreView';
-import { ManuscriptView } from '../manuscript/ManuscriptView';
 import { useApp } from './AppState';
 import { useReaderNonce } from '../knowledge/jump';
 import { TowerWorkspace } from '../tower/TowerWorkspace';
+import { CaptainsQuarter } from '../writing/CaptainsQuarter';
 
-const WRITING_LABELS: Record<WritingTab, string> = { manuscript: 'Manuscript', lore: 'Lore', brainstorm: 'Brainstorming', import: 'Import' };
 const GROVE_LABELS: Record<GroveTab, string> = { connections: 'Connections', assistants: 'Assistants', knowledge: 'Knowledge', chat: 'Chat' };
 
 function Tabs<T extends string>({ label, tabs, labels, current, hrefFor, go }: {
@@ -54,9 +50,9 @@ export function Workspace({ route, go, openPicker }: { route: Route; go(path: st
   switch (route.name) {
     case 'library':
       return (
-        <Frame title="Library" purpose="Store and read imported books and your own writing.">
+        <section className="workspace hold-workspace" aria-labelledby="workspace-heading">
           <LibraryView go={go} />
-        </Frame>
+        </section>
       );
     case 'reader':
       return (
@@ -66,29 +62,12 @@ export function Workspace({ route, go, openPicker }: { route: Route; go(path: st
       );
     case 'writing': {
       const project = projects.find((p) => p.id === route.projectId) ?? null;
-      return (
-        <Frame title="Writing Hall" purpose="Develop your manuscript, lore and brainstorming notes." fill={route.tab === 'manuscript' && !!project}
-          selectedTab={route.tab}
-          tabs={<Tabs label="Writing Hall views" tabs={WRITING_TABS} labels={WRITING_LABELS} current={route.tab}
-            hrefFor={(t) => formatRoute({ name: 'writing', projectId: route.projectId, tab: t })} go={go} />}>
-          {project ? (
-            <>
-              <p>Project: <strong>{project.title}</strong>{project.origin === 'demo' ? ' (sample)' : ''}</p>
-              {route.tab === 'manuscript' && <ManuscriptView key={project.id} project={project} go={go} />}
-              {route.tab === 'lore' && <LoreView key={project.id} project={project} go={go} />}
-              {route.tab === 'brainstorm' && <BrainstormView key={project.id} project={project} go={go} />}
-              {route.tab === 'import' && <StagingView key={project.id} project={project} go={go} />}
-            </>
-          ) : (
-            <div className="empty"><h2>No project selected</h2><button type="button" onClick={openPicker}>Choose a project</button></div>
-          )}
-        </Frame>
-      );
+      return <CaptainsQuarter project={project} tab={route.tab} go={go} openPicker={openPicker}/>;
     }
     case 'tower': {
       const project = projects.find((p) => p.id === route.projectId) ?? null;
       return (
-        <Frame title="Astronomy Tower" purpose="Count words and lore mentions, and open the passages behind the numbers.">
+        <Frame title="The Lookout" purpose="Manuscript Analytics" panelClass="lookout-workspace-panel">
           {project ? (
             <TowerWorkspace key={project.id} project={project} go={go} openPicker={openPicker} />
           ) : (
@@ -99,9 +78,9 @@ export function Workspace({ route, go, openPicker }: { route: Route; go(path: st
     }
     case 'grove':
       return (
-        <Frame title="Grove" purpose="Configure local and online assistants, knowledge sources and RAG."
+        <Frame title="Main Deck · AI Crew" purpose="Connect your models, manage knowledge and revisit conversations."
           selectedTab={route.tab}
-          tabs={<Tabs label="Grove views" tabs={GROVE_TABS} labels={GROVE_LABELS} current={route.tab}
+          tabs={<Tabs label="Main Deck views" tabs={GROVE_TABS} labels={GROVE_LABELS} current={route.tab}
             hrefFor={(t) => formatRoute({ name: 'grove', tab: t })} go={go} />}>
           <GroveView tab={route.tab} go={go} />
         </Frame>

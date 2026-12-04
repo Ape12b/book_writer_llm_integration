@@ -11,4 +11,5 @@ export * from './chat/stream';
 export * from './chat/answer';
 export * from './chat/prompt';
 export * from './chat/service';
+export * from './journal-summary';
 export * from './providers/registry';

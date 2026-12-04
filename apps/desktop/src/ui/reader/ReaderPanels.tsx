@@ -174,7 +174,7 @@ export function PdfFindPanel({ query, onQuery, busy, error, result, onSearch, on
           </p>
           {result.pagesWithoutText > 0 && (
             <p className="small muted" data-testid="find-no-text">
-              {result.pagesWithoutText} page{result.pagesWithoutText === 1 ? ' has' : 's have'} no text layer (scanned or image-only), so {result.pagesWithoutText === 1 ? 'it' : 'they'} could not be searched. Nocturne does not provide OCR.
+              {result.pagesWithoutText} page{result.pagesWithoutText === 1 ? ' has' : 's have'} no text layer (scanned or image-only), so {result.pagesWithoutText === 1 ? 'it' : 'they'} could not be searched. Prose &amp; Plunder does not provide OCR.
             </p>
           )}
           {result.skipped > 0 && (

@@ -1,0 +1,57 @@
+/* The ship supplies the setting. One quiet exhibit supplies the character. */
+.pp-drawer.crew-gallery { inset:0; width:100vw; height:100dvh; max-width:none; margin:0; background:var(--pp-abyss); border:0; border-radius:0; }
+.crew-gallery>.hold-topbar{position:relative;z-index:10;flex:none}
+.crew-gallery .pp-drawer-header { padding:18px 26px; background:var(--pp-bar); }
+.crew-gallery .pp-drawer-header h2 { font-size:clamp(26px,2.2vw,34px); }
+.crew-gallery .pp-drawer-body { display:flex; flex-direction:column; padding:0; overflow:hidden; }
+.crew-introduction { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:10px 26px; color:var(--pp-ivory-muted); font-size:13px; }
+.crew-introduction p { margin:0; }
+.crew-introduction h2{margin:0 0 4px;color:var(--pp-parchment);font:400 clamp(24px,2vw,30px)/1.2 var(--pp-font-display)}
+.crew-introduction>span { color:var(--pp-metadata); font-size:12px; }
+.crew-tabs { display:flex; flex:none; gap:6px; padding:0 26px 12px; border-bottom:1px solid var(--pp-line-soft); }
+.crew-tabs button { display:grid; gap:3px; min-width:150px; padding:9px 16px; text-align:left; background:transparent; border:1px solid transparent; border-radius:6px; color:var(--pp-ivory-muted); font:500 14px/1.4 var(--pp-font-ui); cursor:pointer; }
+.crew-tabs button small { font-size:12px; font-weight:400; }
+.crew-tabs button:hover { background:var(--pp-hover); color:var(--pp-ivory); }
+.crew-tabs button[aria-selected=true] { background:var(--pp-panel-2); color:var(--pp-brass-light); border-color:var(--pp-line-soft); box-shadow:inset 0 -2px var(--pp-brass); }
+.crew-tabs button:focus-visible,.crew-story summary:focus-visible { outline:2px solid var(--pp-focus); outline-offset:3px; }
+.crew-tabs .crew-bloodforger-tab{margin-left:auto;min-width:205px}
+.crew-layout { flex:1; min-height:0; min-width:0; display:grid; grid-template-columns:minmax(0,1.45fr) minmax(330px,.85fr); }
+.crew-display { min-width:0; min-height:0; position:relative; overflow:hidden; background:#07171b; }
+.crew-display[hidden]{display:none!important}
+.crew-surviving-spirit{position:absolute;right:10%;top:37%;z-index:5;width:72px;text-align:center;color:var(--pp-teal-pale)}
+.crew-surviving-spirit>button{display:flex;align-items:center;justify-content:center;width:72px;height:72px;margin:0;background:transparent!important;border:0!important;box-shadow:none;padding:4px;color:inherit;cursor:pointer}
+.crew-surviving-spirit>button:hover{color:var(--pp-ivory)}.crew-surviving-spirit>button:focus-visible{outline:2px solid var(--pp-focus);outline-offset:4px;border-radius:12px}
+.crew-spirit-greeting{position:absolute;top:100%;right:0;width:220px;text-align:right}
+.crew-spirit-greeting p{margin:6px 0 8px;font:18px/1.5 var(--pp-font-display);text-shadow:0 2px 8px #000}
+.crew-spirit-greeting>button{padding:4px 0;border:0;background:transparent;color:var(--pp-brass-light);font:13px var(--pp-font-ui);cursor:pointer}
+.crew-spirit-greeting>button:hover{text-decoration:underline;text-underline-offset:4px}
+.crew-spirit-greeting>button:focus-visible{outline:2px solid var(--pp-focus);outline-offset:4px}
+.crew-display-caption { position:absolute; left:22px; right:22px; top:18px; display:flex; justify-content:space-between; gap:12px; pointer-events:none; font-size:12px; color:var(--pp-ivory-muted); }
+.crew-display-caption>span:first-child { color:var(--pp-brass-light); letter-spacing:.04em; }
+.crew-display[data-character=banshee] .crew-display-caption>span:first-child { color:var(--pp-teal); }
+.crew-load-status[data-status=error] { color:var(--pp-brass-light); }
+.crew-story { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; padding:26px clamp(22px,2.3vw,38px); border-left:1px solid var(--pp-line-soft); background:linear-gradient(150deg,var(--pp-panel),var(--pp-abyss)); font:15px/1.65 var(--pp-font-ui); color:var(--pp-ivory); }
+.crew-story .crew-story-eyebrow { color:var(--pp-ivory-muted); margin:0 0 8px; font-size:13px; }
+.crew-story h3 { font:400 clamp(28px,2.4vw,38px)/1.2 var(--pp-font-display); color:var(--pp-parchment); margin:0 0 14px; }
+.crew-condition { display:flex; align-items:center; gap:8px; color:var(--pp-brass-light); font-size:13px; margin:0 0 20px; }
+.crew-condition i { width:6px; height:6px; border-radius:50%; background:currentColor; }
+.crew-condition-spectral { color:var(--pp-teal); }
+.crew-biography p { margin:0 0 15px; }
+.crew-memory { padding:14px 16px; margin:22px 0; border-left:2px solid var(--pp-teal); background:var(--pp-panel-2); }
+.crew-memory>span { color:var(--pp-teal-pale); font-size:12px; }
+.crew-memory p { margin:6px 0 0; color:var(--pp-ivory-muted); font-size:13px; line-height:1.6; }
+.crew-story details { padding:12px 0; border-top:1px solid var(--pp-line-soft); }
+.crew-story summary { cursor:pointer; color:var(--pp-brass-light); font-size:14px; line-height:1.5; }
+.crew-story details p { color:var(--pp-ivory-muted); font-size:14px; }
+.crew-film summary>span { color:var(--pp-metadata); font-size:12px; margin-left:8px; }
+.crew-film video { display:block; width:100%; height:auto; margin-top:14px; background:#030a0d; border-radius:6px; }
+.crew-film-content>p { font-size:12px!important; }
+.crew-film-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-width:0;min-height:0;padding:24px;background:radial-gradient(ellipse at 50% 40%,#10292d,#030c10)}
+.crew-film-stage video{display:block;width:100%;height:auto;max-height:calc(100% - 44px);object-fit:contain;background:#03090c;border-radius:6px}
+.crew-film-caption,.crew-film-stage>p,.crew-film-note{margin:0;color:var(--pp-metadata);font:12px/1.6 var(--pp-font-ui)}
+.crew-story .crew-film-note{padding-top:15px;border-top:1px solid var(--pp-line-soft)}
+.crew-return { margin-top:16px; padding-left:0; color:var(--pp-brass-light); }
+.crew-return>span { margin-left:8px; }
+@media(max-height:800px) { .crew-gallery .pp-drawer-header { padding-block:12px; } .crew-introduction { padding-block:8px; } .crew-tabs { padding-bottom:9px; } .crew-tabs button { padding-block:7px; } .crew-story { padding-block:20px; } }
+@media(max-width:1000px) { .crew-layout { grid-template-columns:minmax(0,1fr) minmax(300px,.9fr); } .crew-display-caption { flex-direction:column; gap:4px; } }
+@media(max-width:760px) { .crew-layout { display:block; overflow:auto; } .crew-display { height:52dvh; min-height:280px; } .crew-story { overflow:visible; border-left:0; border-top:1px solid var(--pp-line-soft); } .crew-introduction { padding-inline:16px; } .crew-tabs { padding-inline:12px;flex-wrap:wrap; } .crew-tabs button { min-width:0; flex:1; padding-inline:10px; } .crew-tabs .crew-bloodforger-tab{flex-basis:100%;margin-left:0;min-width:0}.crew-introduction>span { display:none; }.crew-film-stage{padding:16px}.crew-surviving-spirit{right:7%} }

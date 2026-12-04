@@ -10,6 +10,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, wri
 import { dirname, join, relative, resolve } from 'node:path';
 import type { SmokeContext } from './smoke-ui';
 import { ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke } from './smoke-navigation';
 import { assertSmokeDataDir } from './smoke-guard';
 type Check = { name: string; ok: boolean; detail?: unknown };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -97,7 +98,7 @@ export async function runStagingSmoke(win: BrowserWindow, phase: string, ctx: Sm
   const expectFile = join(inbox, 'expect.json');
   const openImport = async (projectId: string) => {
     await js(`location.hash = '#/writing/${projectId}/import'`);
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Writing Hall' && ${phaseIs('choose')}`, 'the Import tab');
+    await must(`document.getElementById('workspace-heading')?.textContent === 'Captain’s Quarters' && ${phaseIs('choose')}`, 'the Import tab');
   };
   /** Chooses the folder (the picker seam returns it) and waits for the preview. */
   const buildPreview = async (target: 'existing' | 'new', title?: string) => {
@@ -125,7 +126,7 @@ export async function runStagingSmoke(win: BrowserWindow, phase: string, ctx: Sm
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ftp://*/*'] }, (d, cb) => { requests.push(d.url); cb({}); });
 
     // ---- a project through the real picker, then the Import tab ------------------------------------------------------------------------
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent === 'Writing Hall').click()`);
+    await navigateSmoke(win, 'writing');
     await must(`document.querySelector('dialog[open] #new-project-title')`, 'the project picker');
     await type('#new-project-title', 'Staging smoke');
     await realClick('dialog[open] button[type="submit"]');

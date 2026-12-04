@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { orderManuscript, type ActRecord, type DeletedAct, type LinkEndpointType, type LinkView, type OutlineItem, type Project, type SearchHit } from '@nocturne/domain';
 import { call } from '../app/api';
 import { useApp } from '../app/AppState';
@@ -7,6 +7,7 @@ import { openInTab } from '../lore/LoreView';
 import { SceneNotePanel } from '../lore/SceneNotePanel';
 import { DocEditor, loadForEditing, type EditorSelection, type LoadedDoc } from './DocEditor';
 import { AssistantSidebar, type HostSelection } from '../assistant/AssistantSidebar';
+import { registerBansheeContext, type BansheeContext } from '../assistant/bansheeStore';
 import { ProposalPanel } from '../assistant/ProposalPanel';
 import { ManuscriptExport } from './ManuscriptExport';
 import { ReplaceDialog, ReplaceUndoStrip, type ReplaceTarget } from './ReplaceDialog';
@@ -14,6 +15,7 @@ import { saves } from './registry';
 import { CitationLanding } from '../knowledge/CitationLanding';
 import { buildModel, describeNow } from './outlineDrop';
 import { useOutlineDnd, type OkPlan } from './useOutlineDnd';
+import { HauntingContext } from '../pp/hauntingContext';
 
 interface Prefs { selectedId: string | null; focus: boolean; outlineOpen: boolean; inspectorOpen: boolean; assistantOpen: boolean }
 const DEFAULT_PREFS: Prefs = { selectedId: null, focus: false, outlineOpen: true, inspectorOpen: true, assistantOpen: false };
@@ -21,9 +23,14 @@ const DEFAULT_PREFS: Prefs = { selectedId: null, focus: false, outlineOpen: true
 const message = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong');
 
 const INSPECTOR_LINK_KINDS: LinkEndpointType[] = ['lore', 'note'];
+export interface ManuscriptPanelControls { visible: boolean; toggle(): void }
 
-export function ManuscriptView({ project, go }: { project: Project; go(path: string): void }) {
+export function ManuscriptView({ project, go, projectShelf, rightPanel, rightPanelOpen = true, onRightPanelOpenChange, editorBanner, captainMode = false }: {
+  project: Project; go(path: string): void; projectShelf?: ReactNode; rightPanel?: ReactNode; rightPanelOpen?: boolean; onRightPanelOpenChange?(open: boolean): void; editorBanner?: ReactNode | ((controls: ManuscriptPanelControls) => ReactNode); captainMode?: boolean;
+}) {
   const app = useApp();
+  const haunting = useContext(HauntingContext);
+  const refreshHaunting = haunting?.refresh;
   const wsKey = `manuscript:${project.id}`;
   const [outline, setOutline] = useState<OutlineItem[] | null>(null);
   const [deleted, setDeleted] = useState<OutlineItem[]>([]);
@@ -58,6 +65,13 @@ export function ManuscriptView({ project, go }: { project: Project; go(path: str
     void call('workspace:set', { workspace: wsKey, state: { ...next } }).catch(() => undefined);
   }, [wsKey]);
 
+  // A goal/session chosen from the visible captain strip reveals the existing panel, including when tools were open.
+  useEffect(() => {
+    if (!captainMode || !prefs || haunting?.pending?.projectId !== project.id) return;
+    onRightPanelOpenChange?.(true);
+    savePrefs({ ...prefsRef.current, focus: false, inspectorOpen: false, assistantOpen: false });
+  }, [captainMode, haunting?.pending, project.id, prefs !== null, savePrefs, onRightPanelOpenChange]);
+
   const refresh = useCallback(async () => {
     const [o, d, a, da] = await Promise.all([
       call('document:outline', { projectId: project.id }), call('document:listDeleted', { projectId: project.id }),
@@ -80,7 +94,7 @@ export function ManuscriptView({ project, go }: { project: Project; go(path: str
         await saves.settled();
         const [o, saved] = await Promise.all([refresh(), call('workspace:get', { workspace: wsKey })]);
         if (cancelled) return;
-        const p: Prefs = { ...DEFAULT_PREFS, ...(saved as Partial<Prefs> | null) };
+        const p: Prefs = { ...DEFAULT_PREFS, ...(captainMode ? { inspectorOpen: false } : {}), ...(saved as Partial<Prefs> | null) };
         if (!o.some((x) => x.id === p.selectedId)) p.selectedId = o[0]?.id ?? null;
         prefsRef.current = p;
         setPrefs(p);
@@ -90,7 +104,7 @@ export function ManuscriptView({ project, go }: { project: Project; go(path: str
       }
     })();
     return () => { cancelled = true; };
-  }, [project.id, wsKey, refresh, app.dataVersion]);
+  }, [project.id, wsKey, refresh, app.dataVersion, captainMode]);
 
   const selectedId = prefs?.selectedId ?? null;
   const selected = outline?.find((o) => o.id === selectedId) ?? null;
@@ -296,14 +310,32 @@ export function ManuscriptView({ project, go }: { project: Project; go(path: str
     return { ok: true, revision: c.revision };
   }, []);
 
+  const lastHauntingReceipt = useRef('');
+  const spiritContext=useRef<BansheeContext|null>(null);
+  spiritContext.current={place:{kind:'project',projectId:project.id},placeTitle:project.title,host:'writer',go,
+    selection:selection&&selection!=='multi'?{kind:'manuscript',...selection}:null,onClearSelection:()=>setSelection(null),
+    scene:selected?{documentId:selected.id,title:selected.title}:null,prepare:prepareAssistant,
+    onProposals:()=>setProposalTick(value=>value+1),returnPath:`/writing/${project.id}/manuscript`,
+    openLocal:()=>{onRightPanelOpenChange?.(false);savePrefs({...prefsRef.current,assistantOpen:true,inspectorOpen:false,focus:false});}};
+  useEffect(()=>registerBansheeContext(()=>spiritContext.current!),[project.id]);
   const onSaved = useCallback((r: { id: string; wordCount: number; revision: number; updatedAt: string }) => {
     setOutline((cur) => cur?.map((x) => (x.id === r.id ? { ...x, wordCount: r.wordCount, revision: r.revision, updatedAt: r.updatedAt } : x)) ?? cur);
-  }, []);
+    const receipt = `${r.id}:${r.revision}`;
+    if (receipt !== lastHauntingReceipt.current) {
+      lastHauntingReceipt.current = receipt;
+      void refreshHaunting?.().catch(() => undefined);
+    }
+  }, [refreshHaunting]);
 
   if (error && !outline) return <p role="alert" className="error">Could not open the manuscript: {error}</p>;
   if (!outline || !prefs) return <p role="status" className="muted">Opening manuscript…</p>;
 
   const focus = prefs.focus;
+  const rightPanelVisible = !!rightPanel && rightPanelOpen && !focus && !prefs.inspectorOpen && !prefs.assistantOpen;
+  const toggleRightPanel = () => {
+    onRightPanelOpenChange?.(!rightPanelVisible);
+    savePrefs({ ...prefsRef.current, focus: false, inspectorOpen: false, assistantOpen: false });
+  };
   const totalWords = outline.reduce((n, o) => n + (o.id === selected?.id && liveWords !== null ? liveWords : o.wordCount), 0);
   const chapterNo = (o: OutlineItem) => chapters.findIndex((c) => c.id === o.id) + 1;
   const renderItem = (o: OutlineItem) => (
@@ -316,13 +348,13 @@ export function ManuscriptView({ project, go }: { project: Project; go(path: str
   );
 
   return (
-    <div className={`ms${focus ? ' ms-focus' : ''}`} data-focus={focus ? 'true' : 'false'}>
+    <div className={`ms${captainMode ? ' captain-manuscript' : ''}${focus ? ' ms-focus' : ''}`} data-focus={focus ? 'true' : 'false'}>
       <div className="ms-bar">
         <button type="button" aria-expanded={prefs.outlineOpen && !focus} disabled={focus} onClick={() => savePrefs({ ...prefs, outlineOpen: !prefs.outlineOpen })}>Outline</button>
-        <button type="button" aria-expanded={prefs.inspectorOpen && !focus && !prefs.assistantOpen} disabled={focus} onClick={() => savePrefs({ ...prefs, inspectorOpen: !prefs.inspectorOpen, assistantOpen: false })}>Inspector</button>
-        <button type="button" id="assistant-toggle" data-action="assistant" aria-expanded={prefs.assistantOpen && !focus} aria-controls="writing-assistant" disabled={focus}
-          onClick={() => { savePrefs({ ...prefs, assistantOpen: !prefs.assistantOpen }); if (prefs.assistantOpen) requestAnimationFrame(() => document.getElementById('assistant-toggle')?.focus()); }}>Assistant</button>
+        <button type="button" data-action="inspector" aria-controls="manuscript-inspector" title="Document metadata, scene notes, links and project information" aria-expanded={prefs.inspectorOpen && !focus && !prefs.assistantOpen} disabled={focus} onClick={() => savePrefs({ ...prefs, inspectorOpen: !prefs.inspectorOpen, assistantOpen: false })}>Document details</button>
         <button type="button" id="focus-toggle" aria-pressed={focus} onClick={() => savePrefs({ ...prefs, focus: !focus })}>{focus ? 'Exit focus mode' : 'Focus mode'}</button>
+        {rightPanel && onRightPanelOpenChange && <button type="button" aria-controls="captain-writing-drawer" aria-expanded={rightPanelVisible} disabled={focus}
+          onClick={toggleRightPanel}>Goals &amp; sessions</button>}
         {!focus && <ManuscriptExport project={project} />}
         {focus && (
           <button type="button" onClick={() => {
@@ -336,6 +368,8 @@ export function ManuscriptView({ project, go }: { project: Project; go(path: str
       <div className="ms-body">
         {prefs.outlineOpen && !focus && (
           <nav className="outline" aria-label="Manuscript outline" data-dragging={dnd.drag?.mode === 'pointer' ? 'true' : undefined}>
+            {projectShelf}
+            {captainMode && <h2 className="captain-outline-heading">Outline</h2>}
             <div className="field-row">
               <label htmlFor="ms-search" className="sr-only">Search project text</label>
               <input id="ms-search" type="search" placeholder="Search project text" value={query} onChange={(e) => setQuery(e.target.value)}
@@ -475,11 +509,12 @@ export function ManuscriptView({ project, go }: { project: Project; go(path: str
           </nav>
         )}
         <section className="editor-column" aria-label="Editor">
+          {typeof editorBanner === 'function' ? editorBanner({ visible: rightPanelVisible, toggle: toggleRightPanel }) : editorBanner}
           <ReplaceUndoStrip projectId={project.id} refreshKey={replaceTick} />
           {selected && loaded && loaded.id === selected.id ? (
             <>
               <h2 className="doc-title" data-testid="doc-title">{selected.title}</h2>
-              <CitationLanding key={loaded.id} recordId={loaded.id} kind="manuscript" />
+              <CitationLanding key={`citation-${loaded.id}`} recordId={loaded.id} kind="manuscript" />
               <DocEditor key={loaded.id} doc={loaded} title={selected.title} onWords={setLiveWords} onSaved={onSaved} onSelection={setSelection}
                 onReplace={(loreId, loreTitle, mode) => setReplaceTarget({ projectId: project.id, loreId, loreTitle, mode })}
                 onOpenLore={(loreId) => { void openInTab(project.id, 'lore', loreId, go).catch((e) => setError(message(e))); }} />
@@ -494,6 +529,7 @@ export function ManuscriptView({ project, go }: { project: Project; go(path: str
             </div>
           )}
         </section>
+        {rightPanel && <aside id="captain-writing-drawer" className="captain-panel-slot" aria-label="Goals and sessions" hidden={!rightPanelVisible}>{rightPanel}</aside>}
         {prefs.assistantOpen && !focus && (
           <div className="assistant-col" id="writing-assistant" ref={assistantRef}>
             {selected && (
@@ -501,7 +537,13 @@ export function ManuscriptView({ project, go }: { project: Project; go(path: str
                 prepare={prepareAssistant} onApplied={() => app.bumpData()} />
             )}
             <AssistantSidebar place={{ kind: 'project', projectId: project.id }} placeTitle={project.title} host="writer" go={go}
-              onClose={() => { savePrefs({ ...prefs, assistantOpen: false }); requestAnimationFrame(() => document.getElementById('assistant-toggle')?.focus()); }}
+              onClose={() => {
+                savePrefs({ ...prefs, assistantOpen: false });
+                requestAnimationFrame(() => {
+                  const target = document.querySelector<HTMLButtonElement>('.banshee-launcher') ?? document.getElementById('focus-toggle');
+                  target?.focus({ preventScroll: true });
+                });
+              }}
               selection={selection && selection !== 'multi' ? ({ kind: 'manuscript', ...selection } as HostSelection) : null} onClearSelection={() => setSelection(null)}
               scene={selected ? { documentId: selected.id, title: selected.title } : null} prepare={prepareAssistant}
               onProposals={() => { setProposalTick((n) => n + 1); assistantRef.current?.scrollTo({ top: 0 }); }}
@@ -552,8 +594,9 @@ function Inspector({ project, go, selected, words }: { project: Project; go(path
   }
 
   return (
-    <aside className="inspector" aria-label="Inspector">
-      <h2>Document</h2>
+    <aside id="manuscript-inspector" className="inspector" aria-label="Document and project details">
+      <h2>Document details</h2>
+      <p className="muted inspector-intro">Review this scene’s metadata and notes, or update the project information below.</p>
       {selected ? (
         <dl>
           <dt>Title</dt><dd>{selected.title}</dd>

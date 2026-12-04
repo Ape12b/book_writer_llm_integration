@@ -1,0 +1,35 @@
+/* Bindings stay still while the librarian performs; the titles are the focus. */
+.hold-library .library-grid{gap:27px 22px}
+.hold-library .library-grid .hold-book-cover.cover{padding:24px 17px 20px 27px;border-radius:3px 8px 8px 3px;box-shadow:inset 1px 0 #ecd49b66,inset 10px 0 12px #0008,inset -3px 0 0 #d7c28c33,5px 6px 0 -2px #d4c5a150,10px 13px 23px #0009}
+.hold-library .hold-book-cover::before{inset:10px 9px 10px 18px;border-color:#d5b87973}
+.hold-library .hold-book-cover::after{background:repeating-linear-gradient(89deg,#e0c99608 0 1px,transparent 1px 3px),radial-gradient(ellipse at 90% 0%,#e6cb8720,transparent 55%)}
+.hold-cover-spine{position:absolute;inset:0 auto 0 0;width:15px;background:linear-gradient(90deg,#030a0caf,#9c835125 42%,#0007 85%);border-right:1px solid #dabf7d49;pointer-events:none}
+.hold-cover-spine::before,.hold-cover-spine::after{content:'';position:absolute;left:2px;right:1px;height:3px;border-top:1px solid #d9b8788c;border-bottom:1px solid #d9b87866}
+.hold-cover-spine::before{top:13%}.hold-cover-spine::after{bottom:13%}
+.hold-cover-bookmark{position:absolute;right:17px;top:0;width:15px;height:31px;background:linear-gradient(90deg,#ad8550,#dfc58c);clip-path:polygon(0 0,100% 0,100% 100%,50% 77%,0 100%);z-index:3;filter:drop-shadow(0 2px 2px #0008)}
+.hold-library .library-grid .hold-cover-title{font-size:clamp(23px,1.9vw,30px);line-height:1.13;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px #ffedba22,0 2px 7px #000d}
+.hold-library .library-grid .hold-cover-author{font-size:12px;line-height:1.35;color:#c6c5b1;max-height:3em;overflow:hidden}
+.hold-library .library-grid .hold-cover-ship{left:21%;width:70%;bottom:15%;opacity:.32}
+.hold-library .library-grid .hold-cover-rule{width:52px;margin-bottom:15px;background:linear-gradient(90deg,transparent,#ddc086,transparent)}
+.hold-library .library-grid .library-item-text>.muted{display:none}
+.hold-library .library-grid .library-actions{min-height:29px;align-items:start}
+.hold-library .library-grid .library-actions button{padding:5px 10px;min-height:28px;border-color:#b4955f66;color:#d9d3bb;background:#071719d9}
+.hold-library .library-grid .library-item:has(.hold-book-cover[data-reading-status=reading]) .library-actions button[data-action=read]{color:#f1dba5;border-color:#c8aa6b99;background:#2e2c1cba}
+.hold-library .library-list .hold-cover-spine{width:6px}.hold-library .library-list .hold-cover-bookmark{width:6px;height:13px;right:7px}
+.hold-library .library-details{padding:22px 20px;background:linear-gradient(130deg,#102327db,#031316e8);border-color:#b3955c87;box-shadow:0 10px 28px #0005}
+.hold-library .library-details>.details-title{font-size:clamp(25px,2.2vw,31px);line-height:1.12}
+.hold-library .library-details>.details-actions{margin:12px 0 6px}
+.hold-library .hold-secondary-details{grid-column:1/-1;min-width:0;border-top:1px solid #b4955f52;margin-top:7px}
+.hold-library .hold-secondary-details>summary{cursor:pointer;list-style:none;padding:14px 2px 5px;color:#ccb27c;font:16px Georgia,serif;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hold-secondary-details>summary::-webkit-details-marker{display:none}
+.hold-secondary-details>summary::after{content:'+';font:21px/1 Georgia,serif;color:#adbbad}
+.hold-secondary-details[open]>summary::after{content:'−'}
+.hold-secondary-details>summary:hover{color:#f0d69b}
+.hold-secondary-content{display:grid;gap:13px;padding-top:17px;min-width:0}
+.hold-library .hold-secondary-content .hold-book-facts{grid-template-columns:auto 1fr;border-top:0;padding-top:0;margin:0 0 8px}
+.hold-library .hold-secondary-content .field{margin-bottom:10px}
+.hold-library .hold-secondary-content .collection-membership{margin:3px 0;padding-top:15px}
+.hold-library .hold-secondary-content .facts{overflow-wrap:anywhere;margin:0}
+.hold-remove-action{border-top:1px solid #b4955f36;padding-top:14px}
+.hold-library .hold-remove-action button{font-size:13px;padding:7px 9px;border-color:#b4955f45;background:transparent;color:#bcbba8}
+@media(max-width:500px){.hold-library .library-grid{gap:23px 16px}.hold-library .library-grid .hold-book-cover.cover{padding:21px 13px 17px 22px}.hold-library .library-grid .hold-cover-title{font-size:23px}.hold-library .library-details{padding:20px 17px}}

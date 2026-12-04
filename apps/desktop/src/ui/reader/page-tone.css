@@ -1,0 +1,20 @@
+/* Document palettes. Controls around the document retain the application theme. */
+.pp-page-tone {
+  --page-bg:#0d2228; --page-fg:#edf3f1; --page-muted:#b5c8c7;
+  --page-link:#ebcf96; --page-rule:#658387; --page-control:#183239; --page-control-hover:#24434a;
+  --page-focus:#65d8cd; color-scheme:dark;
+}
+.pp-page-tone[data-page-tone='light'] {
+  --page-bg:#f3eddf; --page-fg:#272b27; --page-muted:#59645f;
+  --page-link:#74541e; --page-rule:#7c8174; --page-control:#e7decd; --page-control-hover:#dacfba;
+  --page-focus:#315b57; color-scheme:light;
+}
+.pp-page-tone[data-page-tone='sepia'] {
+  --page-bg:#f1e6cc; --page-fg:#3b2f1d; --page-muted:#665439;
+  --page-link:#7a4a12; --page-rule:#8a795b; --page-control:#e5d7b7; --page-control-hover:#dac9a6;
+  --page-focus:#315b57; color-scheme:light;
+}
+.pp-page-tone-field { display:grid; gap:6px; min-width:0; font:14px/1.4 var(--pp-font-ui,'Segoe UI',sans-serif); }
+.pp-page-tone-field label { color:var(--pp-ivory-muted); font-size:13px; }
+.pp-page-tone-field select { min-width:0; width:100%; min-height:34px; }
+.reader-page-tone-panel { display:grid; gap:12px; min-width:220px; }

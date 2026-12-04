@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEFAULT_RELEVANCE, formatRoute, type AssistantView, type ChatThreadSummary, type RelevancePolicy } from '@nocturne/domain';
+import { DEFAULT_ASSISTANT_ID, DEFAULT_RELEVANCE, formatRoute, type AssistantView, type ChatMessageView, type ChatThreadSummary, type RelevancePolicy } from '@nocturne/domain';
 import { call } from '../app/api';
 import { useDirtyForm } from '../app/navGuard';
 import { errText } from './shared';
+import { openBanshee } from '../assistant/bansheeStore';
+import { SafeText } from '../assistant/SafeText';
 
 const same = (a: RelevancePolicy, b: RelevancePolicy): boolean => a.minTopScore === b.minTopScore && a.band === b.band;
 
 /**
  * Chat in the Grove: where stored conversations are managed, and where the relevance rule is set. The conversations themselves happen in
- * the reader and the Writing Hall (the Assistant button), next to the text they are about.
+ * the reader and Captain’s Quarters (the Assistant button), next to the text they are about.
  */
 export function ChatPanel({ assistants, active, go }: { assistants: AssistantView[]; active: boolean; go(path: string): void }) {
   const [threads, setThreads] = useState<ChatThreadSummary[] | null>(null);
@@ -56,8 +58,8 @@ export function ChatPanel({ assistants, active, go }: { assistants: AssistantVie
   return (
     <section className="chat-panel" data-testid="chat-panel" aria-label="Chat settings and history">
       <p className="muted">
-        Conversations happen next to the text they are about: use the <strong>Assistant</strong> button in the reader or in the Writing Hall. They are saved on this computer, one conversation for each assistant and each book or project.
-        The model never sees earlier turns of a conversation: each question is sent on its own.
+        Open <strong>Banshee</strong> anywhere for a general conversation, or beside a book or manuscript for contextual help. Conversations are saved on this computer.
+        Recent turns can be sent with your next question; you can turn history off in the conversation settings. Source permissions still apply.
       </p>
       {error && <p role="alert" className="error">{error}</p>}
       {notice && <p role="status" className="muted" data-grove-notice>{notice}</p>}
@@ -67,8 +69,11 @@ export function ChatPanel({ assistants, active, go }: { assistants: AssistantVie
         <ul className="thread-list" aria-labelledby="chat-history-h">
           {threads.map((t) => (
             <li key={t.id} data-thread={t.id}>
-              <span><strong>{t.profileName ?? 'Deleted assistant'}</strong> · {t.title || (t.placeKind === 'book' ? 'a book' : 'a project')} <span className="muted small">({t.placeKind === 'book' ? 'book' : 'project'}, {t.messageCount} messages, {new Date(t.updatedAt).toLocaleString()})</span></span>
-              <button type="button" className="secondary" onClick={() => go(t.placeKind === 'book' ? formatRoute({ name: 'reader', itemId: t.placeId }) : formatRoute({ name: 'writing', projectId: t.placeId, tab: 'manuscript' }))}>Open</button>
+              <span><strong>{t.profileName ?? 'Deleted assistant'}</strong> · {t.title || (t.placeKind === 'book' ? 'a book' : t.placeKind === 'project' ? 'a project' : 'General chat')} <span className="muted small">({t.placeKind === 'workspace' ? 'general chat' : t.placeKind}, {t.messageCount} messages, {new Date(t.updatedAt).toLocaleString()})</span></span>
+              {t.profileId !== DEFAULT_ASSISTANT_ID ? <SavedConversation thread={t} /> : <button type="button" className="secondary" onClick={() => {
+                if (t.placeKind === 'workspace') openBanshee({ place: { kind: 'workspace' }, placeTitle: 'General chat', mode: 'discuss' });
+                else go(t.placeKind === 'book' ? formatRoute({ name: 'reader', itemId: t.placeId }) : formatRoute({ name: 'writing', projectId: t.placeId, tab: 'manuscript' }));
+              }}>Open</button>}
               {confirm === t.id ? (
                 <>
                   <button type="button" data-action="thread-delete-confirm" disabled={busy} onClick={() => void act(async () => { await call('chat:deleteThread', { threadId: t.id }); return 'Conversation deleted.'; })}>Delete for good</button>
@@ -96,6 +101,8 @@ export function ChatPanel({ assistants, active, go }: { assistants: AssistantVie
       </div>
       <p className="muted small">Each answer also stores what was sent with it (the passages and your selected text). Withdrawing an approval removes the stored text of that source from those records.</p>
 
+      <details className="pp-disclosure chat-advanced">
+      <summary>Advanced source matching</summary>
       <h2 id="relevance-h">What counts as supporting sources</h2>
       <p className="muted small">
         When you ask with sources, the search returns the closest passages. If even the best one scores below the first number, the assistant says &ldquo;no supporting sources found&rdquo; and sends nothing to the chat model.
@@ -119,6 +126,32 @@ export function ChatPanel({ assistants, active, go }: { assistants: AssistantVie
           {dirty && <span className="muted small">Unsaved changes</span>}
         </div>
       </form>
+      </details>
     </section>
   );
+}
+
+/** Preserve access to earlier per-preset conversations without sending or migrating them. */
+function SavedConversation({ thread }: { thread: ChatThreadSummary }) {
+  const [messages, setMessages] = useState<ChatMessageView[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const loading = useRef(false);
+  async function read(open: boolean) {
+    if (!open || messages !== null || loading.current) return;
+    loading.current = true; setError(null);
+    try {
+      const place = thread.placeKind === 'workspace' ? { kind: 'workspace' as const } : thread.placeKind === 'book' ? { kind: 'book' as const, itemId: thread.placeId } : { kind: 'project' as const, projectId: thread.placeId };
+      setMessages((await call('chat:thread', { profileId: thread.profileId, place })).messages);
+    } catch (e) { setError(errText(e)); }
+    finally { loading.current = false; }
+  }
+  return <details className="saved-conversation" onToggle={event => void read(event.currentTarget.open)}>
+    <summary>Read saved conversation</summary>
+    <p className="muted small">Earlier conversation · read only. Opening it sends nothing to a model.</p>
+    {error ? <p className="error" role="alert">{error}</p> : messages === null ? <p>Loading…</p> : messages.map(message => <article key={message.id} className={`msg msg-${message.role}`}>
+      <strong>{message.role === 'user' ? 'You' : thread.profileName ?? 'Assistant'}</strong>
+      <SafeText text={message.text} citations={new Set<number>()} />
+      {message.note && <p className="muted small">{message.note}</p>}
+    </article>)}
+  </details>;
 }

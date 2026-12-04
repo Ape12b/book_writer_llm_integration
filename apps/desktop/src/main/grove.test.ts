@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionTester, KnowledgeService } from '@nocturne/ai';
-import type { AssistantView, CommandName, ConnectionStatus, ConnectionView, DiscoveryResult, Result } from '@nocturne/domain';
+import { DEFAULT_ASSISTANT_ID,isCommandName,type AssistantView,type CommandName,type ConnectionStatus,type ConnectionView,type DiscoveryResult,type Result } from '@nocturne/domain';
 import { openStore, type SecretCipher, type Store } from '@nocturne/storage';
 import { createCommands, dispatch, type CommandContext } from './commands';
 import { GroveRuntime } from './grove';
@@ -56,6 +56,16 @@ function ok<T>(r: Result<T>): T {
 }
 
 describe('connection commands', () => {
+  it('permits the default-assistant command through the native IPC allowlist and dispatches it without contacting a model',async()=>{
+    const t=setup(),server=await mockServer(()=>({status:200,body:{data:[]}}));
+    const connection=ok(await t.call<ConnectionView>('connection:save',{name:'Configured mock',adapterType:'openai-compatible',endpoint:server.url+'/v1',modelId:'saved-chat-model'}));
+    // Same allowlist gate used by the native ipcMain handler in index.ts.
+    const command:unknown='assistant:ensureDefault';
+    expect(isCommandName(command)).toBe(true);expect(isCommandName('fs:read')).toBe(false);
+    if(!isCommandName(command))throw new Error('Default assistant is unreachable through native IPC');
+    const view=ok(await t.call<AssistantView>(command));
+    expect(view.profile.id).toBe(DEFAULT_ASSISTANT_ID);expect(view.connection?.id).toBe(connection.connection.id);expect(view.effectiveModelId).toBe('saved-chat-model');expect(view.profile.grants).toEqual([]);expect(server.seen).toEqual([]);
+  });
   it('validates untrusted payloads and never echoes the key', async () => {
     const t = setup();
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);

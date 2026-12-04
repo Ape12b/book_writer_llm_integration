@@ -1,0 +1,66 @@
+{
+  "books": [
+    {
+      "slug": "frankenstein",
+      "originalSourceCharacters": 448581,
+      "bodyCharacters": 421315,
+      "bodyWords": 75077,
+      "sections": 29,
+      "paragraphs": 799,
+      "licenceRetained": true
+    },
+    {
+      "slug": "dracula",
+      "originalSourceCharacters": 883149,
+      "bodyCharacters": 847821,
+      "bodyWords": 161416,
+      "sections": 28,
+      "paragraphs": 2229,
+      "licenceRetained": true
+    },
+    {
+      "slug": "alice-in-wonderland",
+      "originalSourceCharacters": 167552,
+      "bodyCharacters": 144518,
+      "bodyWords": 26460,
+      "sections": 13,
+      "paragraphs": 808,
+      "licenceRetained": true
+    }
+  ],
+  "fixture": {
+    "path": "alice-image-only-ocr-fixture.pdf",
+    "kind": "image-only-ocr-test-excerpt",
+    "conversion": true,
+    "sourcePath": "alice-in-wonderland.pdf",
+    "sourceSha256": "f6dd04bcb9cf62087625edc5a38f091e6fe7edbf5cb39d612479bb332f5dbbd3",
+    "sourcePages": [
+      2,
+      3
+    ],
+    "description": "Two rasterized pages for offline region-OCR testing; not a complete book and not a historical scan.",
+    "bytes": 493375,
+    "sha256": "24add8610a5b35239521d6b61f178cd77aed588e20601175cb40dff34bbfa433",
+    "pages": [
+      {
+        "page": 1,
+        "sourcePage": 2,
+        "pixels": [
+          980,
+          1268
+        ],
+        "render": "verification/ocr-fixture-page-1.png"
+      },
+      {
+        "page": 2,
+        "sourcePage": 3,
+        "pixels": [
+          980,
+          1268
+        ],
+        "render": "verification/ocr-fixture-page-2.png"
+      }
+    ],
+    "textLayerCharacters": 0
+  }
+}

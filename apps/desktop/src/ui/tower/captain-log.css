@@ -1,0 +1,36 @@
+.captain-log { display:grid; gap:20px; min-width:0; font:var(--pp-text-body,15px)/var(--pp-leading-body,1.55) var(--pp-font-ui); }
+.captain-log-header { display:flex; align-items:start; justify-content:space-between; flex-wrap:wrap; gap:16px; }
+.captain-log-header h2 { margin:0; font:400 var(--pp-heading-section,22px)/1.25 var(--pp-font-display); color:var(--pp-ivory); }
+.captain-log-header p { margin:5px 0 0; color:var(--pp-ivory-muted); }
+.captain-log-header button { flex:none; font-size:var(--pp-text-control,14px); }
+.captain-log-snapshot { margin:0; font-size:var(--pp-text-sm,13px); color:var(--pp-ivory-muted); }
+.captain-log-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; margin:0; padding:18px 0; border-block:1px solid var(--pp-line-soft); }
+.captain-log-facts>div { min-width:0; padding-right:20px; border-right:1px solid var(--pp-line-soft); }
+.captain-log-facts>div:last-child { border-right:0; padding-right:0; }
+.captain-log-facts dt { font-size:var(--pp-text-sm,13px); color:var(--pp-ivory-muted); margin-bottom:7px; }
+.captain-log-facts dd { margin:0; color:var(--pp-ivory); font-size:18px; line-height:1.4; font-weight:500; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.captain-log-facts dd small { display:block; margin-top:5px; color:var(--pp-ivory-muted); font-size:var(--pp-text-sm,13px); font-weight:400; line-height:1.5; }
+.captain-log-facts .captain-log-number { color:var(--pp-teal-pale); font-size:28px; line-height:1.05; }
+.captain-log-facts .captain-log-number small { line-height:1.5; }
+.captain-log-goals { background:var(--pp-panel); padding:20px 24px; }
+.captain-log-goals h3 { margin:0; font:500 var(--pp-heading-panel,18px)/1.4 var(--pp-font-ui); }
+.captain-log-schedule-zone { margin:5px 0 18px; color:var(--pp-ivory-muted); font-size:var(--pp-text-sm,13px); }
+.captain-log-goal-list { margin:0; padding:0; list-style:none; }
+.captain-log-goal-list>li { display:flex; justify-content:space-between; align-items:center; gap:24px; padding:18px 0; border-top:1px solid var(--pp-line-soft); }
+.captain-log-goal-list>li:first-child { padding-top:0; border-top:0; }
+.captain-log-goal-list>li:last-child { padding-bottom:0; }
+.captain-log-goal-title { display:block; color:var(--pp-ivory); font-weight:500; }
+.captain-log-goal-schedule { display:block; margin-top:4px; color:var(--pp-ivory-muted); font-size:var(--pp-text-control,14px); }
+.captain-log-goal-target { flex:none; text-align:right; font-variant-numeric:tabular-nums; }
+.captain-log-goal-target strong { color:var(--pp-teal-pale); font-size:28px; line-height:1.1; font-weight:500; }
+.captain-log-goal-target span { display:block; margin-top:5px; color:var(--pp-ivory-muted); font-size:var(--pp-text-sm,13px); }
+.captain-log-empty { max-width:76ch; padding:22px 24px; }
+.captain-log-empty h3 { margin:0 0 8px; color:var(--pp-ivory); font:500 var(--pp-heading-panel,18px)/1.4 var(--pp-font-ui); }
+.captain-log-empty p { margin:0 0 16px; }
+.captain-log-history-note { padding:4px 0; max-width:90ch; color:var(--pp-ivory-muted); }
+.captain-log-history-note h3 { font:500 16px/1.4 var(--pp-font-ui); margin:0 0 6px; color:var(--pp-ivory); }
+.captain-log-history-note p { margin:0; font-size:var(--pp-text-control,14px); }
+.captain-log-error { padding:12px 16px; border-left:3px solid var(--pp-danger); background:var(--pp-panel-2); border-radius:var(--pp-radius-sm); }
+.captain-log-error p { margin:0 0 10px; }
+@media(max-width:900px) { .captain-log-facts { grid-template-columns:1fr; gap:16px; } .captain-log-facts>div { padding:0 0 16px; border-right:0; border-bottom:1px solid var(--pp-line-soft); } .captain-log-facts>div:last-child { padding-bottom:0; border-bottom:0; } }
+@media(max-width:600px) { .captain-log-goal-list>li { flex-wrap:wrap; gap:12px; } .captain-log-goal-target { text-align:left; } }

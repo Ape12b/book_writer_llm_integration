@@ -44,7 +44,7 @@ export function canonicalFields(kind: RecordDraftKind, f: RecordFields): RecordF
   }
   if (kind === 'note') {
     const n = f as NoteDraft;
-    return { title: n.title, body: n.body, tags: [...n.tags] };
+    return { title: n.title, body: n.body, tags: [...n.tags],...(n.adaptation ? {adaptation:n.adaptation} : {}),...(n.purpose ? {purpose:n.purpose} : {}) };
   }
   return { body: (f as { body: string }).body };
 }
@@ -59,7 +59,7 @@ function parseFields(kind: RecordDraftKind, v: unknown): RecordFields | null {
     return canonicalFields(kind, o as unknown as LoreDraft);
   }
   if (kind === 'note') {
-    if (!isStr(o.title, MAX_TITLE) || !isStr(o.body, MAX_BODY) || !isStrList(o.tags)) return null;
+    if (!isStr(o.title, MAX_TITLE) || !isStr(o.body, MAX_BODY) || !isStrList(o.tags) || (o.adaptation !== undefined && !isStr(o.adaptation,MAX_BODY)) || (o.purpose!==undefined&&o.purpose!=='idea'&&o.purpose!=='reference')) return null;
     return canonicalFields(kind, o as unknown as NoteDraft);
   }
   if (!isStr(o.body, MAX_BODY)) return null;
@@ -180,9 +180,9 @@ interface Stored {
 
 const KIND_LABEL: Record<RecordDraftKind, string> = { lore: 'Lore entry', note: 'Brainstorming note', sceneNote: 'Scene note' };
 const loreFieldsOf = (e: LoreEntry): LoreDraft => ({ type: e.type, customType: e.customType, title: e.title, aliases: e.aliases, body: e.body, tags: e.tags });
-const noteFieldsOf = (n: BrainstormNote): NoteDraft => ({ title: n.title, body: n.body, tags: n.tags });
+const noteFieldsOf = (n: BrainstormNote): NoteDraft => ({ title: n.title, body: n.body, tags: n.tags,adaptation:n.adaptation ?? '',purpose:n.purpose ?? 'idea' });
 const bodyOf = (kind: RecordDraftKind, f: RecordFields): string =>
-  kind === 'lore' ? (f as LoreDraft).body : kind === 'note' ? (f as NoteDraft).body : (f as { body: string }).body;
+  kind === 'lore' ? (f as LoreDraft).body : kind === 'note' ? [(f as NoteDraft).body,(f as NoteDraft).adaptation ? `Intended adaptation:\n${(f as NoteDraft).adaptation}` : ''].filter(Boolean).join('\n\n') : (f as { body: string }).body;
 
 /**
  * Save protocol for lore entries, notes and scene notes, the same as the manuscript's: the complete edit goes to a
@@ -224,6 +224,8 @@ export class RecordDraftService {
     const fields: NoteDraft = {
       title: typeof patch.title === 'string' ? patch.title : cur.title,
       body: typeof patch.body === 'string' ? patch.body : cur.body,
+      adaptation: typeof patch.adaptation === 'string' ? patch.adaptation : cur.adaptation ?? '',
+      purpose: patch.purpose ?? cur.purpose ?? 'idea',
       tags: Array.isArray(patch.tags) ? patch.tags : cur.tags
     };
     return this.guarded('note', id, cur.projectId, expectedRevision, cur.title, fields, () => this.notes.update(id, expectedRevision, fields));
@@ -298,7 +300,8 @@ export class RecordDraftService {
   private classify(d: RecordDraft, s: Stored): RecordDraftState | 'committed' {
     if (!s.exists || !s.fields) return 'missing';
     // The stored record already holds exactly this text (a save that committed but did not clear its file).
-    if (hashFields(d.kind, s.fields) === d.contentHash) return 'committed';
+    const comparable=d.kind==='note'&&(d.fields as NoteDraft).purpose===undefined?{...s.fields,purpose:undefined}:s.fields;
+    if (hashFields(d.kind, comparable) === d.contentHash) return 'committed';
     if (s.deleted) return 'deleted';
     return s.revision === d.baseRevision ? 'pending' : 'conflict';
   }
@@ -400,7 +403,7 @@ export class RecordDraftService {
       const f = draft.fields as NoteDraft | { body: string };
       const n = this.notes.create({
         projectId: draft.projectId, title: kind === 'note' ? `Recovered: ${(f as NoteDraft).title || 'Untitled'}`.slice(0, MAX_TITLE) : title,
-        body: f.body, tags: kind === 'note' ? (f as NoteDraft).tags : []
+        body: f.body, tags: kind === 'note' ? (f as NoteDraft).tags : [],...(kind==='note'?{adaptation:(f as NoteDraft).adaptation,purpose:(f as NoteDraft).purpose}:{})
       });
       created = { kind: 'note', recordId: n.id, projectId: n.projectId, revision: n.revision, title: n.title };
     }

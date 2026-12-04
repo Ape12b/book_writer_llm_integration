@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROOMS, formatRoute, resolveEntry, roomOf, summarizeConnections, type Project, type RecordRecoveryList, type RecoveryDraftInfo, type RoomId } from '@nocturne/domain';
-import { AcademyHome } from '../academy/AcademyScene';
+import { formatRoute, resolveEntry, roomOf, summarizeConnections, type Project, type RecordRecoveryList, type RecoveryDraftInfo, type RoomId } from '@nocturne/domain';
+import { StoryHub } from '../hub/StoryHub';
+import { Opening } from '../hub/Opening';
+import { HoldHeader, WorkspaceMenu } from '../library/HoldHeader';
+import { NavigationButton } from '../components/Navigation';
+import { useHaunting } from '../pp/useHaunting';
+import { useReducedMotion } from '../pp/useReducedMotion';
+import { TakeABreath } from '../pp/TakeABreath';
+import { RefugeLayer, type RefugeMode } from '../pp/RefugeLayer';
+import { captureContext, restoreContext, setRefuge, type RefugeContext } from '../pp/refuge';
+import { stopAllShrieks } from '../pp/shriek';
+import { HauntingContext, type HauntingValue, type PendingAction } from '../pp/hauntingContext';
 import { CaptureHost } from '../capture/CaptureDialog';
 import { combinedSaves } from './combinedSaves';
 import { dirtyForms } from './navGuard';
@@ -15,26 +25,19 @@ import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 import { ReturnBar } from '../knowledge/ReturnBar';
 import { Workspace } from './Workspaces';
 import { useRoute } from './useRoute';
+import { BansheeHost } from '../assistant/BansheeHost';
+import { useBansheeState } from '../assistant/bansheeStore';
 
 type PickerMode = { kind: 'entry'; room: RoomId } | { kind: 'route' } | null;
 
-function useReducedMotion(setting: 'system' | 'on' | 'off'): boolean {
-  const [system, setSystem] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const on = (e: MediaQueryListEvent) => setSystem(e.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return setting === 'on' || (setting === 'system' && system);
-}
-
 export function Shell() {
   const app = useApp();
+  const spirit=useBansheeState();
   const { path, route, go } = useRoute();
   const [picker, setPicker] = useState<PickerMode>(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
-  const [sceneStatus, setSceneStatus] = useState<string>('loading');
+  // Deep links still open the requested workspace. A normal launch begins with the whale.
+  const [opening, setOpening] = useState(() => !window.location.hash || window.location.hash === '#/academy');
   // What the Grove portal says: derived from saved connections and this session's test results, never assumed.
   const [groveStatus, setGroveStatus] = useState('not configured');
   const [recovery, setRecovery] = useState<RecoveryDraftInfo[] | null>(null);
@@ -42,6 +45,25 @@ export function Shell() {
   const [recordRecovery, setRecordRecovery] = useState<RecordRecoveryList | null>(null);
   const closeRecordRecovery = useCallback(() => setRecordRecovery(null), []);
   const reduced = useReducedMotion(app.settings['ui.reducedMotion']);
+  // Emblem decay is computed on open and when the window regains focus; real use (entering a workspace) restores it.
+  const haunting = useHaunting(app.status === 'ready', app.settings['atmosphere.emblemDecay']);
+  const [pending, setPending] = useState<PendingAction>(null);
+  const { refresh: refreshHaunting } = haunting;
+  const hauntingValue = useMemo<HauntingValue>(() => ({
+    overview: haunting.overview, refresh: refreshHaunting, pending, setPending,
+    setHold: async (projectId, paused) => { await call('haunting:setPaused', { projectId, paused }); await refreshHaunting(); }
+  }), [haunting.overview, refreshHaunting, pending]);
+  // Take a breath: the refuge is an overlay, so the workspace stays mounted. What the user sees (route, scroll, selection) is recorded when it opens and put back when it closes.
+  const [refugeMode, setRefugeMode] = useState<RefugeMode | null>(null);
+  const refugeContext = useRef<RefugeContext | null>(null);
+  const beginRefuge = useCallback(() => { refugeContext.current = captureContext(); stopAllShrieks(); setRefuge({ open: true }); }, []);
+  const endRefuge = useCallback(() => {
+    setRefugeMode(null);
+    setRefuge({ open: false });
+    const ctx = refugeContext.current;
+    refugeContext.current = null;
+    if (ctx) requestAnimationFrame(() => restoreContext(ctx, (p) => go(p)));
+  }, [go]);
   const originRoom = useRef<RoomId | null>(null);
   const prevRoom = useRef<RoomId | null | undefined>(undefined);
 
@@ -112,12 +134,15 @@ export function Shell() {
     } else {
       const target = originRoom.current ?? prev;
       requestAnimationFrame(() => {
-        const el = target ? document.querySelector<HTMLElement>(`.hotspot[data-destination="${target}"]`) : null;
+        const el = target ? document.querySelector<HTMLElement>(`button[data-destination="${target}"]`) : null;
         (el ?? document.getElementById('academy-heading'))?.focus();
       });
     }
   }, [room, route, app.status]);
 
+  const inWorkspace = !!route && route.name !== 'academy';
+  const { touch } = haunting;
+  useEffect(() => { if (app.status === 'ready' && inWorkspace) void touch(); }, [app.status, inWorkspace, touch]);
   const enterRoom = useCallback((target: RoomId) => {
     const entry = resolveEntry(target, {
       lastByRoom: app.lastByRoom, activeProjectId: app.settings['nav.activeProjectId'], projectIds
@@ -126,22 +151,25 @@ export function Shell() {
     else setPicker({ kind: 'entry', room: target });
   }, [app.lastByRoom, app.settings, projectIds, go]);
 
-  const openProject = useCallback((p: Project) => {
+  const openProject = useCallback((p: Project, action?: 'session' | 'goal') => {
     const mode = picker;
     setPicker(null);
     app.selectProject(p.id);
-    if (mode?.kind === 'entry') {
+    if (action) {
+      setPending({ projectId: p.id, action });
+      go(`/writing/${p.id}/manuscript`);
+    } else if (mode?.kind === 'entry') {
       go(mode.room === 'tower' ? `/tower/${p.id}` : `/writing/${p.id}/${'manuscript'}`);
     } else if (route && (route.name === 'writing' || route.name === 'tower')) {
       go(route.name === 'tower' ? `/tower/${p.id}` : `/writing/${p.id}/${route.tab}`, { replace: true });
     }
   }, [picker, app, route, go]);
 
-  if (app.status === 'loading') return <div className="boot" role="status">Opening your academy…</div>;
+  if (app.status === 'loading') return <div className="boot" role="status">Opening the harbour…</div>;
   if (app.status === 'error') {
     return (
       <div className="boot" role="alert">
-        <h1>Nocturne could not open your data</h1>
+        <h1>Prose &amp; Plunder could not open your data</h1>
         <p>{app.error}</p>
         <p className="muted">Your files were not changed. Restart the app; if this repeats, restore from a backup.</p>
       </div>
@@ -149,48 +177,31 @@ export function Shell() {
   }
 
   const onAcademy = !route || route.name === 'academy';
+  const inHold = route?.name === 'library';
+  const inCaptain = route?.name === 'writing';
   const projectName = app.activeProject ? app.activeProject.title : 'No project';
 
   return (
-    <div className="shell" data-reduced={reduced ? 'true' : 'false'}>
-      <header className="topbar">
-        <button type="button" className="academy-button" aria-current={onAcademy ? 'page' : undefined} onClick={() => go('/academy')}>
-          Academy
-        </button>
-        <span className="brand" aria-hidden="true">NOCTURNE</span>
-        <nav aria-label="Sections" className="sections">
-          {ROOMS.map((r) => (
-            <button key={r.id} type="button" aria-current={room === r.id ? 'page' : undefined} onClick={() => enterRoom(r.id)}>{r.name}</button>
-          ))}
-        </nav>
-        <div className="spacer" />
+    <HauntingContext.Provider value={hauntingValue}>
+    <div className={`shell workspace-shell${onAcademy ? ' hub-shell' : ''}${inHold ? ' hold-shell' : ''}${inCaptain ? ' captain-shell' : ''}${route?.name === 'reader' ? ' reader-route-shell' : ''}`} data-banshee-open={spirit.open&&!spirit.inlineCount} data-reduced={reduced ? 'true' : 'false'} data-atmosphere={app.settings['atmosphere.prefs'].level}>
+      {!onAcademy && <HoldHeader onReturn={() => go('/academy')} navigationLabel="Workspace navigation">
+        <WorkspaceMenu onEnter={enterRoom} current={room}/>
         <SaveStatus />
-        <button type="button" className="project-chip" onClick={() => setPicker({ kind: 'route' })} aria-label={`Project: ${projectName}. Change project`}>
-          {projectName}
-        </button>
-        <button type="button" onClick={() => setPrefsOpen(true)}>Preferences</button>
-      </header>
+        <TakeABreath onOpen={beginRefuge} onClose={endRefuge} onMeditate={() => setRefugeMode('meditation')} onReflect={() => setRefugeMode('reflection')} />
+        <NavigationButton icon="preferences" onClick={() => setPrefsOpen(true)}>Preferences</NavigationButton>
+      </HoldHeader>}
       <ReturnBar path={path} go={go} />
       <main className="content">
         {onAcademy ? (
-          <AcademyHome
-            onEnter={enterRoom}
-            prefs={{ paused: app.settings['ui.animationPaused'], reducedMotion: reduced, speed: app.settings['ui.animationSpeed'] }}
-            groveStatus={groveStatus}
-            onStatus={setSceneStatus}
-          />
+          opening ? <Opening reduced={reduced || app.settings['ui.animationPaused']} onStart={() => { setOpening(false); requestAnimationFrame(() => document.getElementById('academy-heading')?.focus()); }} /> :
+          <StoryHub onEnter={enterRoom} onPreferences={() => setPrefsOpen(true)} onOpening={() => setOpening(true)}
+            projectName={projectName} projectId={app.activeProject?.id ?? null} projectCount={app.projects.length} connectionStatus={groveStatus} emblem={haunting.emblem}
+            reduced={reduced || app.settings['ui.animationPaused']} />
         ) : (
           route && <Workspace route={route} go={go} openPicker={() => setPicker({ kind: 'route' })} />
         )}
       </main>
-      {onAcademy && (
-        <footer className="statusbar" role="status" data-scene-status={sceneStatus}>
-          {sceneStatus === 'loading' && 'Loading scene…'}
-          {sceneStatus === 'ready' && (reduced ? 'Motion reduced: static scene.' : app.settings['ui.animationPaused'] ? 'Scene paused.' : 'Scene running.')}
-          {sceneStatus === 'failed' && 'Some animation art could not load. Navigation still works.'}
-          {sceneStatus === 'art-unavailable' && 'Artwork unavailable. Use the section buttons above.'}
-        </footer>
-      )}
+      {refugeMode && !onAcademy && <RefugeLayer mode={refugeMode} reduced={reduced || app.settings['ui.animationPaused']} onClose={endRefuge} />}
       {picker && (
         <ProjectPicker
           onOpen={openProject}
@@ -202,7 +213,9 @@ export function Shell() {
       {!recovery && recordRecovery && <RecordRecoveryDialog list={recordRecovery} onDone={closeRecordRecovery} />}
       {prefsOpen && <PreferencesDialog onClose={() => setPrefsOpen(false)} />}
       <CaptureHost go={go} />
+      {(!onAcademy||!opening)&&<BansheeHost path={path} go={go}/>}
       <UnsavedChangesDialog />
     </div>
+    </HauntingContext.Provider>
   );
 }

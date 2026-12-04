@@ -3,14 +3,20 @@
 // reading status, focus mode, native full screen and a progress indicator. The Academy button stays in the app's top bar.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  READER_FONTS, READER_FONT_SIZE, READER_LINE_HEIGHT, READER_THEMES, READER_WIDTHS, SCROLL_MODE_NOTE, clampFontSize, clampLineHeight,
+  READER_FONTS, READER_FONT_SIZE, READER_LINE_HEIGHT, READER_WIDTHS, SCROLL_MODE_NOTE, clampFontSize, clampLineHeight,
   type ReaderMode, type ReaderPrefs, type ReadingStatus
 } from '@nocturne/domain';
 import { call } from '../app/api';
 import { requestNavigation } from '../app/navGuard';
 import { AssistantSidebar } from '../assistant/AssistantSidebar';
+import { openBanshee, registerBansheeContext, type BansheeContext } from '../assistant/bansheeStore';
 import type { ReadingSelection, SelectionResult } from '../capture/captureLogic';
 import { openCapture } from '../capture/captureStore';
+import { CaptureContextMenu } from '../capture/CaptureContextMenu';
+import { BellAtmosphere, BellButton, BellPanel, useReadChallenge } from '../pp/ReadBeforeBell';
+import { Popover } from '../components/Primitives';
+import { PageToneField } from './PageTone';
+import './reader-workspace-polish.css';
 
 export type PanelName = 'contents' | 'bookmarks' | 'find';
 
@@ -27,6 +33,7 @@ export interface ReaderShellProps {
   prefs: ReaderPrefs;
   /** Receives only what changed, so two quick changes cannot overwrite each other. */
   onPrefs(patch: Partial<ReaderPrefs>): void;
+  prefsError?: string | null;
   readingStatus: ReadingStatus;
   onReadingStatus(s: ReadingStatus): void;
   onBookmark(): void;
@@ -50,7 +57,9 @@ export interface ReaderShellProps {
   onFocusMode(on: boolean): void;
   /** Extra reader-specific controls shown in a second toolbar row (the PDF reader puts zoom and the page box here). Hidden in focus mode. */
   toolbarExtra?: ReactNode;
-  /** False for formats where the text cannot be restyled (PDF pages have a fixed layout): hides the font and text-settings controls. Default true. */
+  /** An explicit PDF region action stays visible beside the reading controls. */
+  regionCapture?: ReactNode;
+  /** False for fixed-layout formats: hides font/spacing controls. Page tone still adjusts the surrounding workspace. Default true. */
   textControls?: boolean;
   /** The sentence shown for Scroll mode (tooltip and footer). 
 ull shows none. Default: the EPUB note that Scroll shows one section at a time. */
@@ -62,11 +71,10 @@ ull shows none. Default: the EPUB note that Scroll shows one section at a time. 
 
 const FONT_LABEL: Record<ReaderPrefs['fontFamily'], string> = { serif: 'Serif (Georgia)', sans: 'Sans (Segoe UI)', mono: 'Monospace' };
 const WIDTH_LABEL: Record<ReaderPrefs['width'], string> = { narrow: 'Narrow', medium: 'Medium', wide: 'Wide' };
-const THEME_LABEL: Record<ReaderPrefs['theme'], string> = { dark: 'Dark', light: 'Light', sepia: 'Sepia' };
 const STATUS_LABEL: Record<ReadingStatus, string> = { unread: 'Not started', reading: 'Reading', finished: 'Finished' };
 
 export function ReaderShell(p: ReaderShellProps) {
-  const [panel, setPanel] = useState<PanelName | null>(p.focusMode ? null : 'contents');
+  const [panel, setPanel] = useState<PanelName | null>(null);
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
   const [fsError, setFsError] = useState<string | null>(null);
   const { prefs, focusMode } = p;
@@ -83,7 +91,7 @@ export function ReaderShell(p: ReaderShellProps) {
   const setAssistant = (open: boolean): void => {
     setAssistantOpen(open);
     void call('workspace:set', { workspace: assistantKey, state: { open } }).catch(() => undefined);
-    if (!open) requestAnimationFrame(() => document.getElementById('assistant-toggle')?.focus());
+    requestAnimationFrame(() => document.getElementById(open ? 'reader-assistant' : 'assistant-toggle')?.focus({ preventScroll: true }));
   };
   // NF-10: the selection described as a place in the book (the reader says where it is), kept with the text so that saving it to
   // brainstorm, or asking the assistant about it, can name the place. Same lifetime as `selected`.
@@ -93,6 +101,11 @@ export function ReaderShell(p: ReaderShellProps) {
   const [selectedSnap, setSelectedSnap] = useState<ReadingSelection | null>(null);
   const [captureNote, setCaptureNote] = useState<string | null>(null);
   const forgetSelection = (): void => { setSelected(null); setSelectedSnap(null); snapRef.current = null; };
+  const spiritContext=useRef<BansheeContext|null>(null);
+  spiritContext.current={place:{kind:'book',itemId:p.itemId},placeTitle:p.title,host:'reader',go:requestNavigation,
+    selection:selected?{kind:'book',text:selected,reading:selectedSnap??undefined}:null,onClearSelection:forgetSelection,
+    returnPath:window.location.hash.replace(/^#/,'')||'/academy',openLocal:()=>{p.onFocusMode(false);setAssistant(true);}};
+  useEffect(()=>registerBansheeContext(()=>spiritContext.current!),[p.itemId]);
   // The text the reader selected (in the page or inside the EPUB frame). The last selection is kept until the user forgets it, because clicking into the sidebar clears a selection in the page.
   const readSelection = useCallback((): void => {
     const root = mainRef.current;
@@ -123,13 +136,13 @@ export function ReaderShell(p: ReaderShellProps) {
     if (document.querySelector('dialog[open]')) return;
     readSelection();
     const snap = snapRef.current;
-    if (!snap) { setCaptureNote('Select some text in the book first, then save it to brainstorm.'); return; }
+    if (!snap) { setCaptureNote('Select some text in the book first, then add it to a story’s journal.'); return; }
     if (!snap.result.ok) { setCaptureNote(snap.result.reason); return; }
     setCaptureNote(null);
     openCapture({ kind: 'reading', selection: snap.result.selection });
   }, [readSelection]);
   useEffect(() => {
-    const frames = new WeakSet<Document>();
+    const frames = new Map<Document, () => void>();
     const onKey = (e: KeyboardEvent): void => {
       if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'b') { e.preventDefault(); startCapture(); }
     };
@@ -137,18 +150,31 @@ export function ReaderShell(p: ReaderShellProps) {
       readSelection();
       // Key presses inside the book frame do not reach this window, so the shortcut is attached to each section's document once.
       const d = mainRef.current?.querySelector('iframe')?.contentDocument;
-      if (d && !frames.has(d)) { frames.add(d); d.addEventListener('keydown', onKey); }
+      if (d && !frames.has(d)) { d.addEventListener('keydown', onKey); frames.set(d, () => d.removeEventListener('keydown', onKey)); }
+      for (const [old, remove] of frames) if (old !== d) { remove(); frames.delete(old); }
     };
     const timer = setInterval(tick, 400);
     document.addEventListener('selectionchange', readSelection);
     window.addEventListener('keydown', onKey, true);
-    return () => { clearInterval(timer); document.removeEventListener('selectionchange', readSelection); window.removeEventListener('keydown', onKey, true); };
+    return () => { clearInterval(timer); for (const remove of frames.values()) remove(); document.removeEventListener('selectionchange', readSelection); window.removeEventListener('keydown', onKey, true); };
   }, [readSelection, startCapture]);
   useEffect(() => { forgetSelection(); setCaptureNote(null); }, [p.itemId]);
+  // Optional challenge (explicitly started): idle it adds no timers or listeners and does not touch the reader.
+  const bell = useReadChallenge(p.progress, p.progressText);
   const textControls = p.textControls !== false;
   const scrollNote = p.scrollNote === undefined ? SCROLL_MODE_NOTE : p.scrollNote;
 
   useEffect(() => { if (p.openPanel) setPanel(p.openPanel.name); }, [p.openPanel]);
+  useEffect(() => {
+    if (panel === null) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('dialog[open]') || document.fullscreenElement) return;
+      setPanel(null);
+      document.querySelector<HTMLButtonElement>('[data-action="contents"]')?.focus();
+    };
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [panel]);
   useEffect(() => {
     const on = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', on);
@@ -170,37 +196,38 @@ export function ReaderShell(p: ReaderShellProps) {
   const showPanel = !focusMode && panel !== null;
 
   return (
-    <article className="reader-shell" aria-label={p.title} data-testid={p.testId ?? 'epub-reader'} data-format={p.formatLabel.toLowerCase()} data-item-id={p.itemId} data-mode={p.mode} data-focus={focusMode ? 'true' : 'false'}
+    <article className="reader-shell pp-page-tone" data-page-tone={prefs.theme} aria-label={p.title} data-testid={p.testId ?? 'epub-reader'} data-format={p.formatLabel.toLowerCase()} data-item-id={p.itemId} data-mode={p.mode} data-focus={focusMode ? 'true' : 'false'}
       data-theme={prefs.theme} data-status={p.readingStatus}>
+      {p.captureSelection && <CaptureContextMenu root={mainRef} onExplain={passage=>{
+        if(passage.seed.kind!=='reading')return;
+        const selection={kind:'book' as const,text:passage.text,reading:passage.seed.selection};
+        setSelected(passage.text);setSelectedSnap(passage.seed.selection);
+        openBanshee({place:{kind:'book',itemId:p.itemId},placeTitle:p.title,mode:'discuss',action:'explain',selection});
+      }} describe={() => {
+        const result = captureRef.current?.();
+        return result?.ok ? { seed: { kind: 'reading', selection: result.selection }, text: result.selection.reading.quote } : null;
+      }} />}
       <div className="reader-toolbar" role="toolbar" aria-label="Reader controls" hidden={focusMode}>
-        <button type="button" className="secondary" data-action="back" onClick={p.onBack}>Back to Library</button>
+        <button type="button" className="secondary" data-action="back" aria-label="Back to The Hold library" onClick={p.onBack}>← The Hold</button>
         <span className="reader-book" title={p.author ? `${p.title} by ${p.author}` : p.title}>
           <strong>{p.title}</strong>{p.author ? <span className="muted"> · {p.author}</span> : null}
         </span>
-        <span className="reader-tools">
-          <button type="button" data-action="contents" aria-pressed={panel === 'contents'} onClick={() => toggle('contents')}>Contents</button>
-          <button type="button" data-action="bookmarks" aria-pressed={panel === 'bookmarks'} onClick={() => toggle('bookmarks')}>Bookmarks</button>
-          <button type="button" data-action="find" aria-pressed={panel === 'find'} onClick={() => toggle('find')}>Find</button>
-          <button type="button" data-action="bookmark-add" onClick={p.onBookmark}>Bookmark this place</button>
-          {p.captureSelection && <button type="button" data-action="capture" title="Save the selected passage to a brainstorming note (Ctrl+Shift+B)" aria-keyshortcuts="Control+Shift+B" onClick={startCapture}>Save to brainstorm</button>}
-          <button type="button" id="assistant-toggle" data-action="assistant" aria-pressed={assistantOpen} aria-controls="reader-assistant" onClick={() => setAssistant(!assistantOpen)}>Assistant</button>
-        </span>
-        <span className="reader-tools">
-          {p.modes.length > 1 && (
-            <span role="group" aria-label="Reading mode" className="view-toggle">
-              <button type="button" data-action="mode-scroll" aria-pressed={p.mode === 'scroll'} title={scrollNote ?? undefined} onClick={() => p.onMode('scroll')}>Scroll</button>
-              <button type="button" data-action="mode-paged" aria-pressed={p.mode === 'paged'} onClick={() => p.onMode('paged')}>Pages</button>
-            </span>
-          )}
-          {textControls && (
-            <>
-          <button type="button" data-action="font-smaller" aria-label="Smaller text" disabled={prefs.fontSize <= READER_FONT_SIZE.min}
-            onClick={() => set({ fontSize: clampFontSize(prefs.fontSize - READER_FONT_SIZE.step) })}>A−</button>
-          <button type="button" data-action="font-larger" aria-label="Larger text" disabled={prefs.fontSize >= READER_FONT_SIZE.max}
-            onClick={() => set({ fontSize: clampFontSize(prefs.fontSize + READER_FONT_SIZE.step) })}>A+</button>
-          <details className="reader-text-menu">
-            <summary data-action="text-settings">Text settings</summary>
+        <div className="reader-tools">
+          <button type="button" data-action="contents" aria-pressed={panel === 'contents'} aria-controls="reader-panel" onClick={() => toggle('contents')}>Contents</button>
+          <button type="button" data-action="find" aria-pressed={panel === 'find'} aria-controls="reader-panel" onClick={() => toggle('find')}>Find</button>
+          {p.modes.length > 1 && <div role="group" aria-label="Reading mode" className="view-toggle reader-mode-switch">
+            <button type="button" data-action="mode-scroll" aria-pressed={p.mode === 'scroll'} title={scrollNote ?? undefined} onClick={() => p.onMode('scroll')}>Scroll</button>
+            <button type="button" data-action="mode-paged" aria-pressed={p.mode === 'paged'} title="Read one page at a time" onClick={() => p.onMode('paged')}>Pages</button>
+          </div>}
+          {p.regionCapture}
+          <Popover label="Typography" action="text-settings" className="reader-text-menu">
             <div className="reader-text-form">
+              {textControls && <>
+              <div className="reader-font-stepper" role="group" aria-label="Text size">
+                <button type="button" data-action="font-smaller" aria-label="Smaller text" disabled={prefs.fontSize <= READER_FONT_SIZE.min} onClick={() => set({ fontSize: clampFontSize(prefs.fontSize - READER_FONT_SIZE.step) })}>A−</button>
+                <output>{prefs.fontSize}px</output>
+                <button type="button" data-action="font-larger" aria-label="Larger text" disabled={prefs.fontSize >= READER_FONT_SIZE.max} onClick={() => set({ fontSize: clampFontSize(prefs.fontSize + READER_FONT_SIZE.step) })}>A+</button>
+              </div>
               <label htmlFor="reader-font-family">Font</label>
               <select id="reader-font-family" value={prefs.fontFamily} onChange={(e) => set({ fontFamily: e.target.value as ReaderPrefs['fontFamily'] })}>
                 {READER_FONTS.map((f) => <option key={f} value={f}>{FONT_LABEL[f]}</option>)}
@@ -215,33 +242,45 @@ export function ReaderShell(p: ReaderShellProps) {
               <select id="reader-width" value={prefs.width} onChange={(e) => set({ width: e.target.value as ReaderPrefs['width'] })}>
                 {READER_WIDTHS.map((w) => <option key={w} value={w}>{WIDTH_LABEL[w]}</option>)}
               </select>
-              <label htmlFor="reader-theme">Theme</label>
-              <select id="reader-theme" value={prefs.theme} onChange={(e) => set({ theme: e.target.value as ReaderPrefs['theme'] })}>
-                {READER_THEMES.map((t) => <option key={t} value={t}>{THEME_LABEL[t]}</option>)}
-              </select>
+              </>}
+              <PageToneField id="reader-theme" theme={prefs.theme} onChange={theme => set({ theme })} />
+              {p.prefsError && <p role="alert" className="error small">{p.prefsError}</p>}
+              {!textControls && <p className="small muted">PDF pages keep their original colors and layout. Page tone changes the surrounding workspace.</p>}
             </div>
-          </details>
-            </>
-          )}
+          </Popover>
+          {p.toolbarExtra && <Popover label={p.formatLabel.toLowerCase().includes('pdf') ? 'Page & zoom' : 'Document'} className="reader-page-menu"><div className="reader-page-tools" role="group" aria-label={p.formatLabel.toLowerCase().includes('pdf') ? 'Page and zoom controls' : 'Document actions'}>{p.toolbarExtra}</div></Popover>}
+          <Popover label="Actions" className="reader-actions-menu">
+          <div className="reader-action-list" onClick={event => {
+            if (!(event.target as Element).closest('button')) return;
+            const menu = event.currentTarget.closest('details');
+            if (menu) { menu.open = false; menu.querySelector('summary')?.focus(); }
+          }}>
+          <button type="button" data-action="bookmarks" aria-pressed={panel === 'bookmarks'} onClick={() => toggle('bookmarks')}>Bookmarks</button>
+          <button type="button" data-action="bookmark-add" onClick={p.onBookmark}>Bookmark this place</button>
+          {p.captureSelection && <button type="button" data-action="capture" title="Add the selected passage to a story’s journal (Ctrl+Shift+B)" aria-keyshortcuts="Control+Shift+B" onClick={startCapture}>Add to story… <kbd>Ctrl⇧B</kbd></button>}
           <button type="button" data-action="finished" aria-pressed={p.readingStatus === 'finished'}
             onClick={() => p.onReadingStatus(p.readingStatus === 'finished' ? 'reading' : 'finished')}>
             {p.readingStatus === 'finished' ? 'Finished ✓' : 'Mark as finished'}
           </button>
-          <button type="button" data-action="focus" aria-pressed={focusMode} onClick={() => p.onFocusMode(true)}>Focus mode</button>
+          <BellButton bell={bell} />
           <button type="button" data-action="fullscreen" aria-pressed={fullscreen} onClick={() => {
             setFsError(null);
             if (document.fullscreenElement) void document.exitFullscreen();
             else void document.documentElement.requestFullscreen().catch(() => setFsError('Full screen is not available here.'));
           }}>{fullscreen ? 'Exit full screen' : 'Full screen'}</button>
-        </span>
+          </div>
+          </Popover>
+          <button type="button" id="assistant-toggle" data-action="assistant" aria-pressed={assistantOpen} aria-controls="reader-assistant" onClick={() => setAssistant(!assistantOpen)}>Banshee</button>
+          <button type="button" data-action="focus" aria-pressed={focusMode} onClick={() => p.onFocusMode(true)}>Focus</button>
+        </div>
       </div>
-      {p.toolbarExtra && !focusMode && <div className="reader-toolbar reader-toolbar-extra" role="toolbar" aria-label="Page and zoom controls">{p.toolbarExtra}</div>}
       {focusMode && (
         <div className="reader-focus-bar">
           <button type="button" data-action="focus-exit" onClick={() => p.onFocusMode(false)}>Exit focus mode</button>
           <span className="muted small">{p.progressText}</span>
         </div>
       )}
+      <BellPanel bell={bell} />
       {fsError && <p role="alert" className="error small">{fsError}</p>}
       {p.saveError && <p role="alert" className="save-alert small" data-testid="reader-save-error">Your reading position could not be saved ({p.saveError}). It will be tried again as you read.</p>}
       {p.notices.length > 0 && !focusMode && (
@@ -258,12 +297,15 @@ export function ReaderShell(p: ReaderShellProps) {
         </p>
       )}
       <div className="reader-body">
-        {showPanel && <aside className="reader-side" id="reader-panel" aria-label={panel === 'contents' ? 'Contents' : panel === 'bookmarks' ? 'Bookmarks' : 'Find'} data-panel={panel}>{p.panels[panel]}</aside>}
+        {showPanel && <aside className="reader-side" id="reader-panel" aria-label={panel === 'contents' ? 'Contents' : panel === 'bookmarks' ? 'Bookmarks' : 'Find'} data-panel={panel}><button type="button" className="reader-panel-close" aria-label="Close reader panel" onClick={() => { setPanel(null); document.querySelector<HTMLButtonElement>('[data-action="contents"]')?.focus(); }}>Close ×</button>{p.panels[panel]}</aside>}
         <div className="reader-main" ref={mainRef}>
           {p.children}
         </div>
+        <BellAtmosphere bell={bell} />
         {assistantOpen && !focusMode && (
-          <div className="reader-assistant" id="reader-assistant">
+          <div className="reader-assistant" id="reader-assistant" role="region" aria-label="Banshee reading guide" tabIndex={-1} onKeyDown={event => {
+            if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) { event.preventDefault(); event.stopPropagation(); setAssistant(false); }
+          }}>
             <AssistantSidebar place={{ kind: 'book', itemId: p.itemId }} placeTitle={p.title} host="reader" go={requestNavigation} onClose={() => setAssistant(false)}
               selection={selected ? { kind: 'book', text: selected, reading: selectedSnap ?? undefined } : null} onClearSelection={forgetSelection} returnPath={window.location.hash.replace(/^#/, '') || '/academy'} />
           </div>

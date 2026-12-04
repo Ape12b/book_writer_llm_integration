@@ -1,0 +1,272 @@
+{
+  "createdAt": "2026-12-04T03:25:06.367583+00:00",
+  "description": "Public-domain classics for Prose & Plunder; source editions and local conversions are distinguished.",
+  "books": [
+    {
+      "slug": "frankenstein",
+      "title": "Frankenstein",
+      "author": "Mary Shelley",
+      "id": 84,
+      "repo": "Frankenstein_84",
+      "text": "84-0.txt",
+      "pdf": "https://pressbooks.library.torontomu.ca/frankenstein/open/download?type=pdf",
+      "licence": "Public-domain source text; original ebook licence/attribution retained. Verify edition-specific notices in sources.",
+      "files": [
+        {
+          "format": "text-source",
+          "conversion": false,
+          "path": "sources/frankenstein.txt",
+          "url": "https://raw.githubusercontent.com/GITenberg/Frankenstein_84/master/84-0.txt",
+          "bytes": 450783,
+          "sha256": "c29a4f56dd91aa894a3f17d5f96b356ccb499e3e2c5a27964de911845e39efab"
+        },
+        {
+          "format": "licence",
+          "conversion": false,
+          "path": "sources/frankenstein-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/GITenberg/Frankenstein_84/master/LICENSE",
+          "bytes": 17504,
+          "sha256": "1e301e03fb28addf6ad03d42b1429e87679013d1ee7e141c7c968fbef0ad961d"
+        },
+        {
+          "format": "pdf",
+          "conversion": false,
+          "path": "frankenstein.pdf",
+          "url": "https://pressbooks.library.torontomu.ca/frankenstein/open/download?type=pdf",
+          "bytes": 1089251,
+          "sha256": "188385093185e900943e509ec0aa4939185b6257951d51c38fac6dff2112af58",
+          "pageCount": 244,
+          "editionNotices": "Novel public domain; supplementary front/back matter CC BY4.0 unless otherwise noted; embedded notices preserved in unmodified Pressbooks PDF."
+        },
+        {
+          "format": "epub",
+          "path": "frankenstein.epub",
+          "conversion": true,
+          "conversionMethod": "Local conversion from the complete public-domain Project Gutenberg source text; not a downloaded publisher edition.",
+          "generator": "Python standard-library EPUB 3 packager",
+          "sourcePath": "sources/frankenstein.txt",
+          "sourceSha256": "c29a4f56dd91aa894a3f17d5f96b356ccb499e3e2c5a27964de911845e39efab",
+          "url": "https://raw.githubusercontent.com/GITenberg/Frankenstein_84/master/84-0.txt",
+          "licencePath": "sources/frankenstein-LICENSE.txt",
+          "bytes": 199467,
+          "sha256": "105e8571df7cbf5c42bd1b88f7360c3c0893e23dd05766b4d442be0fab89b491"
+        },
+        {
+          "format": "docx",
+          "path": "frankenstein.docx",
+          "conversion": true,
+          "conversionMethod": "Local conversion from the complete public-domain Project Gutenberg source text; not a downloaded publisher edition.",
+          "generator": "python-docx",
+          "sourcePath": "sources/frankenstein.txt",
+          "sourceSha256": "c29a4f56dd91aa894a3f17d5f96b356ccb499e3e2c5a27964de911845e39efab",
+          "url": "https://raw.githubusercontent.com/GITenberg/Frankenstein_84/master/84-0.txt",
+          "licencePath": "sources/frankenstein-LICENSE.txt",
+          "bytes": 201914,
+          "sha256": "fe29e3a96d441943be995371b6e4165ff9e7d621eb1c5f24e657fb94bc3c0270"
+        }
+      ],
+      "errors": [
+        {
+          "format": "epub",
+          "url": "https://pressbooks.library.torontomu.ca/frankenstein/open/download?type=epub",
+          "error": "Sample exceeded download cap"
+        },
+        {
+          "format": "epub",
+          "url": "https://www.gutenberg.org/ebooks/84.epub3.images",
+          "error": "HTTP Error 503: Service Unavailable"
+        }
+      ]
+    },
+    {
+      "slug": "dracula",
+      "title": "Dracula",
+      "author": "Bram Stoker",
+      "id": 345,
+      "repo": "Dracula_345",
+      "text": "345-8.txt",
+      "pdf": "https://pressbooks.library.torontomu.ca/dracula/open/download?type=pdf",
+      "licence": "Public-domain source text; original ebook licence/attribution retained. Verify edition-specific notices in sources.",
+      "files": [
+        {
+          "format": "text-source",
+          "conversion": false,
+          "path": "sources/dracula.txt",
+          "url": "https://raw.githubusercontent.com/GITenberg/Dracula_345/master/345-8.txt",
+          "bytes": 883149,
+          "sha256": "665ff65cfa74655e6eba4e51deee9a05a8387abaa3170e0c6b65c44a7eea680c"
+        },
+        {
+          "format": "licence",
+          "conversion": false,
+          "path": "sources/dracula-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/GITenberg/Dracula_345/master/LICENSE",
+          "bytes": 17504,
+          "sha256": "1e301e03fb28addf6ad03d42b1429e87679013d1ee7e141c7c968fbef0ad961d"
+        },
+        {
+          "format": "pdf",
+          "conversion": false,
+          "path": "dracula.pdf",
+          "url": "https://pressbooks.library.torontomu.ca/dracula/open/download?type=pdf",
+          "bytes": 1636136,
+          "sha256": "36bdefa1e3513b641609950d175e54b8ad2177bb36481f9a2643fa383c6ac3bb",
+          "pageCount": 450,
+          "editionNotices": "Downloaded Pressbooks edition states work free of known copyright restrictions; embedded notices preserved."
+        },
+        {
+          "format": "epub",
+          "path": "dracula.epub",
+          "conversion": true,
+          "conversionMethod": "Local conversion from the complete public-domain Project Gutenberg source text; not a downloaded publisher edition.",
+          "generator": "Python standard-library EPUB 3 packager",
+          "sourcePath": "sources/dracula.txt",
+          "sourceSha256": "665ff65cfa74655e6eba4e51deee9a05a8387abaa3170e0c6b65c44a7eea680c",
+          "url": "https://raw.githubusercontent.com/GITenberg/Dracula_345/master/345-8.txt",
+          "licencePath": "sources/dracula-LICENSE.txt",
+          "bytes": 367498,
+          "sha256": "e9e954abb7e39b683328662d491ce604ce902d3d4db9d62b195561239d71b608"
+        },
+        {
+          "format": "docx",
+          "path": "dracula.docx",
+          "conversion": true,
+          "conversionMethod": "Local conversion from the complete public-domain Project Gutenberg source text; not a downloaded publisher edition.",
+          "generator": "python-docx",
+          "sourcePath": "sources/dracula.txt",
+          "sourceSha256": "665ff65cfa74655e6eba4e51deee9a05a8387abaa3170e0c6b65c44a7eea680c",
+          "url": "https://raw.githubusercontent.com/GITenberg/Dracula_345/master/345-8.txt",
+          "licencePath": "sources/dracula-LICENSE.txt",
+          "bytes": 365076,
+          "sha256": "a6be884f95966142f7bc8fb33add97ac0487725e46410604667294a7e365a608"
+        }
+      ],
+      "errors": [
+        {
+          "format": "epub",
+          "url": "https://pressbooks.library.torontomu.ca/dracula/open/download?type=epub",
+          "error": "HTTP Error 500: Internal Server Error"
+        },
+        {
+          "format": "epub",
+          "url": "https://www.gutenberg.org/ebooks/345.epub3.images",
+          "error": "HTTP Error 503: Service Unavailable"
+        }
+      ]
+    },
+    {
+      "slug": "alice-in-wonderland",
+      "title": "Alice’s Adventures in Wonderland",
+      "author": "Lewis Carroll",
+      "id": 11,
+      "repo": "Alice-s-Adventures-in-Wonderland_11",
+      "text": "11-0.txt",
+      "pdf": "https://raw.githubusercontent.com/GITenberg/Alice-s-Adventures-in-Wonderland_11/master/11-pdf.pdf",
+      "licence": "Public-domain source text; original ebook licence/attribution retained. Verify edition-specific notices in sources.",
+      "files": [
+        {
+          "format": "text-source",
+          "conversion": false,
+          "path": "sources/alice-in-wonderland.txt",
+          "url": "https://raw.githubusercontent.com/GITenberg/Alice-s-Adventures-in-Wonderland_11/master/11-0.txt",
+          "bytes": 173595,
+          "sha256": "49a0b2726606e1290ac03a63978fa1dd1bd38a8d805704d98265f393533ea094"
+        },
+        {
+          "format": "licence",
+          "conversion": false,
+          "path": "sources/alice-in-wonderland-LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/GITenberg/Alice-s-Adventures-in-Wonderland_11/master/LICENSE",
+          "bytes": 17504,
+          "sha256": "1e301e03fb28addf6ad03d42b1429e87679013d1ee7e141c7c968fbef0ad961d"
+        },
+        {
+          "format": "pdf",
+          "conversion": false,
+          "path": "alice-in-wonderland.pdf",
+          "url": "https://raw.githubusercontent.com/GITenberg/Alice-s-Adventures-in-Wonderland_11/master/11-pdf.pdf",
+          "bytes": 711671,
+          "sha256": "f6dd04bcb9cf62087625edc5a38f091e6fe7edbf5cb39d612479bb332f5dbbd3",
+          "pageCount": 69,
+          "editionNotices": "Original Project Gutenberg attribution and licence preserved in downloaded PDF."
+        },
+        {
+          "format": "epub",
+          "path": "alice-in-wonderland.epub",
+          "conversion": true,
+          "conversionMethod": "Local conversion from the complete public-domain Project Gutenberg source text; not a downloaded publisher edition.",
+          "generator": "Python standard-library EPUB 3 packager",
+          "sourcePath": "sources/alice-in-wonderland.txt",
+          "sourceSha256": "49a0b2726606e1290ac03a63978fa1dd1bd38a8d805704d98265f393533ea094",
+          "url": "https://raw.githubusercontent.com/GITenberg/Alice-s-Adventures-in-Wonderland_11/master/11-0.txt",
+          "licencePath": "sources/alice-in-wonderland-LICENSE.txt",
+          "bytes": 74057,
+          "sha256": "b711dbb6ee1f0b95ef8771a491fdc41fffcf375c030108fc23745de97bdf6ff8"
+        },
+        {
+          "format": "docx",
+          "path": "alice-in-wonderland.docx",
+          "conversion": true,
+          "conversionMethod": "Local conversion from the complete public-domain Project Gutenberg source text; not a downloaded publisher edition.",
+          "generator": "python-docx",
+          "sourcePath": "sources/alice-in-wonderland.txt",
+          "sourceSha256": "49a0b2726606e1290ac03a63978fa1dd1bd38a8d805704d98265f393533ea094",
+          "url": "https://raw.githubusercontent.com/GITenberg/Alice-s-Adventures-in-Wonderland_11/master/11-0.txt",
+          "licencePath": "sources/alice-in-wonderland-LICENSE.txt",
+          "bytes": 96893,
+          "sha256": "51758821108c174309c58d920a5f4f00b9e3a869cc346c3486641f360bf0ad2e"
+        }
+      ],
+      "errors": [
+        {
+          "format": "epub",
+          "url": "https://standardebooks.org/ebooks/lewis-carroll/alices-adventures-in-wonderland/john-tenniel/downloads/lewis-carroll_alices-adventures-in-wonderland_john-tenniel.epub",
+          "error": "Unexpected content for alice-in-wonderland.epub"
+        },
+        {
+          "format": "epub",
+          "url": "https://www.gutenberg.org/ebooks/11.epub3.images",
+          "error": "HTTP Error 503: Service Unavailable"
+        }
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "path": "alice-image-only-ocr-fixture.pdf",
+      "kind": "image-only-ocr-test-excerpt",
+      "conversion": true,
+      "sourcePath": "alice-in-wonderland.pdf",
+      "sourceSha256": "f6dd04bcb9cf62087625edc5a38f091e6fe7edbf5cb39d612479bb332f5dbbd3",
+      "sourcePages": [
+        2,
+        3
+      ],
+      "description": "Two rasterized pages for offline region-OCR testing; not a complete book and not a historical scan.",
+      "bytes": 493375,
+      "sha256": "24add8610a5b35239521d6b61f178cd77aed588e20601175cb40dff34bbfa433",
+      "pages": [
+        {
+          "page": 1,
+          "sourcePage": 2,
+          "pixels": [
+            980,
+            1268
+          ],
+          "render": "verification/ocr-fixture-page-1.png"
+        },
+        {
+          "page": 2,
+          "sourcePage": 3,
+          "pixels": [
+            980,
+            1268
+          ],
+          "render": "verification/ocr-fixture-page-2.png"
+        }
+      ],
+      "textLayerCharacters": 0
+    }
+  ],
+  "completedAt": "2026-12-04T03:30:09.573714+00:00"
+}

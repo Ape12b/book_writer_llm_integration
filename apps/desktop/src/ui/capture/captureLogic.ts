@@ -1,6 +1,6 @@
 // NF-10 capture dialog: the pure parts (what the dialog starts with, when it counts as edited, which idempotency key a save uses, how a
 // request is built). No React, no network, no storage, so it is unit-tested directly (captureLogic.test.ts).
-import { CAPTURE_LIMITS, parseListField, type CaptureReadingSource, type CaptureRequest, type ReaderLocator } from '@nocturne/domain';
+import { CAPTURE_LIMITS, parseListField, type CaptureReadingSource, type CaptureRequest, type CaptureSource, type NotePlacementTarget, type ReaderLocator } from '@nocturne/domain';
 
 /** A passage the user selected in an imported book, described well enough to find it again. */
 export interface ReadingSelection {
@@ -15,6 +15,8 @@ export type SelectionResult = { ok: true; selection: ReadingSelection } | { ok: 
 
 export type CaptureSeed =
   | { kind: 'reading'; selection: ReadingSelection }
+  | { kind:'manuscript'; source:Extract<CaptureSource, { kind:'manuscript' }>; sourceTitle:string; locationLabel:string }
+  | { kind:'pdf-region'; source:Extract<CaptureSource, { kind:'pdf-region' }>; sourceTitle:string; locationLabel:string }
   | {
       kind: 'assistant';
       messageId: string;
@@ -30,7 +32,16 @@ export type CaptureSeed =
       preferredProjectId: string | null;
     };
 
-export interface CaptureForm { projectId: string; title: string; body: string; tags: string }
+export interface CaptureForm {
+  projectId: string; title: string; body: string; tags: string;
+  purpose?:'idea'|'reference'; adaptation?:string; placements?:NotePlacementTarget[]; loreIds?:string[];
+}
+
+/** Associations belong to the chosen story; changing stories never carries foreign targets along. */
+export function changeCaptureProject(form:CaptureForm, projectId:string):CaptureForm {
+  return form.projectId === projectId ? form : {...form,projectId,placements:[],loreIds:[]};
+}
+const normalizedLoreIds = (ids:readonly string[] = []):string[] => [...new Set(ids)].sort();
 
 export const DEFAULT_TITLE = 'Idea from my reading';
 const TITLE_SHOWN = 80;
@@ -47,8 +58,10 @@ export function deriveTitle(text: string, fallback = DEFAULT_TITLE): string {
 }
 
 export function initialForm(seed: CaptureSeed, projectId: string): CaptureForm {
-  if (seed.kind === 'reading') return { projectId, title: deriveTitle(seed.selection.reading.quote), body: '', tags: '' };
-  return { projectId, title: deriveTitle(seed.answerText, 'Idea from the assistant'), body: seed.answerText, tags: '' };
+  if (seed.kind === 'reading') return { projectId, title: deriveTitle(seed.selection.reading.quote), body: '', tags: '', purpose:'reference' };
+  if (seed.kind === 'manuscript') return { projectId, title:deriveTitle(seed.source.quote), body:'', tags:'', purpose:'reference' };
+  if (seed.kind === 'pdf-region') return { projectId, title:deriveTitle(seed.source.extraction.correctedText || seed.source.extraction.rawText, 'Reference from a selected region'), body:'', tags:'', purpose:'reference' };
+  return { projectId, title: deriveTitle(seed.answerText, 'Idea from the assistant'), body: seed.answerText, tags: '', purpose:'idea' };
 }
 
 /** The project the dialog opens on: the last one used (when it still exists), else the one the page belongs to, else the active one, else the only one. */
@@ -60,9 +73,11 @@ export function chooseProject(projectIds: readonly string[], opts: { last?: stri
   return projectIds.length === 1 ? projectIds[0]! : '';
 }
 
-export const isEdited = (a: CaptureForm, b: CaptureForm): boolean => a.projectId !== b.projectId || a.title !== b.title || a.body !== b.body || a.tags !== b.tags;
+export const isEdited = (a: CaptureForm, b: CaptureForm): boolean => a.projectId !== b.projectId || a.title !== b.title || a.body !== b.body || a.tags !== b.tags
+  || a.purpose !== b.purpose || (a.adaptation ?? '') !== (b.adaptation ?? '') || JSON.stringify(a.placements ?? []) !== JSON.stringify(b.placements ?? [])
+  || JSON.stringify(normalizedLoreIds(a.loreIds)) !== JSON.stringify(normalizedLoreIds(b.loreIds));
 
-export interface FormProblems { project?: string; title?: string; body?: string; tags?: string }
+export interface FormProblems { project?: string; title?: string; body?: string; tags?: string; adaptation?:string; loreIds?:string }
 
 export function validateForm(f: CaptureForm): FormProblems {
   const p: FormProblems = {};
@@ -70,6 +85,8 @@ export function validateForm(f: CaptureForm): FormProblems {
   if (!f.title.trim()) p.title = 'Give the note a title.';
   else if (f.title.trim().length > CAPTURE_LIMITS.maxTitle) p.title = `A title can have at most ${CAPTURE_LIMITS.maxTitle} characters.`;
   if (f.body.length > CAPTURE_LIMITS.maxBody) p.body = `The text can have at most ${CAPTURE_LIMITS.maxBody.toLocaleString()} characters (it has ${f.body.length.toLocaleString()}).`;
+  if ((f.adaptation?.length ?? 0) > CAPTURE_LIMITS.maxBody) p.adaptation = `The adaptation can have at most ${CAPTURE_LIMITS.maxBody.toLocaleString()} characters.`;
+  if (normalizedLoreIds(f.loreIds).length > 50) p.loreIds = 'Connect at most 50 lore entries.';
   const tags = f.tags.split(/[,;\n]/).map((t) => t.trim()).filter(Boolean);
   if (tags.length > CAPTURE_LIMITS.maxTags) p.tags = `Use at most ${CAPTURE_LIMITS.maxTags} tags.`;
   else if (tags.some((t) => t.length > CAPTURE_LIMITS.maxTagLength)) p.tags = `A tag can have at most ${CAPTURE_LIMITS.maxTagLength} characters.`;
@@ -79,6 +96,7 @@ export const hasProblems = (p: FormProblems): boolean => Object.keys(p).length >
 
 /** Identifies the source: the same source with the same form content is the same save. */
 export function sourceKey(seed: CaptureSeed): string {
+  if (seed.kind === 'manuscript' || seed.kind === 'pdf-region') return `${seed.kind}:${JSON.stringify(seed.source)}`;
   const r = seed.kind === 'reading' ? seed.selection.reading : seed.selection?.reading;
   const reading = r ? [r.bookId, r.bookRevision, JSON.stringify(r.locator), r.quote].join('|') : '';
   return seed.kind === 'reading' ? `r:${reading}` : `a:${seed.messageId}:${seed.citedChunkIds.join(',')}:${reading}`;
@@ -86,7 +104,7 @@ export function sourceKey(seed: CaptureSeed): string {
 
 /** What a save means. Two signatures are equal exactly when the request would be identical. */
 export function signature(seed: CaptureSeed, f: CaptureForm): string {
-  return JSON.stringify([sourceKey(seed), f.projectId, f.title.trim(), f.body, parseListField(f.tags)]);
+  return JSON.stringify([sourceKey(seed), f.projectId, f.title.trim(), f.body, parseListField(f.tags), f.adaptation ?? '', f.placements ?? [], f.purpose ?? null, normalizedLoreIds(f.loreIds)]);
 }
 
 /**
@@ -106,9 +124,13 @@ export class IdempotencyKeys {
 
 export function toRequest(seed: CaptureSeed, f: CaptureForm, key: string): CaptureRequest {
   const tags = parseListField(f.tags);
-  if (seed.kind === 'reading') return { projectId: f.projectId, title: f.title.trim(), body: f.body, tags, idempotencyKey: key, source: { kind: 'reading', ...seed.selection.reading } };
+  const fields = { projectId:f.projectId, title:f.title.trim(), body:f.body, tags, idempotencyKey:key,
+    ...(f.adaptation !== undefined ? { adaptation:f.adaptation } : {}), ...(f.placements?.length ? { placements:f.placements } : {}),
+    ...(f.purpose !== undefined ? {purpose:f.purpose} : {}), ...(f.loreIds?.length ? {loreIds:normalizedLoreIds(f.loreIds)} : {}) };
+  if (seed.kind === 'manuscript' || seed.kind === 'pdf-region') return { ...fields, source:seed.source };
+  if (seed.kind === 'reading') return { ...fields, source: { kind: 'reading', ...seed.selection.reading } };
   return {
-    projectId: f.projectId, title: f.title.trim(), body: f.body, tags, idempotencyKey: key,
+    ...fields,
     source: { kind: 'assistant', messageId: seed.messageId, citedChunkIds: seed.citedChunkIds.slice(0, CAPTURE_LIMITS.maxCitedPassages), reading: seed.selection?.reading ?? null }
   };
 }

@@ -34,7 +34,7 @@ function setup(picked: () => string[], exportTo: () => string | null = () => nul
   const stagingPick = { path: null as string | null };
   const commands = createCommands({
     store, imports, grove: new GroveRuntime(store, new ConnectionTester()), knowledge, chat: new ChatService({ store, knowledge }), epub, docx, exports: new ExportService({ load: (id) => loadExportManuscript(store.projects, store.documents, id, store.acts) }), pickExportPath: async () => exportTo(), epubSearch: searcher, pdf: { runner: pdfRunner, assets: pdfAssets }, appInfo: () => ({ appVersion: 't', electron: '', chrome: '', node: '', platform: 'test' }),
-    pickImportFiles: async () => picked(), staging, pickStagingPath: async () => stagingPick.path
+    pickImportFiles: async () => picked(), openBooksSearch: async () => true, staging, pickStagingPath: async () => stagingPick.path
   });
   cleanup.push(() => { store.close(); rmSync(root, { recursive: true, force: true }); });
   const call = <T = unknown>(name: CommandName, payload?: unknown) => dispatch(commands, name, payload) as Promise<Result<T>>;

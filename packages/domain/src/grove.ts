@@ -454,6 +454,9 @@ export interface SourceGrant {
   revision: number;
 }
 
+/** Stable app assistant. Saved instruction presets remain separate, optional profiles. */
+export const DEFAULT_ASSISTANT_ID = 'f18a7f35-54ea-5ec1-8f36-79ca90691974';
+
 export interface AssistantProfile {
   id: string;
   name: string;

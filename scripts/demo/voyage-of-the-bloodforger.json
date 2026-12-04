@@ -1,0 +1,256 @@
+{
+  "title": "Voyage of the Bloodforger",
+  "synopsis": "Captain Ironhand wins a sea passage, raids the harbor of Calypso, and captures a man who knows the way to a treasure guarded by the gods. With Mara Vane at his side, Tomas Reed in the rigging, and the Banshee watching his ambition harden, he carries the Bloodforger toward the Forgotten Isle. The treasure can be stolen, but its price cannot be escaped. This original demo novella ends with the crew petrified, the Banshee's spirit surviving, and the Spirit Whale keeping a distant possibility of mercy alive.",
+  "entities": [
+    {
+      "key": "ironhand",
+      "type": "character",
+      "title": "Captain Ironhand",
+      "aliases": ["Ironhand"],
+      "body": "Former captain of the Bloodforger. A brilliant, defiant commander whose early restraint gives way to a need to prove that no authority can limit him. He conquers Cinder Strait, orders the raid on Calypso, and takes the Starless Casket from the Forgotten Isle. The Stonebound Curse petrifies him at the helm. His ambition belongs to the ship's history; he does not command the new captain.",
+      "tags": ["bloodforger", "crew", "petrified", "ambition"]
+    },
+    {
+      "key": "prisoner",
+      "type": "character",
+      "title": "The Prisoner",
+      "aliases": ["Prisoner"],
+      "body": "A captive found in a locked salt store during the raid on Calypso. His personal name is never established. He knows the route to the Forgotten Isle and the warning attached to its treasure. He helps guide the voyage while struggling with fear, complicity, and an earlier failure of courage. Aboard the Bloodforger he meditates beside the Brig's window. The Stonebound Curse petrifies him in a final reaching gesture; the meditation experience preserves his practices and memories.",
+      "tags": ["bloodforger", "crew", "petrified", "meditation"]
+    },
+    {
+      "key": "banshee",
+      "type": "character",
+      "title": "The Banshee",
+      "aliases": ["Banshee"],
+      "body": "The Bloodforger's keeper of stories and witness to Captain Ironhand's decline. She inhabits a tangible, borrowed body, but her underlying essence is incorporeal. The Stonebound Curse petrifies that body with the rest of the crew. Her surviving spirit escapes as a spectral wisp and remains aboard to guide whoever next takes responsibility for the ship.",
+      "tags": ["bloodforger", "crew", "petrified-body", "surviving-spirit", "guide"]
+    },
+    {
+      "key": "mara",
+      "type": "character",
+      "title": "Mara Vane",
+      "aliases": ["Mara"],
+      "body": "First mate of the Bloodforger. Practical, observant, and protective of the crew, she values a captain's judgment more than his legend. She helps break the chain at Cinder Strait, challenges the needless violence at Calypso, and finally tries to stop the theft at the Forgotten Isle. The Stonebound Curse catches her reaching across the deck toward Captain Ironhand.",
+      "tags": ["bloodforger", "crew", "first-mate", "petrified"]
+    },
+    {
+      "key": "tomas",
+      "type": "character",
+      "title": "Tomas Reed",
+      "aliases": ["Tomas"],
+      "body": "The Bloodforger's young lookout. An able signaler who notices the Spirit Whale and the changes in sea and weather before anyone else. His growing unease provides a second view of the voyage, away from the captain's certainty. The Stonebound Curse petrifies him in the rigging while he is signaling a safe passage home.",
+      "tags": ["bloodforger", "crew", "lookout", "petrified"]
+    },
+    {
+      "key": "calypso",
+      "type": "place",
+      "title": "Calypso",
+      "aliases": ["Calypso Harbor"],
+      "body": "A fictional fortified trading harbor built around salt warehouses, narrow quays, and a tidal inner basin. In this story Calypso is a place, not a goddess. The Calypso Wardens control its chain gate and imprison the man later known aboard the Bloodforger as the Prisoner. The raid on the harbor gives Captain Ironhand the knowledge that turns a profitable voyage into a hunt for divine treasure.",
+      "tags": ["harbor", "raid", "salt-trade"]
+    },
+    {
+      "key": "isle",
+      "type": "place",
+      "title": "Forgotten Isle",
+      "aliases": ["the Forgotten Isle"],
+      "body": "An island absent from ordinary charts, reached by reading the Compass of Tides at the falling tide. Its quiet beach, uphill watercourse, and ruined shrine suggest a place that does not obey ordinary time. The Starless Casket rests there under divine protection. The crew's raid and theft lead directly to the Stonebound Curse.",
+      "tags": ["island", "shrine", "divine-treasure"]
+    },
+    {
+      "key": "strait",
+      "type": "place",
+      "title": "Cinder Strait",
+      "aliases": ["the Cinder Strait"],
+      "body": "A narrow sea passage barred by a heavy defensive chain between two fortified rocks. Captain Ironhand breaks the barrier rather than pay its toll. The victory initially appears to open a freer passage for ordinary vessels, but it also feeds his belief that every boundary exists to be defeated.",
+      "tags": ["sea-passage", "conquest", "chain-gate"]
+    },
+    {
+      "key": "brig",
+      "type": "place",
+      "title": "The Brig",
+      "aliases": ["Brig"],
+      "body": "The Bloodforger's holding room, distinguished by a round window just above the waterline and a meditation mat. The Prisoner requests this cell because it preserves his view of the sea. Tomas Reed visits him here, the Banshee learns about the Covenant of Mercy here, and the Spirit Whale passes its window. The Stonebound Curse leaves the Prisoner petrified while reaching toward the glass. Later meditation and reflection experiences recall his practices and memories rather than implying that his body is alive.",
+      "tags": ["bloodforger", "ship-room", "meditation", "prisoner"]
+    },
+    {
+      "key": "ship",
+      "type": "object",
+      "title": "Bloodforger",
+      "aliases": ["the Bloodforger"],
+      "body": "The pirate ship that carries the entire novella. Its scarred hull, iron-bound helm, lanterns, Brig, and high rigging form the recurring stage of the story. The ship remains seaworthy after the curse while its corporeal inhabitants become stone. The Banshee's surviving wisp keeps watch aboard, and the Spirit Whale accompanies the unfinished voyage.",
+      "tags": ["ship", "setting", "cursed-voyage"]
+    },
+    {
+      "key": "wardens",
+      "type": "organization",
+      "title": "Calypso Wardens",
+      "aliases": ["the Calypso Wardens"],
+      "body": "The armed harbor authority of Calypso. They defend the inner basin and guard confiscated goods and prisoners in the salt warehouses. Their alarm system and chain gate turn the Bloodforger's arrival into a close raid rather than an open sea battle. Their motives for holding the Prisoner are not fully established by the surviving account.",
+      "tags": ["calypso", "harbor-authority", "opposition"]
+    },
+    {
+      "key": "casket",
+      "type": "object",
+      "title": "Starless Casket",
+      "aliases": ["the Starless Casket"],
+      "body": "A small, impossibly heavy black casket kept within the shrine on the Forgotten Isle. It seems to contain a dark radiance rather than ordinary coins or gems. Its setting and inscription establish that it is protected by the gods. Captain Ironhand takes it aboard the Bloodforger despite explicit warnings. Its theft and opening are the immediate triggers of the crew's petrification.",
+      "tags": ["treasure", "divine-protection", "curse"]
+    },
+    {
+      "key": "compass",
+      "type": "object",
+      "title": "Compass of Tides",
+      "aliases": ["the Compass of Tides"],
+      "body": "A brass navigation instrument recovered after the conquest of Cinder Strait. Its needle responds to tidal changes rather than north. The Prisoner understands how to read its movement and uses it to guide the Bloodforger toward the Forgotten Isle. It later stops at the moment the Stonebound Curse takes hold.",
+      "tags": ["navigation", "artifact", "tidal-route"]
+    },
+    {
+      "key": "curse",
+      "type": "concept",
+      "title": "Stonebound Curse",
+      "aliases": ["the Stonebound Curse"],
+      "body": "The divine consequence of taking the Starless Casket. Every corporeal inhabitant of the Bloodforger is petrified, including the Banshee's tangible body. The curse leaves the ship, sea, and the Banshee's incorporeal spirit moving. Its ultimate limits and the means of lifting it remain unknown. The story preserves hope without establishing a curse-breaking procedure or a guaranteed cure.",
+      "tags": ["curse", "petrification", "unresolved"]
+    },
+    {
+      "key": "whale",
+      "type": "character",
+      "title": "Spirit Whale",
+      "aliases": ["the Spirit Whale"],
+      "body": "A luminous whale seen beyond the Bloodforger during moments of warning and transition. It does not speak or issue instructions. Its unhurried passages offer a contrast to Captain Ironhand's urgency. After the petrification it remains the voyage's spiritual guide, accompanying the Banshee's wisp toward an unknown future.",
+      "tags": ["spiritual-guide", "sea", "hope"]
+    },
+    {
+      "key": "conquest",
+      "type": "event",
+      "title": "Conquest of Cinder Strait",
+      "aliases": ["the Conquest of Cinder Strait"],
+      "body": "The Bloodforger's successful assault on the toll chain across Cinder Strait. Mara Vane's maneuver and Tomas Reed's signals help Captain Ironhand break the barrier. He initially refuses to burn the small vessels left behind, but the victory encourages his conviction that no boundary can withstand him. The Compass of Tides is recovered in its aftermath.",
+      "tags": ["chapter-one", "victory", "turning-point"]
+    },
+    {
+      "key": "raid",
+      "type": "event",
+      "title": "Raid on Calypso",
+      "aliases": ["the Raid on Calypso"],
+      "body": "The Bloodforger's attack on Calypso's defended salt quays. The crew overcomes the Calypso Wardens and takes supplies, charts, and a captive. Discovering the Prisoner's knowledge of the Forgotten Isle changes the expedition's purpose. The raid also reveals a widening difference between Captain Ironhand's hunger for a legend and Mara Vane's concern for people.",
+      "tags": ["chapter-two", "raid", "prisoner-capture"]
+    },
+    {
+      "key": "theft",
+      "type": "event",
+      "title": "Theft of the Forgotten Isle",
+      "aliases": ["the Theft of the Forgotten Isle"],
+      "body": "The landing, shrine intrusion, and seizure of the Starless Casket during the third chapter. Captain Ironhand treats an explicit divine warning as another challenge to his authority. The treasure reaches the Bloodforger, and the Stonebound Curse petrifies the crew as the ship tries to leave the island.",
+      "tags": ["chapter-three", "theft", "petrification"]
+    },
+    {
+      "key": "covenant",
+      "type": "concept",
+      "title": "Covenant of Mercy",
+      "aliases": ["the Covenant of Mercy"],
+      "body": "An old principle preserved in the Forgotten Isle's inscription: receiving is not the same as taking, and power does not cancel responsibility. The Prisoner associates it with restraint and freely offered mercy. It is a moral possibility rather than a known mechanism for ending the Stonebound Curse. The Banshee keeps its words after the crew is petrified.",
+      "tags": ["mercy", "restraint", "unresolved-hope"]
+    }
+  ],
+  "chapters": [
+    {
+      "title": "Captain Ironhand’s Conquest",
+      "scenes": [
+        {
+          "title": "The Chain Across Cinder Strait",
+          "paragraphs": [
+            "At dawn, the chain across Cinder Strait rose from the water like the spine of a drowned animal. Rain ran down its links. Beyond it, two fishing boats waited beneath the guns, their crews holding up empty hands to show they had nothing left for the toll. Captain Ironhand watched from the Bloodforger's quarterdeck and closed his iron-bound fingers around the rail. He had spent his life learning the difference between a difficult passage and a forbidden one. He no longer believed the second kind existed.",
+            "Mara Vane laid the soundings beside him. The channel narrowed beneath the eastern rock; a full broadside would waste powder on stone. She proposed a turn close enough to carry a grapnel into the chain's lifting house. Tomas Reed, high above them, signaled the coming swell with one white sleeve. Captain Ironhand studied the water, then Mara Vane, and gave the order exactly as she had drawn it. For those few seconds, command meant listening.",
+            "The Bloodforger entered the passage sideways. Shot struck the sea behind its stern. Mara Vane kept the wheel turning while Captain Ironhand led the boarding party across a span of wet rope. Inside the lifting house, the defenders expected a demand for surrender. They received a shoulder against the capstan and a man who laughed while the mechanism tore itself apart. The chain fell with a sound that moved through the hull before it reached anyone's ears.",
+            "By noon, the Bloodforger had clear water ahead. Tomas Reed lowered his sleeve and pointed toward a pale shape traveling beneath the released fishing boats. The Spirit Whale surfaced once, distant and enormous, its back carrying the morning light without breaking it. Captain Ironhand took the sight for an audience. Mara Vane watched the fishing boats pass safely through Cinder Strait and wondered whether a victory could remain a good thing after its captain began calling it proof."
+          ]
+        },
+        {
+          "title": "A Captain’s Measure",
+          "paragraphs": [
+            "The defeated garrison offered Captain Ironhand its powder, its stores, and the keys to a counting room. A frightened clerk offered the names of families who might pay ransom. Captain Ironhand pushed that list back across the table. He had broken a chain, he said, not purchased everyone who had lived behind it. Mara Vane heard the answer and allowed herself a tired smile. The Bloodforger had acquired a fearsome reputation; it had not yet lost the possibility of deserving a better one.",
+            "Among the confiscated instruments lay the Compass of Tides, wrapped in sailcloth that smelled of a locked cellar. Its brass case was green around the hinge. When Tomas Reed opened it, the needle turned away from north and shivered toward the falling water outside the window. Captain Ironhand demanded an explanation. The clerk could offer only a warning: the Compass of Tides had arrived with a trader from Calypso, and every person who understood it had refused to take it home.",
+            "The Banshee stood in the doorway, wearing the quiet human shape she had borrowed for the voyage. Her hands could lift a cup and her feet could wet the floor, but a lantern sometimes shone through her sleeves. She asked Captain Ironhand what he wanted from the instrument. He answered that he wanted whatever the men who had hidden it feared to claim. The Banshee looked at the ransom list he had refused. There were better answers available, she said. He had just demonstrated one.",
+            "That evening, Mara Vane entered the Conquest of Cinder Strait in the log: one chain broken, three crew wounded, no fishing vessels lost. Captain Ironhand read the page over her shoulder and added that the sea had acknowledged no master strong enough to stop him. The extra sentence occupied less ink than the casualties. It changed the weight of the whole account. Below the lamp, the Compass of Tides turned steadily toward Calypso."
+          ]
+        },
+        {
+          "title": "The Needle Turns",
+          "paragraphs": [
+            "For three nights, Captain Ironhand slept with the Compass of Tides beside his chart. Its needle moved at the change of each tide, drawing a route that no fixed bearing could explain. Mara Vane marked those movements in pencil. Where the lines crossed, they found Calypso, a harbor famous for its salt warehouses and its refusal to shelter pirates. Captain Ironhand called that refusal convenient. If Calypso would not sell him an answer, he would collect one from its stores.",
+            "The Banshee followed him onto the dark deck. The Bloodforger creaked around them, alive with the small adjustments that kept a ship afloat. She told him that defiance was a tool, useful against an unjust chain and ruinous when made into a religion. Captain Ironhand asked whether she feared the gods. The Banshee said she feared people who required the whole world to become an insult before they could decide what to do with it.",
+            "Above the conversation, Tomas Reed saw the Spirit Whale swimming against the current. Its luminous flank traced a long curve outside the Bloodforger's wake. He called down, expecting Captain Ironhand to come and look. Instead, Captain Ironhand ordered more sail. The Spirit Whale did not pursue them. It slipped below the water, and the darkness left behind seemed larger than before. Tomas Reed stayed in the rigging after his watch ended, looking for the curve to return.",
+            "Mara Vane found Captain Ironhand alone at the wheel before sunrise. She asked him to promise that the crew would not pay for a quarrel he had invented with the horizon. For a moment he looked almost ready to laugh at himself. Then the Compass of Tides clicked against its case, and his attention moved to the instrument. Set a course for Calypso, he said. Behind them, the open passage through Cinder Strait dwindled into a pale seam of water."
+          ]
+        }
+      ]
+    },
+    {
+      "title": "The Raid on Calypso",
+      "scenes": [
+        {
+          "title": "Lanterns Under Fire",
+          "paragraphs": [
+            "Calypso announced its closing tide with seven harbor bells. The Bloodforger entered on the sixth, its lamps hooded and its gunports open. Tomas Reed counted the moving lanterns along the quay. The Calypso Wardens had seen the ship, but they were looking toward the outer gate, where every sensible attacker would wait. Mara Vane took the Bloodforger through a narrow service channel she had found on an old salt chart. Sensible attackers, she observed, had probably lived longer than most of their profession.",
+            "Captain Ironhand landed beside the warehouses before the seventh bell finished. He offered the Calypso Wardens a choice between opening the stores and explaining their refusal through smoke. Their commander answered with a pistol shot. It broke a lantern beside the Banshee, and fire spread across spilled oil. The Banshee walked through the flame to drag a fallen dockhand clear. For an instant, the shape beneath her borrowed body showed itself: a white disturbance, bright enough to make every shadow lean away.",
+            "The fighting lasted less than an hour. What troubled Mara Vane was how long Captain Ironhand wanted the victory to continue afterward. He ordered a warehouse burned when its owner would not produce a second key. Mara Vane cut the fuse while he was speaking. The Calypso Wardens were defeated, she told him. Hunger would accomplish the rest if they destroyed the salt stores. Captain Ironhand stared at the severed cord. Then he ordered the cargo taken aboard without another word.",
+            "Tomas Reed was carrying water when he heard three measured knocks from a door beneath the quay. Not frantic blows: three knocks, a pause, then three more. He fetched Mara Vane. Behind the lock, someone asked whether the fighting was over and whether the sea was still visible outside. The Raid on Calypso had already brought the Bloodforger powder, provisions, and stolen charts. Captain Ironhand came to the door believing it might yet bring him something worth the trouble."
+          ]
+        },
+        {
+          "title": "The Man Behind the Salt Door",
+          "paragraphs": [
+            "They found the Prisoner sitting on an overturned salt tub, his ankles chained but his back straight. A square of reflected water trembled on the ceiling. He looked first at that light, then at Captain Ironhand's weapon, and finally at the Compass of Tides hanging against the captain's coat. His composure broke at the last sight. He asked where Captain Ironhand had found it. Captain Ironhand answered with a question of his own: what did the Calypso Wardens consider worth keeping beneath the tide line?",
+            "The Prisoner said he knew a passage to the Forgotten Isle. The name made one of the captured Calypso Wardens turn his face toward the wall. On the Forgotten Isle, the Prisoner continued, stood a shrine containing the Starless Casket. No ruler owned it. No merchant had priced it. The gods themselves had placed it beyond ordinary possession. Captain Ironhand smiled at the progression, as though every sentence had removed another possible claimant from a prize that was now becoming entirely his.",
+            "Mara Vane asked why the Prisoner had not left the treasure alone. The Prisoner rubbed a white scar beneath his wrist iron. He had once helped someone find the outer passage, he said, and then discovered that knowing a road could make a man as useful as a key. He did not claim innocence. He would not explain whose expedition had failed, or how he alone had reached Calypso. The Banshee listened without filling those absences with a kinder story.",
+            "Captain Ironhand broke the chain at the Prisoner's ankles and replaced it with a promise: guide the Bloodforger to the Forgotten Isle, and walk free with a share of the treasure. Refuse, and remain a captive until the captain's patience ended. The Prisoner looked toward the square of water on the ceiling. He asked to be held somewhere with a window. Captain Ironhand mistook the request for surrender. The Banshee heard a man trying to preserve one honest thing about the world."
+          ]
+        },
+        {
+          "title": "A View from the Brig",
+          "paragraphs": [
+            "The Brig's window sat just above the Bloodforger's waterline. From its mat, the Prisoner could see a small circle of sea and enough sky to notice when the weather changed. He began each morning by counting his breaths until he could hear the spaces between the timbers. Tomas Reed brought him water and stayed to listen. The Prisoner did not offer wisdom as a performance. Some days, he said, the whole practice consisted of not making the next frightened decision worse than the last.",
+            "At each falling tide, Captain Ironhand brought the Compass of Tides below. The Prisoner read the needle against the moon's reflection and gave a new bearing. Mara Vane copied the changes. The route turned away from known currents and returned through stretches of water the Bloodforger had already crossed. Captain Ironhand grew impatient with the apparent retreat. The Prisoner told him that a door could require a person to step backward without making the room beyond it any less real.",
+            "The Banshee asked about the warning at the shrine. The Prisoner called it the Covenant of Mercy: a distinction between receiving something freely and making the world yield it by force. He did not know whether the Covenant of Mercy offered protection or merely described what a visitor ought to have understood already. Captain Ironhand, listening from the ladder, dismissed the uncertainty. If the gods wanted the Starless Casket kept, he said, they should have guarded it against a man willing to arrive.",
+            "That night the Spirit Whale passed the Brig's window. Its eye filled the glass, enormous and patient. The Prisoner placed his hand against the pane. The Banshee saw him weep without moving his shoulders. Above them, Mara Vane heard Captain Ironhand ordering the best boat readied for a landing. By dawn the Compass of Tides had stopped wandering. Ahead of the Bloodforger, where the chart showed open water, the Forgotten Isle lifted itself out of a bank of colorless mist."
+          ]
+        }
+      ]
+    },
+    {
+      "title": "The Forgotten Isle",
+      "scenes": [
+        {
+          "title": "A Shore Without Footprints",
+          "paragraphs": [
+            "No surf broke on the Forgotten Isle. The sea reached the beach and withdrew without leaving foam, as though it had been asked to enter quietly. Tomas Reed sounded the shallows while Mara Vane held the landing boat steady. Captain Ironhand stepped ashore first and drove his boot into the sand. The mark vanished before he lifted his other foot. He called the trick impressive. The Banshee, following him, said that a place could fail to remember a person without inviting him to demand a memorial.",
+            "The Prisoner guided them along a narrow watercourse that seemed to flow uphill. Behind the trees stood the shrine, its broken walls open to the sky. No jewels decorated the entrance. No armed guardian came forward to perform the sort of warning Captain Ironhand knew how to defeat. That absence annoyed him more than a drawn sword would have done. Mara Vane noticed that he kept touching his weapon, needing the familiar weight to answer something the Forgotten Isle had not bothered to say.",
+            "At the threshold, the Compass of Tides spun once and shut itself with a click. The Prisoner knelt beside the doorway. The Covenant of Mercy was cut into the stone in letters shallow enough to look almost worn away. Beneath them, water had gathered in a natural bowl. Mara Vane set down her sword before washing the salt from her hands. Captain Ironhand remained standing. He had not come so far, he said, to be taught manners by a ruin.",
+            "The Banshee put her palm against the wall. A cold pressure traveled up the borrowed bones of her arm. She felt the difference between the body that allowed her to stand beside the others and the spirit that had learned to inhabit it. Somewhere beyond the beach, the Spirit Whale called once. The sound reached them through the stone rather than the air. Tomas Reed stepped back toward the path. Captain Ironhand pushed the shrine's inner door open with his iron-bound hand."
+          ]
+        },
+        {
+          "title": "The Starless Casket",
+          "paragraphs": [
+            "The Starless Casket rested on an unadorned shelf. It was smaller than the captain's bread chest, black without gloss, and so heavy that Captain Ironhand could not move it at first. He laughed, set his feet, and tried again. Mara Vane caught his wrist. Around the shelf, the stone had been carved with people carrying gifts in open hands. None of them held a weapon. The last figure had empty palms and an expression that might have been relief.",
+            "The Prisoner told Captain Ironhand to leave the Starless Casket where it was. He had given the promised road, he said; he would not pretend that the road made its destination safe. Captain Ironhand accused him of keeping the last secret for himself. The Prisoner answered that a warning was still knowledge, even when it did not increase the listener's power. The Banshee moved between them before the captain could raise his hand. For a moment, her solid shape flickered like a lamp in a gust.",
+            "Captain Ironhand ordered everyone outside. Mara Vane refused. She had followed him through shot and broken water because he could recognize when to turn, she said. She would not confuse that judgment with a duty to watch him destroy the Bloodforger. Captain Ironhand looked at his first mate for a long time. Then he put both hands beneath the Starless Casket. It lifted easily. The sudden lack of resistance frightened Mara Vane more than the weight had done.",
+            "The Theft of the Forgotten Isle began without thunder. They carried the Starless Casket down the quiet path, and the watercourse stopped moving behind them. Tomas Reed rowed while looking over his shoulder at a shoreline that seemed farther away with every stroke. A gray stain spread across the Prisoner's fingertips. The Banshee hid her own stiffening hand beneath a sleeve. Captain Ironhand, seated beside the treasure, could see the Bloodforger waiting in the mist. He mistook the ship's familiar outline for a promise that everything else would remain familiar too."
+          ]
+        },
+        {
+          "title": "What the Stone Could Not Keep",
+          "paragraphs": [
+            "They brought the Starless Casket over the Bloodforger's rail at the change of tide. Captain Ironhand demanded sail before the boat had been secured. Mara Vane ordered Tomas Reed aloft to find a passage through the mist, then followed the captain to the helm. The Prisoner went below, leaving a gray handprint on the ladder. From the Brig's window he could still see the sea. He knelt on the mat and tried to make room inside his fear for one more unhurried breath.",
+            "Captain Ironhand opened the Starless Casket. No heap of gold waited inside. A depth without a bottom looked back at him, holding the light of stars that had not risen over any sea he knew. The Compass of Tides stopped against his chest. The Stonebound Curse passed through the Bloodforger with the silence of a wave seen from far beneath it. Tomas Reed became stone around the rigging. Mara Vane's reaching hand halted a finger's breadth from Captain Ironhand's sleeve. At the helm, his mouth remained open around an order no one would ever hear.",
+            "Below deck, the Prisoner reached toward the round window as the Stonebound Curse took the rest of his arm. The last movement he saw was the Spirit Whale passing through the green light outside. On the deck above, the Banshee's borrowed body hardened from its feet upward. She tried to speak Mara Vane's name and found that the stone had already closed her throat. Then something small and bright loosened behind her breastbone. Her spirit rose out of the petrified body like the final light leaving a lantern.",
+            "The Bloodforger drifted beyond the Forgotten Isle with every corporeal soul aboard held in stone. The Banshee's wisp moved from Captain Ironhand to Mara Vane, from Tomas Reed to the Prisoner, learning the terrible shape of their stillness. She kept their names. She kept the words of the Covenant of Mercy, though she did not know whether those words could ever become a way home. When the Spirit Whale turned beside the ship, the Banshee followed its light toward the empty captain's place. Someone might yet come aboard. There would need to be a welcome."
+          ]
+        }
+      ]
+    }
+  ]
+}

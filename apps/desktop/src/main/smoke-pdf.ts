@@ -10,6 +10,7 @@ import { manyPagePdf } from '@nocturne/documents';
 import type { LibraryEntry, ReaderState } from '@nocturne/domain';
 import type { SmokeContext } from './smoke-ui';
 import { ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke } from './smoke-navigation';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +44,7 @@ export async function runPdfSmoke(win: BrowserWindow, phase: string, ctx: SmokeC
     await sleep(160);
   };
   const realClick = async (sel: string, text?: string) => {
+    await ensureDisclosures(sel, text);
     const c = await js<{ x: number; y: number } | null>(`(() => {
       const els = [...document.querySelectorAll(${JSON.stringify(sel)})];
       const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim() === ${JSON.stringify(text)})`};
@@ -53,6 +55,22 @@ export async function runPdfSmoke(win: BrowserWindow, phase: string, ctx: SmokeC
     })()`);
     if (!c) throw new Error('Nothing to click for ' + sel + (text ? ' "' + text + '"' : ''));
     await mouseClick(c.x, c.y);
+  };
+  /** Compact reader controls live in disclosures; reach them through their visible summaries first. */
+  const ensureDisclosures = async (sel: string, text?: string) => {
+    for (let depth = 0; depth < 3; depth++) {
+      const c = await js<{ x: number; y: number } | null>(`(() => {
+        const els = [...document.querySelectorAll(${JSON.stringify(sel)})];
+        const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim() === ${JSON.stringify(text)})`};
+        const details = el?.parentElement?.closest('details:not([open])');
+        const summary = details?.querySelector(':scope > summary');
+        if (!summary) return null;
+        summary.scrollIntoView({ block: 'nearest' }); const r = summary.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })()`);
+      if (!c) return;
+      await mouseClick(c.x, c.y);
+    }
   };
   const key = async (keyCode: string) => {
     await ensureWindowFocus(win, 20000);
@@ -102,15 +120,16 @@ export async function runPdfSmoke(win: BrowserWindow, phase: string, ctx: SmokeC
   const openLibrary = async (viaButton = false) => {
     // From inside a reader the top-bar Library button is the current section, so the reader's own Back button is the way out.
     if (await js<boolean>(`!!document.querySelector('[data-testid="pdf-reader"] [data-action="back"]')`)) await realClick('[data-action="back"]');
-    else if (viaButton) await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Library').click()`);
+    else if (viaButton) await navigateSmoke(win, 'library');
     else await js(`location.hash = '#/library'`);
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Library' && document.getElementById('library-search')`, 'the Library workspace');
+    await must(`document.getElementById('workspace-heading')?.textContent?.endsWith('Library') && document.getElementById('library-sort')`, 'the Library workspace');
   };
   const selectItem = async (title: string) => {
+    if (await js<boolean>(`!!document.querySelector('.pp-drawer[open]')`)) await realClick('.pp-drawer[open] .pp-drawer-header button');
     await js(`(() => { const li = [...document.querySelectorAll('.library-item')].find(x => x.querySelector('.library-item-text strong')?.textContent === ${JSON.stringify(title)}); if (!li) throw new Error('no item'); li.querySelector('[data-action="select"]').scrollIntoView({ block: 'center' }); })()`);
     const c = await js<{ x: number; y: number }>(`(() => { const li = [...document.querySelectorAll('.library-item')].find(x => x.querySelector('.library-item-text strong')?.textContent === ${JSON.stringify(title)}); const r = li.querySelector('[data-action="select"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
     await mouseClick(c.x, c.y);
-    await must(`document.querySelector('.library-details .details-title')?.textContent === ${JSON.stringify(title)}`, 'details of ' + title);
+    await must(`document.querySelector('#hold-book-details[open] .details-title')?.textContent === ${JSON.stringify(title)}`, 'details of ' + title);
   };
   const openByHash = async (id: string) => {
     await js(`location.hash = '#/library/read/${id}'`);
@@ -387,7 +406,7 @@ export async function runPdfSmoke(win: BrowserWindow, phase: string, ctx: SmokeC
     // Task 14 regression: a PDF opened for the first time and never scrolled used to have no stored place at all.
     check('a PDF opened for the first time stores its starting place without any scrolling', pdfLoc(await waitState(scanned.id, (s) => pdfLoc(s)?.pageIndex === 0))?.pageIndex === 0, stateOf(scanned.id));
     const notices = await js<string>(`document.querySelector('[data-testid="reader-notices"]')?.textContent ?? ''`);
-    check('a scanned PDF says plainly that none of its pages has a text layer, cannot be searched or selected, and that there is no OCR', /None of this document's 3 pages has a text layer/.test(notices) && /cannot be searched or selected/.test(notices) && /does not provide OCR/.test(notices), notices);
+    check('a scanned PDF explains missing text layers and the local selected-region OCR action', /None of this document's 3 pages has a text layer/.test(notices) && /cannot be searched or selected/.test(notices) && /Select region.*local English OCR/.test(notices), notices);
     const inkS = await ink(1);
     check('the scanned page still displays normally (a picture drawn on the canvas)', !!inkS && inkS.dark > 200 && inkS.light > 1000, inkS);
     check('the page itself carries a note, and has no text layer content', (await js<boolean>(`!!document.querySelector('.pdf-page[data-page="1"] [data-testid="pdf-no-text"]')`)) && (await js<number>(`document.querySelector('.pdf-page[data-page="1"] .textLayer').children.length`)) === 0 && (await js<string>(`document.querySelector('.pdf-page[data-page="1"]').dataset.text`)) === 'none');
@@ -433,7 +452,7 @@ export async function runPdfSmoke(win: BrowserWindow, phase: string, ctx: SmokeC
     const derr = await js<string>(`document.querySelector('[data-testid="reader-load-error"]').textContent`);
     check('a damaged PDF shows a clear error with a way back, not a blank reader', /cannot be opened/.test(derr) && /damaged|could not be read|not a readable PDF/.test(derr), derr);
     await realClick('[data-testid="reader-load-error"] button');
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Library'`, 'back to the Library');
+    await must(`document.getElementById('workspace-heading')?.textContent?.endsWith('Library')`, 'back to the Library');
     check('Back to Library from the error works', (await hash()) === '#/library');
 
     // ---- remember what p2 must find after the restart -------------------------------------------------------------------------

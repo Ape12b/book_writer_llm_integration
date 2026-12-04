@@ -167,7 +167,7 @@ export function textCoverage(textMap: PdfTextMap): PdfTextCoverage {
   return { total, withText, withoutText, unchecked, kind };
 }
 
-export const OCR_NOTE = 'Nocturne does not provide OCR (reading text out of pictures).';
+export const OCR_NOTE = 'Use Select region to save a page image or run local English OCR. Region extraction does not add a searchable text layer to the PDF.';
 
 const pageList = (pages: number[]): string => {
   const shown = pages.slice(0, 12).map((p) => p + 1).join(', ');

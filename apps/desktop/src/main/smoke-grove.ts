@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path';
 import type { AssistantView, ConnectionView } from '@nocturne/domain';
 import type { SmokeContext } from './smoke-ui';
 import { addSmokeSecret, ensureWindowFocus } from './smoke-diag';
+import { navigateSmoke } from './smoke-navigation';
 import { assertSmokeDataDir } from './smoke-guard';
 
 type Check = { name: string; ok: boolean; detail?: unknown };
@@ -83,8 +84,29 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
     wc.sendInputEvent({ type: 'mouseUp', x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 });
     await sleep(140);
   };
+  /** Follow the UI's progressive disclosure before focusing, typing or clicking an advanced control. */
+  const revealControl = async (sel: string, text?: string) => {
+    for (let depth = 0; depth < 8; depth++) {
+      const summary = await js<{ x: number; y: number } | null>(`(() => {
+        const els = [...document.querySelectorAll(${JSON.stringify(sel)})].filter(x => !x.closest('[hidden]'));
+        const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim().includes(${JSON.stringify(text)}))`};
+        if (!el) return null;
+        const closed = [];
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) if (parent.tagName === 'DETAILS' && !parent.open) closed.unshift(parent);
+        const toggle = closed[0]?.querySelector(':scope > summary');
+        if (!toggle) return null;
+        toggle.scrollIntoView({ block: 'center' });
+        const r = toggle.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })()`);
+      if (!summary) return;
+      await mouseClick(summary.x, summary.y);
+    }
+    throw new Error('Advanced control remained hidden after opening its disclosures: ' + sel);
+  };
   /** Scrolls the element into view and clicks its centre with injected mouse events. */
   const realClick = async (sel: string, text?: string) => {
+    await revealControl(sel, text);
     const c = await js<{ x: number; y: number } | null>(`(() => {
       const els = [...document.querySelectorAll(${JSON.stringify(sel)})].filter((x) => x.getClientRects().length > 0);
       const el = ${text === undefined ? 'els[0]' : `els.find(x => x.textContent.trim().includes(${JSON.stringify(text)}))`};
@@ -98,6 +120,7 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
   };
   const insert = async (text: string) => { await ensureWindowFocus(win); wc.insertText(text); await sleep(160); };
   const type = async (sel: string, text: string) => {
+    await revealControl(sel);
     await js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.scrollIntoView({ block: 'center' }); el.focus(); el.select(); })()`);
     if (text === '') { await ensureWindowFocus(win); wc.sendInputEvent({ type: 'keyDown', keyCode: 'Delete' }); wc.sendInputEvent({ type: 'keyUp', keyCode: 'Delete' }); await sleep(120); }
     else await insert(text);
@@ -108,13 +131,16 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
     wc.sendInputEvent({ type: 'keyUp', keyCode });
     await sleep(160);
   };
-  const setSelect = (sel: string, value: string) => js(`(() => { const s = document.querySelector(${JSON.stringify(sel)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const setSelect = async (sel: string, value: string) => {
+    await revealControl(sel);
+    return js(`(() => { const s = document.querySelector(${JSON.stringify(sel)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  };
   const hash = () => js<string>('location.hash');
   const text = (sel: string) => js<string>(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? ''`);
   const bodyText = () => js<string>('document.body.innerText');
   const openGrove = async () => {
-    await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Grove').click()`);
-    await must(`document.getElementById('workspace-heading')?.textContent === 'Grove' && document.querySelector('[data-grove-summary]')`, 'the Grove workspace');
+    await navigateSmoke(win, 'grove');
+    await must(`document.getElementById('workspace-heading')?.textContent === 'Main Deck · AI Crew' && document.querySelector('[data-grove-summary]')`, 'the Main Deck workspace');
   };
   const tab = async (name: string) => {
     await js(`document.getElementById('tab-${name}').click()`);
@@ -122,7 +148,7 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
   };
   /** After a reload on a Grove route there is no Academy scene to wait for: wait for the shell. */
   const waitShell = () => must(`document.querySelector('.topbar .academy-button') && document.querySelector('.content')`, 'the app shell');
-  const waitReady = () => must(`document.querySelector('.statusbar')?.dataset.sceneStatus === 'ready'`, 'the Academy', 30000);
+  const waitReady = () => must(`!!document.querySelector('.sections button, .hold-topbar, .story-hub')`, 'the Academy', 30000);
   const status = (id: string) => ctx.grove.listConnections().find((c) => c.connection.id === id)!.status;
   const idOf = (name: string): string => ctx.grove.listConnections().find((c) => c.connection.name === name)!.connection.id;
   const secretFile = (id: string) => join(store.dataDir, 'secrets', `${id}.bin`);
@@ -145,6 +171,7 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
   const testConnection = async (state: string) => {
     await realClick('[data-action="test-connection"]');
     await must(`document.querySelector('.test-result')?.dataset.state === ${JSON.stringify(state)}`, `a "${state}" test result`, 20000);
+    await revealControl('.test-result');
   };
   const selectConnection = async (name: string) => {
     await realClick('[data-connection]', name);
@@ -235,7 +262,7 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
       await openGrove();
       check('Grove opens with the Connections tab and a visible Academy button', (await hash()) === '#/grove/connections' && await js<boolean>(`(() => { const b = document.querySelector('.academy-button'); const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`));
       check('focus is on the Grove heading', await until(`document.activeElement?.id === 'workspace-heading'`, 3000), await js(`document.activeElement?.id`));
-      check('summary says "not configured" and that reading and writing are unaffected', await js<boolean>(`(() => { const t = document.querySelector('[data-grove-summary]').textContent; return t.includes('not configured') && t.includes('Reading and writing are not affected'); })()`), await text('[data-grove-summary]'));
+      check('summary says "not configured" and that reading and writing are unaffected', await js<boolean>(`(() => { const t = document.querySelector('[data-grove-summary]').textContent; return t.includes('not configured') && t.includes('Reading and writing work independently'); })()`), await text('[data-grove-summary]'));
       check('empty Connections state explains that no runtime is started or fetched', await js<boolean>(`document.querySelector('[data-empty="connections"]')?.textContent.includes('does not start, install or fetch models')`));
       await tab('assistants');
       check('empty Assistants state offers optional starters', await js<boolean>(`!!document.querySelector('[data-empty="assistants"] [data-action="add-starters"]')`));
@@ -245,8 +272,8 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
       check('Chat with no connection offers configuration and generates no replies', await js<boolean>(`!!document.querySelector('[data-empty="chat"] [data-action="goto-connections"]') && !document.querySelector('[data-empty="chat"] textarea')`));
       await realClick('[data-action="goto-connections"]');
       check('"Set up a connection" leads to Connections', await until(`location.hash === '#/grove/connections'`, 3000), await hash());
-      await js(`[...document.querySelectorAll('.sections button')].find(b => b.textContent.trim() === 'Library').click()`);
-      check('Library still opens with no connection', await until(`document.getElementById('workspace-heading')?.textContent === 'Library'`));
+      await navigateSmoke(win, 'library');
+      check('Library still opens with no connection', await until(`document.getElementById('workspace-heading')?.textContent?.endsWith('Library')`));
       await openGrove();
       check('returning to the Grove restores the last tab', (await hash()) === '#/grove/connections', await hash());
 
@@ -301,8 +328,9 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
       await type('#conn-name', ''); await type('#conn-endpoint', '');
 
       // ---- 2c. Chat model and embedding model are separate, labelled, independent fields (NF-04 task 2) ----
+      await revealControl('#embed-test-model');
       check('the form has two labelled groups: Chat model and Embedding model', await js<boolean>(`(() => { const g = [...document.querySelectorAll('fieldset[data-model-group]')]; return g.map(f => f.dataset.modelGroup + ':' + f.querySelector('legend').textContent).join('|') === 'chat:Chat model|embedding:Embedding model'; })()`));
-      check('each model input has its own visible label and a different id', await js<boolean>(`(() => { const c = document.getElementById('conn-model'), e = document.getElementById('embed-test-model'); return c !== e && c.labels?.[0]?.textContent === 'Chat model' && e.labels?.[0]?.textContent === 'Embedding model' && c.closest('fieldset').dataset.modelGroup === 'chat' && e.closest('fieldset').dataset.modelGroup === 'embedding'; })()`));
+      check('each model input has its own visible label and a different id', await js<boolean>(`(() => { const c = document.getElementById('conn-model'), e = document.getElementById('embed-test-model'); return c !== e && c.getClientRects().length > 0 && e.getClientRects().length > 0 && c.labels?.[0]?.textContent === 'Chat model' && e.labels?.[0]?.textContent === 'Embedding model' && c.closest('fieldset').dataset.modelGroup === 'chat' && e.closest('fieldset').dataset.modelGroup === 'embedding'; })()`));
       check('no preset fills either model field (no built-in model list; names come from the server or the user)', await js<boolean>(`document.getElementById('conn-model').value === '' && document.getElementById('embed-test-model').value === ''`));
       await type('#conn-model', 'chat-only-name');
       check('typing a chat model leaves the embedding model empty', (await val('embed-test-model')) === '');
@@ -577,6 +605,7 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
           await sleep(600);
           check('opening saved and new connection forms runs no detection (no request, no result, the button offers Detect models)', openai.seen.length === oaBefore && !(await js<boolean>(`!!document.querySelector('[data-discovery-result]') || !!document.querySelector('[data-discovery-problem]')`))
             && (await text('[data-action="detect-models"]')) === 'Detect models' && mocks.map(before).join() === countsBefore, { oa: openai.seen.length - oaBefore });
+          await revealControl('[data-action="detect-models"]');
           check('Detect is a real button in a labelled section; the status line is polite; no animation', await js<boolean>(`(() => { const s = document.querySelector('section[data-discovery]'); const b = s.querySelector('[data-action="detect-models"]'); const st = s.querySelector('[data-discovery-status]');
             const cs = getComputedStyle(s); return b.tagName === 'BUTTON' && b.type === 'button' && document.getElementById(s.getAttribute('aria-labelledby')).textContent === 'Detect models' && st.getAttribute('role') === 'status' && st.getAttribute('aria-live') === 'polite' && cs.animationName === 'none' && (cs.transitionDuration === '0s' || cs.transitionDuration === ''); })()`));
           check('with no address Detect says why it is unavailable and sends nothing', await js<boolean>(`document.querySelector('[data-action="detect-models"]').getAttribute('aria-disabled') === 'true' && document.querySelector('[data-detect-why]')?.textContent.includes('Enter a server address')`));
@@ -1163,12 +1192,14 @@ export async function runGroveSmoke(win: BrowserWindow, phase: string, ctx: Smok
       // ---- 9. Animation and motion: the Grove itself starts no animation ----
       check('the Grove has no running CSS animation or transition', await js<boolean>(`document.getAnimations().length === 0`));
 
-      // ---- 10. Academy portal status is derived, not assumed ----
+      // ---- 10. Ship notices report connection status from real state ----
       await js(`document.querySelector('.academy-button').click()`);
-      await must(`location.hash === '#/academy' && document.querySelector('.hotspot[data-destination="grove"]')`, 'the Academy');
-      await sleep(300);
-      const label = await js<string>(`document.getElementById('role-grove')?.textContent ?? ''`);
-      check('the Grove portal says the connections are available / not tested, from real state', /Status: 2 of 4 connections reachable \(generation not verified\)\./.test(label), label);
+      await must(`location.hash === '#/academy' && document.querySelector('.ship-hub-stage iframe') && document.querySelector('.hub-utilities [aria-label="Notifications"]')`, 'the ship');
+      await realClick('.hub-utilities [aria-label="Notifications"]');
+      await must(`document.querySelector('.hub-dialog')?.textContent.includes('AI connections: 2 of 4 connections reachable (generation not verified).')`, 'the real connection status in ship notices');
+      const label = await text('.hub-dialog');
+      check('ship notices say the connections are available / not tested, from real state', /AI connections: 2 of 4 connections reachable \(generation not verified\)\./.test(label), label);
+      await realClick('.hub-dialog [aria-label="Close panel"]');
       // ---- 11. Persisted provider identity (refinement task 5.2, R1.8). MOCK LM Studio; read-only GETs ----
       // Two connections are inserted the way the migration leaves old ones (no provider column value: the default 'unassigned' applies).
       // The upgrade itself is covered by tests/integration/grove.test.ts; here the point is what the user sees and what survives a restart.

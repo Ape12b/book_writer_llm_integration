@@ -1,0 +1,108 @@
+/* Plunder & Prose art wrappers, temporary fallbacks and emblem. Colours come from theme/tokens.css. */
+.pp-art { display: inline-block; position: relative; line-height: 0; }
+.pp-art > img, .pp-art > svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pp-overlay { position: absolute; inset: 0; pointer-events: none; display: block; }
+.pp-overlay-tarnished { background: radial-gradient(ellipse at 20% 15%, #5a4a2c66, transparent 55%), linear-gradient(#0000, #3a2f1a55); mix-blend-mode: multiply; }
+.pp-overlay-mouldy { background: radial-gradient(circle at 18% 82%, #4f8a4ccc 0 9%, transparent 22%), radial-gradient(circle at 80% 70%, #3e7a46aa 0 7%, transparent 19%), radial-gradient(circle at 55% 92%, #6f9a63aa 0 8%, transparent 20%); }
+.pp-overlay-haunted { background: radial-gradient(ellipse at 50% 100%, #5fd1c44d, transparent 60%), radial-gradient(circle at 50% 10%, #7ee0d033, transparent 45%); box-shadow: inset 0 0 22px #5fd1c466; }
+.pp-overlay-emblem-tarnish { background: radial-gradient(circle at 30% 30%, #2a3a3acc, transparent 70%); border-radius: 50%; }
+.pp-overlay-emblem-seepage { background: linear-gradient(180deg, #0000 55%, #5fa86a99 70%, #3e7a46cc 100%); border-radius: 50%; mask: radial-gradient(circle at 50% 100%, #000 40%, transparent 75%); }
+.pp-emblem { position: relative; display: inline-block; width: 1.5em; height: 1.5em; vertical-align: -0.35em; }
+.pp-emblem > svg { width: 100%; height: 100%; display: block; }
+.pp-emblem-ring { fill: var(--pp-navy-900); stroke: var(--pp-brass-light); stroke-width: 2; }
+.pp-emblem-star { fill: var(--pp-brass); }
+.pp-emblem-core { fill: var(--pp-teal); }
+.pp-emblem[data-emblem-stage='tarnished'] .pp-emblem-ring, .pp-emblem[data-emblem-stage='seeping'] .pp-emblem-ring { stroke: var(--pp-tarnish); }
+.pp-emblem[data-emblem-stage='tarnished'] .pp-emblem-star, .pp-emblem[data-emblem-stage='seeping'] .pp-emblem-star { fill: var(--pp-tarnish); }
+.pp-emblem[data-emblem-stage='seeping'] .pp-emblem-core { fill: var(--pp-mould); }
+.pp-emblem .pp-art { position: absolute; inset: 0; }
+.pp-prefs-group { border: 1px solid var(--pp-line-soft); border-radius: 8px; padding: 10px 14px 6px; margin: 12px 0 0; }
+.pp-prefs-group legend { padding: 0 6px; font-weight: 600; color: var(--pp-brass-light); }
+.pp-prefs-hint { margin: 2px 0 8px; font-size: 13px; color: var(--pp-ivory-muted); }
+
+/* Ghost Librarian (Library workspace). Temporary art keeps data-art="temporary"; real files replace it by path. */
+.pp-librarian { display: flex; gap: 16px; align-items: flex-start; border: 1px solid var(--pp-line-soft); border-radius: 10px; background: var(--pp-surface-2); padding: 12px 16px; margin-bottom: 14px; }
+.pp-librarian-figure { flex: 0 0 72px; height: 96px; filter: drop-shadow(0 0 8px #5fd1c455); }
+.pp-librarian-figure[data-reaction='librarian_shriek'] { transform: scale(1.12); filter: drop-shadow(0 0 14px #7ee0d0aa); }
+.pp-librarian[data-static='false'] .pp-librarian-figure { transition: transform .12s ease-out, filter .12s ease-out; }
+.pp-librarian-art { width: 100%; height: 100%; }
+.pp-librarian-body { flex: 1 1 auto; min-width: 0; }
+.pp-librarian-body h2 { margin: 0 0 6px; font-size: 1.05rem; font-family: var(--pp-font-display); color: var(--pp-brass-light); }
+.pp-librarian-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pp-librarian-form input[type='text'] { flex: 1 1 14rem; min-width: 0; }
+.pp-librarian-live { margin: 6px 0 0; min-height: 1.2em; color: var(--pp-ivory-muted); }
+.pp-librarian-found, .pp-librarian-choice, .pp-doorway { display: flex; gap: 14px; align-items: flex-start; margin-top: 8px; }
+.pp-librarian-found h3 { margin: 0 0 2px; }
+.pp-librarian-choose fieldset { border: 1px solid var(--pp-line-soft); border-radius: 8px; margin: 8px 0 0; padding: 6px 10px; }
+.pp-librarian-choice { align-items: center; padding: 4px 2px; cursor: pointer; }
+.pp-librarian-choice:has(input:focus-visible) { outline: 2px solid var(--pp-focus); outline-offset: 2px; }
+.pp-cover { flex: 0 0 auto; width: 54px; height: 76px; border: 2px solid var(--pp-brass); border-radius: 3px 6px 6px 3px; background: linear-gradient(135deg, var(--pp-charcoal-2), var(--pp-navy-900)); display: flex; flex-direction: column; justify-content: space-between; padding: 5px 4px; overflow: hidden; font-size: 9px; line-height: 1.15; color: var(--pp-ivory); }
+.pp-cover-format { color: var(--pp-brass-light); font-weight: 700; letter-spacing: .05em; }
+.pp-cover-title { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.pp-doorway { border-top: 1px dashed var(--pp-line); padding-top: 10px; }
+.pp-doorway-art { flex: 0 0 64px; height: 86px; filter: drop-shadow(0 0 10px #5fd1c477); }
+.pp-doorway-art .pp-art { width: 100%; height: 100%; }
+.pp-librarian-none { margin: 0 0 4px; font-family: var(--pp-font-display); font-size: 1.15rem; color: var(--pp-teal-pale); }
+.pp-librarian[data-static='false'] .pp-doorway { animation: pp-doorway-in .5s ease-out both; }
+.pp-librarian[data-static='false'] .pp-doorway[data-reveal='quiet'] { animation-duration: 1s; }
+@keyframes pp-doorway-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Project cover decay (phase 3). Overlays are temporary CSS (data-art="temporary"); real files replace them by path. Stage is also text. */
+.pp-project-cover { position: relative; display: inline-flex; flex-direction: column; align-items: center; flex: none; }
+.pp-project-cover > .pp-art { position: absolute; inset: 0; border-radius: 4px; pointer-events: none; }
+.pp-project-cover[data-decay-stage='tarnished'] { filter: sepia(.5) brightness(.9); }
+.pp-project-cover[data-decay-stage='mouldy'] { filter: sepia(.4) saturate(.9) brightness(.85); }
+.pp-project-cover[data-decay-stage='haunted'] { filter: saturate(.7) brightness(.8); }
+.pp-cover-mini { width: 40px; height: 52px; border: 1px solid var(--pp-brass); border-radius: 3px 5px 5px 3px; background: linear-gradient(135deg, var(--pp-charcoal-2), var(--pp-navy-900)); color: var(--pp-brass-light); align-items: center; justify-content: center; }
+.pp-cover-mini > span[aria-hidden] { font-size: 18px; }
+.pp-project-cover .cover { width: 54px; }
+.picker-list li > button:first-child { display: flex; align-items: center; gap: 10px; }
+.pp-picker-text { min-width: 0; }
+.pp-neglect-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 4px 2px 54px; }
+.pp-project-panel { border: 1px solid var(--pp-line-soft); border-radius: 8px; background: var(--pp-surface-2); padding: 4px 10px; margin: 4px 0 8px; }
+.pp-project-panel > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 0; }
+.pp-project-panel > summary:focus-visible { outline: 2px solid var(--pp-focus); outline-offset: 2px; }
+.pp-project-panel .pp-cover-mini { width: 26px; height: 34px; }
+.pp-timer { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--pp-teal-pale); }
+.pp-project-body { padding: 6px 0 10px; max-height: 40vh; overflow: auto; }
+.pp-session { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.pp-goals-heading { margin: 10px 0 4px; font-size: 1rem; }
+.pp-goal-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
+.pp-goal-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pp-goal-list li > span { flex: 1 1 14rem; }
+.pp-days { display: flex; flex-wrap: wrap; gap: 10px; }
+.pp-day { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.pp-hub-project { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--pp-ivory-muted); margin: 0 12px; }
+.pp-hub-project .pp-cover-mini { width: 26px; height: 34px; }
+
+/* Read before the bell (reader challenge, phase 4). Real text and controls; lanterns and shadows are temporary art (data-art="temporary"). Never over the centre of the page. */
+.pp-bell { border-bottom: 1px solid var(--pp-line-soft); background: var(--pp-surface-2); padding: 8px 16px; }
+.pp-bell-setup fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.pp-bell-setup legend { font-weight: 600; color: var(--pp-brass-light); padding: 0; margin-bottom: 4px; }
+.pp-bell-setup p { flex: 1 1 100%; margin: 0; }
+.pp-bell-actions { display: flex; gap: 8px; margin-top: 8px; }
+.pp-bell-hud { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.pp-bell-clock { font-family: var(--pp-font-display); font-size: 1.3rem; color: var(--pp-brass-light); font-variant-numeric: tabular-nums; }
+.pp-bell-hud[data-paused='true'] .pp-bell-clock { color: var(--pp-ivory-muted); }
+.pp-bell-line { color: var(--pp-ivory); }
+.pp-bell-state { color: var(--pp-ivory-muted); flex: 1 1 12rem; }
+.pp-bell-outcome { margin: 0; }
+.pp-bell-atmos { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.pp-bell-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 66%, rgba(3, 9, 14, calc(var(--bell-dread, 0) * .42)) 100%); }
+.pp-bell-lantern { position: absolute; top: 4px; width: 26px; height: 40px; opacity: var(--bell-light, 1); filter: drop-shadow(0 0 calc(var(--bell-light, 1) * 8px) #f3d98bcc); }
+.pp-bell-lantern-l { left: 6px; } .pp-bell-lantern-r { right: 6px; }
+.pp-bell-shadow { position: absolute; bottom: 4px; width: 44px; height: 60px; opacity: calc(.25 + var(--bell-near, 0) * .3); filter: brightness(.5) saturate(.6); }
+.pp-bell-shadow-l { left: calc(-34px + var(--bell-near, 0) * 40px); } .pp-bell-shadow-r { right: calc(-34px + var(--bell-near, 0) * 40px); }
+.pp-bell-atmos[data-static='false'] .pp-bell-vignette, .pp-bell-atmos[data-static='false'] .pp-bell-lantern { transition: opacity .8s ease, background .8s ease; }
+.pp-bell-atmos[data-static='false'] .pp-bell-shadow { transition: left .8s ease, right .8s ease, opacity .8s ease; }
+.pp-bell-scare { position: absolute; right: 12px; bottom: 12px; z-index: 5; width: min(300px, 46%); display: grid; grid-template-columns: 56px 1fr; gap: 6px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--pp-teal); border-radius: 10px; background: #08111bf2; color: var(--pp-ivory); box-shadow: 0 6px 24px #000a; }
+.pp-bell-scare p { margin: 0; }
+.pp-bell-scare button { grid-column: 1 / -1; justify-self: end; }
+.pp-bell-scare-art { width: 56px; height: 74px; }
+.pp-bell-scare[data-static='false'] { animation: pp-bell-scare-in .35s ease-out both; }
+@keyframes pp-bell-scare-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* Take a breath refuge over a workspace. */
+.story-hub.pp-refuge-layer { position: fixed; inset: 0; z-index: 400; display: block; min-height: 0; height: auto; grid-template-rows: none; }
+.pp-refuge-layer .pp-refuge-world { position: absolute; inset: 0; min-height: 0; height: auto; pointer-events: auto; }
+.pp-refuge-layer .whale-swim-game, .pp-refuge-layer .whale-meditation { position: absolute; inset: 0; height: auto; }
+

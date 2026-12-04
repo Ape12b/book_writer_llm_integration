@@ -1,0 +1,12 @@
+.story-opening .opening-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: radial-gradient(ellipse at 50% 20%, #102c37, #020a10 75%); color: #e8c58b; }
+.opening-fallback h1 { margin: 0; font: 400 clamp(30px, 5vw, 64px)/1.1 Georgia, serif; }
+.opening-fallback img { width: min(46vw, 420px); max-height: 45%; }
+.story-opening .opening-board { position: absolute; top: 79%; left: 50%; transform: translateX(-50%); z-index: 3; min-width: 202px; padding: 15px 30px; text-align: center; border: 1px solid #bca06e; border-radius: 4px; color: #eed8af; background: linear-gradient(135deg, #b9974921, #06151bdd); box-shadow: inset 0 0 20px #cda65b08, 0 8px 32px #0004; font: 16px HubOutfit, sans-serif; letter-spacing: .06em; cursor: pointer; }
+.story-opening .opening-board:hover { background: #b9974933; border-color: #f4d49d; box-shadow: 0 0 28px #cba56019; }
+.story-opening .opening-board:focus-visible { outline: 2px solid #a8eaf4; outline-offset: 5px; }
+@media (max-width: 680px) { .story-opening .opening-board { top: 76%; min-width: 196px; } }
+@media (max-height: 560px) { .story-opening .opening-board { top: 77%; padding: 10px 24px; } }
+
+.story-opening .opening-board{top:auto;bottom:clamp(88px,13vh,144px);min-height:44px;padding:11px 26px;border-radius:6px;font:500 15px/1.4 var(--pp-font-ui);letter-spacing:.02em;transition:background-color .2s,border-color .2s,box-shadow .2s}
+.story-opening .opening-board:active{background:#b997494d}
+@media(prefers-reduced-motion:reduce){.story-opening .opening-board{transition:none}}

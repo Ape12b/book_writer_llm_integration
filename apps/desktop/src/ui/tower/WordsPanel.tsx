@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react';
 import { formatRoute } from '@nocturne/domain';
 import { BarChart } from './BarChart';
+import { VoyageChart } from './VoyageChart';
 import { AnalyticsStatus } from './AnalyticsStatus';
 import { useTowerView } from './towerContext';
 import { describeStatus } from './towerStatus';
@@ -37,8 +38,7 @@ export function WordsPanel({ projectId, go }: TowerModuleProps) {
 
   return (
     <section aria-labelledby="tower-words-heading" data-testid="tower-words" data-state={q.data?.state ?? 'loading'}>
-      <h2 id="tower-words-heading">Words</h2>
-      <p className="muted small">Words in each act, chapter and scene, counted the way the editor counts them. A chapter's own text is listed on the chapter; nothing is counted twice.</p>
+      <h2 id="tower-words-heading" className="sr-only">The Voyage</h2>
 
       {q.loading && !q.data && <p role="status" aria-busy="true" data-testid="words-loading">Loading word counts…</p>}
       {!q.data && !q.loading && q.error && (
@@ -50,12 +50,17 @@ export function WordsPanel({ projectId, go }: TowerModuleProps) {
 
       {q.data && model && status && (
         <>
+          <div className="voyage-freshness" data-tone={status.tone}><span>{status.headline}</span><span>{q.data.computedAt ? `Counted ${new Date(q.data.computedAt).toLocaleString()}` : 'Not counted yet'}</span></div>
+          {!model.empty && <VoyageChart data={q.data} projectId={projectId} go={go}/>}
+          <details className="voyage-controls" open={model.empty || undefined}>
+          <summary>Data &amp; controls<span>Filters, refresh and detailed counts</span></summary>
+          <p className="muted small">Words in each act, chapter and scene, counted the way the editor counts them. The voyage shows chapter totals including scenes; the table lists each document’s own text separately.</p>
           <AnalyticsStatus testId="words-status" status={status} error={q.error} announcement={q.announcement || sortNote} onRefresh={() => void q.refresh()} onCancel={() => void q.cancel()} onRetry={() => void q.reload()} />
 
           {model.empty ? (
             <div className="empty" data-testid="words-empty">
               <h3>No chapters or scenes yet</h3>
-              <p>This project has nothing to count. Add a chapter in the Writing Hall and write; the numbers appear here.</p>
+              <p>This project has nothing to count. Add a chapter in the Captain’s Quarters and write; the numbers appear here.</p>
               <button type="button" onClick={() => go(formatRoute({ name: 'writing', projectId, tab: 'manuscript' }))}>Open the manuscript</button>
             </div>
           ) : (
@@ -155,6 +160,7 @@ export function WordsPanel({ projectId, go }: TowerModuleProps) {
               </div>
             </>
           )}
+          </details>
         </>
       )}
     </section>

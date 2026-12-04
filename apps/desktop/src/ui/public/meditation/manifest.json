@@ -1,0 +1,139 @@
+{
+  "1": {
+    "total": 60,
+    "opening": 30,
+    "silence": 10,
+    "closing": 20,
+    "cues": [
+      {
+        "at": 0,
+        "duration": 3,
+        "type": "gong"
+      },
+      {
+        "at": 4,
+        "duration": 26.0,
+        "type": "speech",
+        "id": "01_short_opening"
+      },
+      {
+        "at": 40,
+        "duration": 15.0,
+        "type": "speech",
+        "id": "02_short_return"
+      },
+      {
+        "at": 57,
+        "duration": 3,
+        "type": "gong"
+      }
+    ],
+    "voice": "Brian - Deep, Resonant and Comforting",
+    "provider": "ElevenLabs",
+    "model": "Eleven Multilingual v2",
+    "ends_with_gong": true,
+    "sample_rate": 24000,
+    "sha256": "0f3a6d2d4d9161425d3bead4701414cffc4626587336fcbe95ac65234f32fa7f",
+    "source": "User-approved ElevenLabs review pack, 30 November 2026"
+  },
+  "5": {
+    "total": 300,
+    "opening": 75,
+    "silence": 180,
+    "closing": 45,
+    "cues": [
+      {
+        "at": 0,
+        "duration": 3,
+        "type": "gong"
+      },
+      {
+        "at": 4,
+        "duration": 71.0,
+        "type": "speech",
+        "id": "03_standard_opening"
+      },
+      {
+        "at": 255,
+        "duration": 40.0,
+        "type": "speech",
+        "id": "04_standard_return"
+      },
+      {
+        "at": 297,
+        "duration": 3,
+        "type": "gong"
+      }
+    ],
+    "voice": "Brian - Deep, Resonant and Comforting",
+    "provider": "ElevenLabs",
+    "model": "Eleven Multilingual v2",
+    "ends_with_gong": true,
+    "sample_rate": 24000,
+    "sha256": "f6cde9d7a6be0802bd2bef4bbaf135c02e09b75361d22ca13687cd760523afcb",
+    "source": "User-approved ElevenLabs review pack, 30 November 2026"
+  },
+  "15": {
+    "total": 900,
+    "opening": 75,
+    "silence": 780,
+    "closing": 45,
+    "cues": [
+      {
+        "at": 0,
+        "duration": 3,
+        "type": "gong"
+      },
+      {
+        "at": 4,
+        "duration": 71.0,
+        "type": "speech",
+        "id": "03_standard_opening"
+      },
+      {
+        "at": 855,
+        "duration": 40.0,
+        "type": "speech",
+        "id": "04_standard_return"
+      },
+      {
+        "at": 897,
+        "duration": 3,
+        "type": "gong"
+      }
+    ],
+    "voice": "Brian - Deep, Resonant and Comforting",
+    "provider": "ElevenLabs",
+    "model": "Eleven Multilingual v2",
+    "ends_with_gong": true,
+    "sample_rate": 24000,
+    "sha256": "ea7fdf7e497d30e1ac6fd8beda551fe2eff88b83eae5912304fe20a99b761fe8",
+    "source": "User-approved ElevenLabs review pack, 30 November 2026"
+  },
+  "timeless": {
+    "total": 90,
+    "opening": 90,
+    "silence": null,
+    "closing": 0,
+    "cues": [
+      {
+        "at": 0,
+        "duration": 3,
+        "type": "gong"
+      },
+      {
+        "at": 4,
+        "duration": 86.0,
+        "type": "speech",
+        "id": "05_timeless_opening"
+      }
+    ],
+    "voice": "Brian - Deep, Resonant and Comforting",
+    "provider": "ElevenLabs",
+    "model": "Eleven Multilingual v2",
+    "ends_with_gong": false,
+    "sample_rate": 24000,
+    "sha256": "592e4a24aebe01fcd60be4b081232d3ff075699079594c9ef9f359815b18226f",
+    "source": "User-approved ElevenLabs review pack, 30 November 2026"
+  }
+}

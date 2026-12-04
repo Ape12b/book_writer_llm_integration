@@ -292,7 +292,7 @@ export async function runManuscriptSmoke(win: BrowserWindow, phase: string, ctx:
     check('exactly one extra project exists', projects().length === 2, projects().map((p) => p.title));
     await realClick('.captain-project-picker');
     await must(`document.querySelector('dialog[open] .picker-list button')`, 'the project picker list');
-    await clickText('dialog[open] .picker-list button', 'Typing Novel · draft');
+    await realClick(`dialog[open] .picker-list [data-project-id="${project().id}"] .picker-open-project`);
     check('switching back shows the saved text', await until(`document.getElementById('captain-project-choice')?.selectedOptions[0]?.textContent.includes('Typing Novel') && document.getElementById('editor-body')?.innerText.includes('SwitchMarker.')`, 10000), await editorText());
 
     // ---- failed commit: no false Saved, retry works ----

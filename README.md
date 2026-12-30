@@ -46,7 +46,13 @@ Build an unsigned per-user installer and portable ZIP into a separate, ignored r
 npm run package --workspace @nocturne/desktop -- --out=kiroween-submission
 ```
 
-The package contains built application code, runtime assets and license notices. It excludes personal projects, books, credentials, development profiles and QA screenshots. `SHA256SUMS.txt` records generated distributable checksums.
+The package contains built application code, runtime assets and license notices. It excludes personal projects, books, credentials, development profiles and QA screenshots. `SHA256SUMS.txt` records generated distributable checksums. Before opening a downloaded installer or extracting the portable ZIP, place the release artifacts and the checksum file in the same directory and run:
+
+```powershell
+node scripts/verify-release.mjs 'C:\path\to\SHA256SUMS.txt'
+```
+
+This read-only check reports a missing artifact or mismatched SHA-256 digest and exits non-zero; it does not execute the installer. Use the checksum manifest from the official release. A matching hash detects transmission changes but is not a code-signing or publisher-trust guarantee. The verifier itself has an isolated regression test: `node --test scripts/verify-release.test.mjs`.
 
 For a portable build, extract the entire ZIP before running the executable; keep its resources alongside it. The build is unsigned, so Windows may identify the publisher as unknown. There is no automatic updater. Current release and review status is recorded in [the submission checklist](docs/KIROWEEN_SUBMISSION.md); the older [alpha evaluation record](docs/ALPHA_EVALUATION.md) describes an earlier build and is retained as historical evidence.
 

@@ -1,6 +1,6 @@
 // Repository hygiene checks (Task 1). Run: npm run check:repo
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, lstatSync } from 'node:fs';
 import { join, extname } from 'node:path';
 
 const failures = [];
@@ -30,7 +30,14 @@ function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     if (['node_modules', 'out', '.git'].includes(name)) continue;
     const p = join(dir, name);
-    statSync(p).isDirectory() ? walk(p, out) : out.push(p);
+    const info = lstatSync(p);
+    if (info.isSymbolicLink()) {
+      fail(`${p}: symbolic link in source scan (not followed)`);
+    } else if (info.isDirectory()) {
+      walk(p, out);
+    } else if (info.isFile()) {
+      out.push(p);
+    }
   }
   return out;
 }
@@ -51,9 +58,14 @@ for (const root of ['apps', 'packages', 'tests', 'scripts']) {
 
 // 4. No databases or env files tracked.
 try {
-  const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split(/\r?\n/);
-  for (const f of tracked) if (/\.(sqlite|sqlite-wal|sqlite-shm)$/.test(f) || /(^|\/)\.env(\.|$)/.test(f) && !f.endsWith('.example')) fail(`tracked private file: ${f}`);
-} catch { /* no commits yet is fine */ }
+  // NUL delimiters keep paths containing spaces, newlines or non-ASCII text intact.
+  const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  for (const f of tracked) {
+    const database = /\.(?:sqlite3?|db)(?:-wal|-shm|-journal)?$/i.test(f);
+    const envFile = /(^|\/)\.env(\.|$)/i.test(f) && !f.toLowerCase().endsWith('.example');
+    if (database || envFile) fail(`tracked private file: ${f}`);
+  }
+} catch (error) { fail(`git ls-files failed: ${error.message}`); }
 
 if (failures.length) {
   console.error('Repo check FAILED:\n - ' + failures.join('\n - '));
